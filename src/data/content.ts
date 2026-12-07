@@ -71,7 +71,7 @@ export const FAQ: Question[] = [
   {
     q: 'How is it different from Pirate Face?',
     a: 'Pirate Face mirrors Hugging Face models as torrents and runs the list and the discussion on its own website. ModelSwarm keeps the same infohashes, so both share seeders, but publishers post in their own profiles and communities host the discussion.',
-    more: { label: 'Compared', href: '#compare' },
+    more: { label: 'Compared', href: './how.html#compare' },
   },
   {
     q: 'Can I run my own catalogue?',

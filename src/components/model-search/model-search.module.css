@@ -1,0 +1,132 @@
+.search {
+  min-width: 0;
+}
+
+.search form {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.icon {
+  position: absolute;
+  left: 0.7rem;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+.search input {
+  width: 100%;
+  height: 2.2rem;
+  padding: 0 2.2rem 0 2.1rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.search input::placeholder {
+  color: var(--dim);
+}
+
+.search input:hover {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--rule-strong));
+}
+
+.search input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--panel);
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.kbd {
+  position: absolute;
+  right: 0.55rem;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  color: var(--faint);
+  font: inherit;
+  font-size: 0.6875rem;
+  pointer-events: none;
+}
+
+.search input:focus ~ .kbd {
+  display: none;
+}
+
+/* The hero's search: one wide field with its own button, the first thing on the home page. */
+.search[data-size='large'] form {
+  gap: 0.5rem;
+  padding: 0.45rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  background: var(--panel);
+  transition: border-color 0.15s ease;
+}
+
+.search[data-size='large'] form:hover {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--rule-strong));
+}
+
+.search[data-size='large'] form:focus-within {
+  border-color: var(--accent);
+}
+
+.search[data-size='large'] .icon {
+  left: 1.15rem;
+  color: var(--dim);
+}
+
+.search[data-size='large'] input {
+  flex: 1;
+  height: 3rem;
+  padding: 0 0.5rem 0 2.6rem;
+  border: 0;
+  background: transparent;
+  font-size: 1.0625rem;
+}
+
+/* The field's frame carries the focus state, so the input itself drops the ring. */
+.search[data-size='large'] input:focus-visible {
+  outline: none;
+}
+
+.search[data-size='large'] .kbd {
+  position: static;
+}
+
+.submit {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 3rem;
+  padding: 0 1.6rem;
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 40rem) {
+  .search[data-size='large'] input {
+    font-size: 1rem;
+  }
+
+  .search[data-size='large'] .kbd {
+    display: none;
+  }
+
+  .submit {
+    padding: 0 1rem;
+  }
+}

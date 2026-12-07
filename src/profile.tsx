@@ -200,7 +200,7 @@ function Profile() {
               <p>
                 This page is built from the static demo release. A live profile page would load the author community at this key through your own node or an RPC provider.
               </p>
-              <a className='link-arrow' href='./#handles'>
+              <a className='link-arrow' href='./how.html#handles'>
                 Preview a handle
                 <ArrowRightIcon size={14} />
               </a>
