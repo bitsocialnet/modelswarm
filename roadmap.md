@@ -23,7 +23,7 @@ The CLI is a working prototype, not a product: it installs only from source and 
 
 ### 1. One-line install
 
-- [ ] Publish the CLI to PyPI. The name `modelswarm` is taken there by an unrelated project, so the package needs another name, such as `modelswarm-cli` (free on 2026-12-07), that still installs the `modelswarm` command.
+- [ ] Publish the CLI to PyPI as `modelswarm-cli`, which installs the `modelswarm` command. The name `modelswarm` is taken there by an unrelated project; `cli/pyproject.toml` already uses the new name.
 - [ ] Make `uv tool install` and `pipx install` work with no compiler. The CLI is pure Python; its only native dependency, libtorrent 2.1.1, publishes wheels for CPython 3.9 to 3.13 on macOS, Linux (glibc and musl) and Windows, but none for 3.14. Cap `requires-python` or move to a libtorrent release that has 3.14 wheels.
 - [ ] Install and run the quickstart on macOS (arm64, x86-64), Linux (x86-64, arm64) and Windows, following [versioning.md](docs/agent-playbooks/versioning.md). Windows has never been tried.
 - [ ] Replace the source install in the README with the one-line install.
@@ -74,7 +74,7 @@ Estimate: 2 to 3 weeks. Blocked by: hosted profile support on Forge RPC.
 
 | Part | Depends on | State of the dependency (2026-12-07) |
 |---|---|---|
-| One-line install | A PyPI name and libtorrent wheels | `modelswarm` is taken on PyPI. libtorrent 2.1.1 has wheels for CPython 3.9–3.13 on all three platforms, none for 3.14 |
+| One-line install | A PyPI name and libtorrent wheels | The package is `modelswarm-cli`, free on PyPI; `modelswarm` is taken. libtorrent 2.1.1 has wheels for CPython 3.9–3.13 on all three platforms, none for 3.14 |
 | `pull owner/repo` | Hugging Face metadata and file hashes | The endpoint's verified upstream fallback already reads them |
 | Runtime hand-off | How Ollama, LM Studio and llama.cpp import local files | Untested |
 | Mirror hub | Communities ([BSIP-3](https://bsips.bitsocial.net/bsip-3)) at the size of thousands of listings | Implemented in pkc-js; measured only to 2,000 posts |
