@@ -94,6 +94,13 @@ export function formatCount(n: number) {
   return countNumber.format(n);
 }
 
+// The index stores SPDX ids in lower case; show the two it holds the way their authors write them.
+const LICENSES: Record<string, string> = { 'apache-2.0': 'Apache-2.0', mit: 'MIT' };
+export const formatLicense = (license: string) => LICENSES[license] ?? license;
+
+export const formatSeeders = (seeders: number | null) =>
+  seeders === null ? 'Seeders unknown' : `${countNumber.format(seeders)} ${seeders === 1 ? 'seeder' : 'seeders'}`;
+
 // One load per page, shared by every component that shows catalogue entries.
 let snapshot: Promise<Awaited<ReturnType<typeof loadCatalogue>> | null> | undefined;
 export const catalogueSnapshot = () => (snapshot ??= loadCatalogue().catch(() => null));
@@ -108,3 +115,8 @@ export function mostSeeded(models: Model[], count: number) {
 
 // A catalogue search for one model, used to link a model name to its row.
 export const catalogueSearch = (query: string) => `./catalogue.html?q=${encodeURIComponent(query)}`;
+
+// A model's own page: the signed demo has a static one, and an imported torrent renders model.html from the bundled index by name.
+// Community releases have no page yet; the catalogue shows their files and replies in its row.
+export const modelPage = (model: Model) => (model.kind === 'demo' ? demoModel.page : model.kind === 'import' ? `./model.html?m=${encodeURIComponent(model.name)}` : null);
+export const findImport = (models: Model[], name: string) => models.find((model) => model.kind === 'import' && model.name === name);

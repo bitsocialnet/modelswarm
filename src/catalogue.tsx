@@ -8,8 +8,7 @@ import { Footer } from './sections/footer';
 import { ModelCard } from './components/model-card/model-card';
 import { ArrowRightIcon, DownloadIcon, SeedIcon } from './components/icons/icons';
 import { doc } from './data/content';
-import { demoModel } from './data/demo-model';
-import { catalogueSnapshot, demoEntry, formatBytes, formatCount, type CommunityFile, type Model } from './data/catalogue';
+import { catalogueSnapshot, demoEntry, formatBytes, formatCount, modelPage, type CommunityFile, type Model } from './data/catalogue';
 import { groupVariants, modelFamily, starterPicks } from './data/catalogue-selection';
 import { communityHttpsLink, communityTorrentLink } from './lib/community-links';
 import styles from './catalogue.module.css';
@@ -270,11 +269,12 @@ function TorrentAction({ model }: { model: Model }) {
 
 function ModelRow({ model }: { model: Model }) {
   const discussion = useRef<HTMLDetailsElement>(null);
+  const page = modelPage(model);
   return (
     <li className={styles.row}>
       <div className={styles.rowGrid}>
         <div className={styles.modelName}>
-          <h3>{model.kind === 'demo' ? <a href={demoModel.page}>{model.name}</a> : model.name}</h3>
+          <h3>{page ? <a href={page}>{model.name}</a> : model.name}</h3>
           <p>
             <span className={model.kind === 'import' ? undefined : styles.verified}>{SOURCE[model.kind]}</span>
             {' · '}

@@ -24,7 +24,12 @@ export function Topbar({ current, search = true }: { current?: Page; search?: bo
         {search && <ModelSearch id='topbar-search' className={styles.search} />}
         <nav className={styles.nav} aria-label='Main'>
           {LINKS.map((link) => (
-            <a key={link.href} className={link.secondary ? styles.secondary : styles.link} href={link.href} aria-current={link.page && link.page === current ? 'page' : undefined}>
+            <a
+              key={link.href}
+              className={link.secondary ? styles.secondary : styles.link}
+              href={link.href}
+              aria-current={link.page && link.page === current ? 'page' : undefined}
+            >
               {link.label}
             </a>
           ))}
