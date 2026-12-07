@@ -229,7 +229,7 @@ A mirror record is a claim by its author that a file with a given `sha256` has a
 
 If the model is later removed upstream, the listing, the mirror records, their confirmations and the swarm are what is left. At that point trust rests on who published and confirmed the records, which the client shows.
 
-The mirror hub lists what is popular; pieces roots appear only when someone seeds, so the swarm follows demand. See [open-questions.md](open-questions.md#mirror-records).
+The mirror hub lists what is popular; pieces roots appear only when someone seeds, so the swarm follows demand. See [open-questions.md](open-questions.md#mirror-records-and-the-mirror-hub).
 
 ## Downloading and Seeding
 

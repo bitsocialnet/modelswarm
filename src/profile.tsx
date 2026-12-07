@@ -83,7 +83,7 @@ function Profile() {
             <button type='button' className='button' disabled aria-describedby='follow-note'>
               Follow
             </button>
-            <p id='follow-note'>Following needs the desktop client, which is not built yet.</p>
+            <p id='follow-note'>Following is not built yet.</p>
           </div>
         </header>
 
@@ -147,9 +147,7 @@ function Profile() {
               {tab === 'Discussion' && (
                 <div className={styles.empty}>
                   <h2>Discussion lives in the hubs</h2>
-                  <p>
-                    Hubs crosspost releases and host the replies, each under its own rules. This page does not load them yet; the CLI can reply from your own node.
-                  </p>
+                  <p>Hubs crosspost releases and host the replies, each under its own rules. This page does not load them yet; the CLI can reply from your own node.</p>
                   <a className='link-arrow' href={doc('catalogue/README.md#publish-and-discuss-in-a-community')}>
                     Publish and discuss in a community
                     <ArrowRightIcon size={14} />
@@ -189,7 +187,9 @@ function Profile() {
           <aside className={styles.side} aria-label='About this profile'>
             <div className={styles.sideCard}>
               <h2>Profile node</h2>
-              <p>Run by the ModelSwarm project with the public demo. Publishers without an always-on node can wait for hosted profiles from Forge RPC or another provider.</p>
+              <p>
+                Run by the ModelSwarm project with the public demo. Publishers without an always-on node can wait for hosted profiles from Forge RPC or another provider.
+              </p>
               <a className='link-arrow' href={doc('how-it-could-work.md#publishers-and-profiles')}>
                 Publishers and profiles
                 <ArrowRightIcon size={14} />
@@ -198,8 +198,7 @@ function Profile() {
             <div className={styles.sideCard}>
               <h2>A preview of profile pages</h2>
               <p>
-                This page is built from the static demo release. A live profile page would load the author community at this key through your own node or an RPC
-                provider.
+                This page is built from the static demo release. A live profile page would load the author community at this key through your own node or an RPC provider.
               </p>
               <a className='link-arrow' href='./#handles'>
                 Preview a handle

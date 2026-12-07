@@ -145,36 +145,38 @@ export type Step = {
 };
 
 export const STEPS: Step[] = [
-  { title: 'Measurements', body: 'The engine and a direct public peer transfer are verified. Community scale and broader network tests remain.', estimate: '~1 week' },
   {
-    title: 'Manifest and command line',
-    body: 'Implemented: make, verify and pull unsigned manifests into a verified local cache.',
-    estimate: 'Prototype complete',
-    complete: true,
+    title: 'One-line install',
+    body: 'The CLI on PyPI with prebuilt wheels, so one command installs it on macOS, Linux and Windows.',
+    estimate: '~1 week',
   },
   {
-    title: 'The Hugging Face endpoint',
-    body: 'Implemented for the SDK: local releases and verified public fallback. Other consumers remain.',
-    estimate: 'SDK prototype complete',
+    title: 'Any Hugging Face model, in your tools',
+    body: 'Pull any public Hugging Face model by name, verified and resumable, then hand it to Ollama, LM Studio or llama.cpp.',
+    estimate: '1–2 weeks',
   },
   {
-    title: 'Publishing and reading releases',
-    body: 'The signed Qwen demo has a public BitTorrent seeder and pinned HTTPS fallback. Hosted onboarding and general publisher pages remain.',
-    estimate: 'CLI prototype complete',
+    title: 'Mirror hub and live catalogue',
+    body: 'A bot lists popular Hugging Face models so the catalogue starts full. Seeders add mirror records. Search and model pages go live.',
+    estimate: '3–4 weeks',
   },
   {
-    title: 'Hubs and search',
-    body: 'The self-hosted catalogue searches imported torrents and signed community snapshots. Post crossposts and replies from the CLI. Browser posting and live search across indexers remain.',
+    title: 'Run reports and discussion',
+    body: 'Post how a model ran on your hardware, tied to the exact files, and read and reply to discussions in the browser.',
     estimate: '2–3 weeks',
   },
-  { title: 'Desktop client', body: 'One app with a node, a torrent engine and the local endpoint.', estimate: '3–4 weeks' },
+  {
+    title: 'Publishing without a node',
+    body: 'Hosted publisher profiles, publishing a model already on Hugging Face with one command, and sponsor links in every release.',
+    estimate: '2–3 weeks',
+  },
 ];
 
-// The step after which the tool is useful to one person with no network of publishers.
-export const USEFUL_ALONE_AFTER = 3;
+// The step after which the tool is useful to one person with no publishers and no hubs.
+export const USEFUL_ALONE_AFTER = 2;
 
 export const QUESTIONS = [
   { text: 'Who publishes first?', anchor: 'who-publishes-first' },
-  { text: 'Who seeds a model nobody downloaded this month?', anchor: 'seeding' },
-  { text: 'How does a reader tell a real publisher from an imitator?', anchor: 'names-and-impersonation' },
+  { text: 'How do run reports stay honest and comparable?', anchor: 'run-reports' },
+  { text: 'Which models should the mirror hub list?', anchor: 'mirror-records-and-the-mirror-hub' },
 ];
