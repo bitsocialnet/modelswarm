@@ -1,0 +1,71 @@
+.explainer {
+  padding: 4.5rem 0 5rem;
+  border-top: 1px solid var(--rule);
+  background: var(--console);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+}
+
+.head h2 {
+  font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+  font-weight: 700;
+}
+
+.points {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2.5rem;
+  margin: 2.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.points li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.points h3 {
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.points p {
+  color: var(--dim);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.points .link-arrow,
+.points a {
+  margin-top: auto;
+  padding-top: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 62rem) {
+  .points {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 40rem) {
+  .explainer {
+    padding: 3.25rem 0 3.5rem;
+  }
+
+  .points {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+}

@@ -29,8 +29,8 @@ function How() {
           <div className={styles.copy}>
             <h1>How ModelSwarm works</h1>
             <p>
-              Publishers sign each release from their own profile. Hubs that anyone can start list and discuss those releases. The files come from a BitTorrent swarm, and your
-              client checks every piece against the publisher's signature as it arrives.
+              Publishers sign each release from their own profile. Hubs that anyone can start list and discuss those releases. The files come from a BitTorrent swarm, and
+              your client checks every piece against the publisher's signature as it arrives.
             </p>
             <p className={styles.links}>
               <a className='link-arrow' href={doc('how-it-could-work.md')}>
