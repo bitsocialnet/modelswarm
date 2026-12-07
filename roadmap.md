@@ -46,7 +46,7 @@ After this milestone the tool is useful to one person with no publishers and no 
 - [ ] Mirror records v0: publish one when seeding a listed model, link it to the listing, and check records on completed downloads.
 - [ ] Manifest and listing parsing in `bitsocial-indexer`, with filters for base model, format, quantization, license and size.
 - [ ] A live catalogue on modelswarm.org: search, popular and trending models, and model pages with files, download options and the discussion thread.
-- [ ] Decide how the site gets live data. A live catalogue cannot stay a static build with no runtime requests, which `AGENTS.md` currently requires. See [open-questions.md](open-questions.md#live-catalogue).
+- [ ] Live data on modelswarm.org: query a configurable list of indexers at runtime and render from a snapshot bundled at build time when none answers. Relax the static-site rule in `AGENTS.md` in the same change. See [open-questions.md](open-questions.md#live-catalogue).
 
 Estimate: 3 to 4 weeks. Blocked by: the community-size measurement.
 
@@ -78,7 +78,7 @@ Estimate: 2 to 3 weeks. Blocked by: hosted profile support on Forge RPC.
 | `pull owner/repo` | Hugging Face metadata and file hashes | The endpoint's verified upstream fallback already reads them |
 | Runtime hand-off | How Ollama, LM Studio and llama.cpp import local files | Untested |
 | Mirror hub | Communities ([BSIP-3](https://bsips.bitsocial.net/bsip-3)) at the size of thousands of listings | Implemented in pkc-js; measured only to 2,000 posts |
-| Live catalogue | An indexer that parses manifests and listings, and a site that can fetch at runtime | `bitsocial-indexer` exists without manifest parsing; the site is static by rule |
+| Live catalogue | An indexer that parses manifests and listings, and a site that can fetch at runtime | `bitsocial-indexer` exists without manifest parsing. The site fetches nothing at runtime yet; live queries with a bundled fallback were decided on 2026-12-07 |
 | Run reports and browser posting | A Bitsocial connection in the browser | pkc-js runs in the browser, as 5chan and Seedit use it, or through a compatible RPC |
 | Publishing without a node | Hosted author communities ([BSIP-14](https://bsips.bitsocial.net/bsip-14)) on a public RPC | Implemented in pkc-js; no hosted provider offers them yet |
 | Names, tips | `.bso` names ([BSIP-13](https://bsips.bitsocial.net/bsip-13)), Bitsocial Chain | Deferred. Publishers work as bare keys until then |

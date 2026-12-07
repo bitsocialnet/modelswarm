@@ -34,7 +34,7 @@ Pirate Face and similar sites move model files over torrents but run the list an
 - Planned, in order: one-line install; `pull owner/repo` for any Hugging Face model with a hand-off to Ollama, LM Studio and llama.cpp; a mirror hub where a bot lists popular Hugging Face models, and a live catalogue; run reports and browser discussion; publishing without a node, with sponsor links.
 - Discussion is a core feature: model cards, benchmarks, fine-tune requests, license debates and "does this run on my machine". Run reports (hardware, runtime, quantization, tokens per second, memory, verdict; signed and tied to pieces roots) are the headline social feature, shown hardware-matched on model pages.
 - Tip totals are never used for ranking.
-- Undecided: whether the site stays a static build or fetches live data (see open-questions.md, Live Catalogue).
+- The site will read live data from indexers at runtime and fall back to a bundled snapshot (decided 2026-12-07; see open-questions.md, Live Catalogue). Today it shows only the bundled data.
 
 ## Brand Commitments
 

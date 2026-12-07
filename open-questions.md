@@ -78,12 +78,12 @@ The design is in [how-it-could-work.md](how-it-could-work.md#sponsor-links-and-t
 
 ## Live Catalogue
 
-A catalogue with live search, discussion and run reports needs data at runtime, and `AGENTS.md` keeps the site a static build with no runtime requests.
+Decided on 2026-12-07: modelswarm.org reads live data, with a bundled snapshot as fallback. See [Search and Discovery](how-it-could-work.md#search-and-discovery). Snapshots alone go stale and cannot carry discussion, run reports or posting; the fallback keeps the page working from any host, including an IPFS gateway, when no indexer answers.
 
-- Static snapshots rebuilt on a schedule, live queries to indexers, or a bundled snapshot with live queries on top? Snapshots keep the site hostable anywhere, including an IPFS gateway, with nothing to keep online, but go stale and cannot post. Live queries are fresh and can post, but make the page depend on an indexer being reachable and show that indexer what readers search for.
-- Which indexers does modelswarm.org query by default, and can a reader change them?
-- Does the browser talk to Bitsocial directly with pkc-js, at the cost of a large download per visit, or through an RPC provider?
-- What does the page show when every indexer is unreachable?
+- Which indexers does modelswarm.org query by default, and where does a reader change the list?
+- An indexer sees what readers search for. Is that acceptable for the default list, or should the page fetch broader listings and filter on the reader's machine?
+- Does the page verify signatures and post with pkc-js in the browser, at the cost of a large download per visit, or through an RPC provider?
+- How old may the bundled snapshot get before the page says it is showing old data?
 
 ## Names and Impersonation
 

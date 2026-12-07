@@ -49,7 +49,7 @@ For an unexpected repo-specific issue, tell the contributor and continue indepen
 ## Code and design
 
 - Use Corepack-managed Yarn 4, never npm for project dependency changes. Pin exact versions and keep the lockfile synchronized. Yarn enforces a 3-day `npmMinimalAgeGate` and runs no install scripts; preapprove a package or enable scripts in `.yarnrc.yml` only with a stated reason.
-- Stack: React 19, TypeScript, Vite, CSS modules, oxlint, oxfmt, the same versions as WeTube. Keep the site static: no router, no server code, no runtime data fetching.
+- Stack: React 19, TypeScript, Vite, CSS modules, oxlint, oxfmt, the same versions as WeTube. Keep the site a static build: no router, no server code, and no runtime data fetching until the live catalogue (roadmap milestone 3) lands. That change may query only configured indexers and RPC, and the page must still render from the bundled snapshot when they fail.
 - Add comments for non-obvious constraints or logic, not for obvious code.
 
 ## Git and ownership

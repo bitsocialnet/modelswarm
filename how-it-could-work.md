@@ -289,6 +289,7 @@ Bare-name lookup, migration and key revocation remain future work.
 - **Indexers.** The client keeps a list of `bitsocial-indexer` instances and queries several at once. An indexer that parses manifests can filter by base model, format, quantization, license and size.
 - **An indexer can omit, not forge.** Results are hints. The client fetches the release from its profile and checks the signature.
 - **A local indexer is one more entry in the list.** Trusting a third party and trusting only your own machine are the same mechanism.
+- **The website reads live, with a fallback.** modelswarm.org queries a configurable list of indexers at runtime and renders from a snapshot bundled at build time when none answers, so the static build still works from any host, including an IPFS gateway.
 - **Popular and trending.** Catalogue pages sort by signals anyone can observe: seeders, discussion and run-report activity, and Hugging Face downloads for listed models. Never by tips.
 - **Following.** A reader follows publishers and hubs; new releases appear in a feed.
 - **Derivatives.** `base` links a fine-tune or a quantization to the release it came from, so a model page can list its quantizations and its ancestry.
