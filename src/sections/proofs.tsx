@@ -25,7 +25,7 @@ const PROOFS: Proof[] = [
   {
     title: 'Signed by its publisher, kept in their profile',
     body: "A release is a signed post in its publisher's own profile. The same key covers every release, so a reader can tell a known publisher from an imitator, and no hub, indexer or company can remove it from there.",
-    more: { label: 'Nobody runs the list', href: doc('README.md#nobody-runs-the-list') },
+    more: { label: 'Nobody runs the list', href: doc('how-it-could-work.md#why-modelswarm') },
     visual: <SignedRelease />,
   },
   {
@@ -37,7 +37,7 @@ const PROOFS: Proof[] = [
   {
     title: 'Safe formats by default',
     body: 'A signature does not make a file harmless. Formats that only hold data, such as safetensors and GGUF, download normally. Files that can run code when loaded are flagged and need a confirmation.',
-    more: { label: 'Integrity is not safety', href: doc('README.md#integrity-is-not-safety') },
+    more: { label: 'Integrity is not safety', href: doc('how-it-could-work.md#safety') },
     visual: <FormatPolicy />,
   },
 ];
@@ -46,7 +46,7 @@ export function Proofs() {
   return (
     <section className={section.section} aria-labelledby='proofs-title'>
       <div className='wrap'>
-        <SectionHead source='README.md#checked-while-it-downloads' id='proofs-title'>
+        <SectionHead source='how-it-could-work.md#verification' id='proofs-title'>
           Any server can send the bytes. Only the publisher can sign them.
         </SectionHead>
         <div className={styles.rows}>

@@ -10,7 +10,7 @@ export function Compare() {
     <section id='compare' className={section.section} aria-labelledby='compare-title'>
       <div className='wrap'>
         <SectionHead
-          source='README.md#nobody-runs-the-list'
+          source='how-it-could-work.md#compared-with-other-projects'
           id='compare-title'
           lede='Other projects already move model files over torrents. Each of them still runs the list of models and hosts the discussion. In ModelSwarm nobody does.'
         >

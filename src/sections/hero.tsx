@@ -14,11 +14,11 @@ export function Hero() {
           <div className={styles.body}>
             <div className={styles.copy}>
               <h1 id='hero-title' className={styles.title}>
-                The hub of <span className={styles.nowrap}>open-weight</span> AI models that nobody owns
+                Find, discuss and download <span className={styles.nowrap}>open-weight</span> AI models, peer to peer
               </h1>
               <p className={styles.lede}>
-                ModelSwarm is named for the BitTorrent swarms of peers that share open-weight models. Publishers sign releases from their own Bitsocial profiles, and
-                every piece is checked against the signed release as it arrives.
+                Publish without a Hugging Face account and without anyone's permission. No company owns ModelSwarm or can shut it down. The name comes from BitTorrent
+                swarms: everyone who downloads a model shares its files with the next person.
               </p>
               <div className={styles.download}>
                 <SplitDownload />

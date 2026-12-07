@@ -2,7 +2,52 @@
 
 This is a sketch, not a spec. The conventions would become an Application-category BSIP in `bitsocialnet/BSIPs` once the open questions are settled.
 
-It builds on [HuggingSocial's design](https://github.com/Rinse12/huggingsocial/blob/master/DESIGN.md) by Rinse12: the layers, hubs, downloading and seeding, the Hugging Face endpoint, the command line and search below come from it. What ModelSwarm changes is listed under [Prior Art](README.md#prior-art).
+The [README](README.md) covers what ModelSwarm does for the people who use it. This document covers why it is built this way and how the parts fit together.
+
+## Why ModelSwarm
+
+Hugging Face hosts over 3 million models, by Nvidia's count. On 2 September 2026 Nvidia [agreed to buy it for $12.9 billion](https://techcrunch.com/2026/09/03/nvidia-confirms-it-will-buy-hugging-face-for-12-9-billion/), a deal the US Department of Justice has since [asked questions about](https://www.reuters.com/world/us-doj-is-inquiring-about-nvidias-purchase-hugging-face-sources-say-2026-10-28/). Whoever owns it, one company holds the files, the list of what exists and the place where each model is discussed.
+
+That company can remove a model, and others can make it do so:
+
+- Hugging Face restricted access to [GPT-4chan](https://thegradient.pub/gpt-4chan-lessons/) in 2022.
+- Meta's [DMCA notice of March 2023](https://github.com/github/dmca/blob/master/2023/03/2023-03-21-meta.md) had GitHub take down repositories for downloading the leaked LLaMA weights.
+
+Torrents already solve the storage half. [Academic Torrents](https://academictorrents.com/) and [Pirate Face](https://pirateface.co/) publish models as magnet links, and a file with seeders cannot be deleted by any host. Each list is still run by one website, which also hosts the discussion, and a magnet link says nothing about who published the file. Pirate Face's CLI can keep a copy of its magnet index on the user's machine, so listed models stay reachable when the site is down; what gets listed is still Pirate Face's decision.
+
+ModelSwarm splits the hub into parts that no single party holds:
+
+- **Nobody runs the list.** A release is a signed post in its publisher's own profile. No hub, indexer or company can remove it from there, and anyone can run an indexer over the same public data.
+- **Nobody owns the communities.** Hubs are Bitsocial communities. Anyone can create one, each sets its own rules, and the discussion about a model does not depend on one website staying online.
+
+A project that only moves files cannot add these two without first building a peer-to-peer social network. [Bitsocial](https://bitsocial.net) is that network.
+
+## Compared With Other Projects
+
+| | Hugging Face | Pirate Face | ModelSwarm |
+|---|---|---|---|
+| Where the files are | Hugging Face's servers | Seeders, with Hugging Face as a web seed | Seeders, plus any HTTP mirror, including Hugging Face |
+| Who can delist a model | Hugging Face | Pirate Face, which runs the list. A copy of its index synced earlier still finds the model | Nobody across the network. A hub can drop a release from its own board, not from the publisher's profile |
+| Who published this file | A Hugging Face account | A Pirate Face handle, verified through the matching Hugging Face account | A signing key, the same across every release by that publisher |
+| When a corrupted or swapped file is caught | The host is trusted | Each piece against the listed torrent's hashes during the download, then each whole file against Hugging Face's SHA-256 | During the download, piece by piece, against the release its publisher signed |
+| Where discussion happens | Hugging Face | On Pirate Face | Peer-to-peer communities, each with its own rules |
+| Works with existing tools | Yes | Yes, through its `pirateface` pip package for Python tools | Hugging Face SDK through a local endpoint; Ollama, LM Studio and llama.cpp planned |
+
+Pirate Face as described on [pirateface.co](https://pirateface.co/) and in its [CLI README](https://github.com/pirateface/pirateface_cli) on 17 November 2026.
+
+Moving model files over torrents is a solved problem, and several projects do it well. Each of them still runs the list:
+
+- [Pirate Face](https://pirateface.co/) lists models as magnet links with Hugging Face web seeds, checks files against Hugging Face's SHA-256 and offers a `pip` package and [CLI](https://github.com/pirateface/pirateface_cli) that download, seed and build torrents without changes to existing Python code. The CLI can keep a local copy of the magnet index for when the site is down, and can submit a model that was never on Hugging Face. Pirate Face still decides what is listed, verifies creators through their Hugging Face accounts and hosts discussion on its own website.
+- [Academic Torrents](https://academictorrents.com/) indexes models as torrents on its own website.
+- [Tensorseed](https://tensorseed.dev/) mirrors Hugging Face models and datasets over BitTorrent v2 with HTTP and S3 mirrors, and checks every file against a signed catalog anchored on the Chia blockchain. Clients pin the key of the catalog's publisher, and the project serves its own catalog (nine entries in November 2026). In ModelSwarm each publisher signs their own releases from their own profile, and no blockchain is involved.
+- [Hippius Hub](https://hippius.com/hippius-hub) is a registry for models and containers with a drop-in replacement for `huggingface_hub`. Files are split across independent storage miners on a Bittensor subnet; accounts, namespaces and the search index are run by Hippius.
+- [Radicle](https://radicle.xyz/) is peer-to-peer Git in which repositories are signed by their maintainers' keys and no company holds the list. It is the nearest design: Radworks [said in November 2026](https://x.com/radworks_/status/2122279596402061811) that model weight distribution over Radicle is being worked on; nothing had shipped at the time.
+
+ModelSwarm is not:
+
+- **A tracker site.** There is no website whose removal takes the list of models with it.
+- **A replacement for Hugging Face's compute.** No hosted inference, no Spaces.
+- **A blockchain.** Releases and discussion are signed Bitsocial records; files are torrents. [Bitsocial Chain](https://chain.bitsocial.net) would only be used for `.bso` publisher names and tips.
 
 ## Layers
 
@@ -10,22 +55,19 @@ It builds on [HuggingSocial's design](https://github.com/Rinse12/huggingsocial/b
 |---|---|---|
 | Publisher | An author key, optionally with a `.bso` name | Bitsocial authors ([BSIP-2](https://bsips.bitsocial.net/bsip-2)) and names ([BSIP-10](https://bsips.bitsocial.net/bsip-10), [BSIP-13](https://bsips.bitsocial.net/bsip-13)) |
 | Profile | The publisher's own list of releases, which only the publisher can post to | An author community ([BSIP-14](https://bsips.bitsocial.net/bsip-14)) |
-| Release | One version of one model: a model card plus a manifest | A comment ([BSIP-2](https://bsips.bitsocial.net/bsip-2)) that references a manifest |
+| Release | One version of one model: a model card, sponsor links and a manifest | A comment ([BSIP-2](https://bsips.bitsocial.net/bsip-2)) that references a manifest |
 | Manifest | The list of files with their sizes, hashes and download sources | A small JSON document covered by the release's signature |
 | Files | The weights | BitTorrent v2 ([BEP 52](https://www.bittorrent.org/beps/bep_0052.html)) and HTTP mirrors |
 | Hub | A curated board of releases with discussion | An ordinary community ([BSIP-3](https://bsips.bitsocial.net/bsip-3)) carrying crossposts ([BSIP-12](https://bsips.bitsocial.net/bsip-12)) |
+| Run report | How a model ran on one machine, tied to the files' pieces roots | A structured reply in a hub |
+| Mirror hub | Listings of popular Hugging Face models, posted by a bot | An ordinary community whose posts are listings, not releases |
+| Mirror record | A third party's claim that a Hugging Face file has a given pieces root | A signed record published when someone seeds the file |
 | Hub list | A curated list of hubs and publishers | A community list ([BSIP-15](https://bsips.bitsocial.net/bsip-15)) |
-| Search | Full-text and faceted search over releases | `bitsocial-indexer` instances, remote or local |
+| Search | Full-text and faceted search over releases and listings | `bitsocial-indexer` instances, remote or local |
 | Scan results | A scanner's verdict on a file | Signed records from replaceable scanner services |
-| Compatibility | Existing tools downloading through ModelSwarm | A local endpoint that speaks the Hugging Face Hub API |
+| Compatibility | Existing tools downloading through ModelSwarm | A local endpoint that speaks the Hugging Face Hub API, and a hand-off to local runtimes |
 
-Bitsocial carries text, so it holds releases, manifests and discussion. Model files never pass through it.
-
-## RPC Provider Choice
-
-The planned client defaults to Forge RPC for its Bitsocial connection, but users can select another compatible RPC provider or self-host a node. The current prototype requires an explicit `--rpc` or `MODELSWARM_RPC`; no hosted Forge endpoint has been validated. Publishers retain their signing keys. Forge is a convenience provider, not a required network operator; model files still move through torrents and HTTP mirrors, independently of RPC choice.
-
-Optional paid RPC services, including hosted publisher profiles when supported, are a speculative revenue opportunity. RPC carries metadata and discussion rather than model weights; there is no validated willingness to pay for this hosting, so it is not a strong monetization pitch. Reliable weight seeding, managed distribution and enterprise support would be additional services beyond RPC, not commitments in this design. Provider selection and self-hosting must be available in the client; hosted profiles remain a dependency to implement, not a currently available feature.
+Bitsocial carries text, so it holds releases, manifests, listings, reports and discussion. Model files never pass through it.
 
 ## Publishers and Profiles
 
@@ -35,14 +77,14 @@ Each publisher has a profile: an author community ([BSIP-14](https://bsips.bitso
 
 - **Only the publisher posts.** The profile's challenge rejects every other author.
 - **The profile is the canonical place for a release.** Hubs can carry it or drop it; the publisher's signed copy stays where the publisher put it.
-- **It stays small.** A profile holds one publisher's releases, not a share of the whole catalogue.
-- **It needs an always-online node.** Publishers of models generally have a server or a workstation that is on, so this is less of a barrier here than for a phone-first social app. A publisher without one waits for hosted profile nodes on Forge RPC or another compatible provider; self-hosting remains an option.
+- **It stays small.** A profile holds one publisher's releases, not a share of the whole catalogue. A catalogue the size of Hugging Face cannot live in one Bitsocial community, and it does not have to: it is the sum of many small profiles and hubs, made searchable by indexers.
+- **It needs an always-online node, or a host.** Today a publisher runs their own node. Hosted profiles on Forge RPC or another compatible provider are planned so that publishers need no node; self-hosting remains an option.
 
-A signature proves that the same key published a series of releases. It does not prove who holds the key. A publisher ties the key to their name the way projects publish a GPG key: on their website, their GitHub organization or a `.bso` name. See [open-questions.md](open-questions.md#names-and-impersonation).
+A signature proves that the same key published a series of releases. It does not prove who holds the key. A publisher ties the key to their name the way projects publish a GPG key: on their website, their GitHub organization, their Hugging Face model card or a `.bso` name. See [open-questions.md](open-questions.md#names-and-impersonation).
 
 ## Releases and the Manifest
 
-The experimental CLI implements [manifest v0](cli/MANIFEST.md) with complete per-file v2 metadata and explicit sources. A local manifest is trusted input. The [signed release prototype](cli/RELEASES.md) now authenticates its exact SHA-256 through an owner-signed post in a PKC author profile. Readers independently verify the record CID, native Ed25519 signature, publisher/community identity and manifest name/version before downloading. The richer lineage/schema sketch below remains future design.
+The experimental CLI implements [manifest v0](cli/MANIFEST.md) with complete per-file v2 metadata and explicit sources. A local manifest is trusted input. The [signed release prototype](cli/RELEASES.md) authenticates its exact SHA-256 through an owner-signed post in a PKC author profile. Readers independently verify the record CID, native Ed25519 signature, publisher/community identity and manifest name/version before downloading. The richer lineage/schema sketch below remains future design.
 
 A release is a post in the publisher's profile. In the prototype its signed content is a JSON envelope containing the model card, name/version and manifest URL/digest. The manifest is fetched separately from HTTPS or IPFS and checked against that authenticated digest.
 
@@ -80,17 +122,38 @@ A manifest could look like this:
 - **`format` is declared and checked.** The client reads the file's header and refuses a file whose content does not match its declared format.
 - **Where the manifest lives is open.** It could be a field of the comment or a separate document referenced by its content identifier. A model split into hundreds of shards makes a long manifest, which argues for the second. See [open-questions.md](open-questions.md#manifest).
 
+## Sponsor Links and Tips
+
+Publishers should be able to get paid for their work without a platform taking a cut or deciding who qualifies.
+
+- **A `funding` field from release format v1.** The v0 prototype has none. From v1, a release can list sponsor links:
+
+  ```json
+  "funding": [
+    { "type": "github", "url": "https://github.com/sponsors/example" },
+    { "type": "opencollective", "url": "https://opencollective.com/example" },
+    { "type": "url", "url": "https://example.com/support" }
+  ]
+  ```
+
+- **Signed with the release.** The links are part of the signed release, so no hub, indexer or website can change where the money goes. Release and publisher pages show each link with its domain.
+- **Only the author's links.** Mirror records and mirror-hub listings carry no `funding` field. Someone who mirrors a model cannot collect money for it.
+- **Tips later.** Tipping would use Bitsocial Chain, after `.bso` names and payments exist there.
+- **Money never ranks.** Clients and indexers never sort, rank or filter models by tip totals or by whether a release has sponsor links.
+
 ## Verification
+
+A checksum of a whole file can only be compared when the download is finished. For a 40 GB model that means finding out at the end.
 
 BitTorrent v2 hashes every file separately. Each file gets a SHA-256 hash tree built from 16 KiB blocks, and the root of that tree is the file's pieces root. A torrent also carries the tree layer that matches its piece size, the piece layers, and a client checks those against the root before using them.
 
 Putting the pieces root in the signed manifest gives three properties:
 
-**Pieces are checked as they arrive.** The client gets the piece layer for a file, checks it against the signed root, then checks every piece against the layer. A bad piece is discarded and fetched again. For a 5 GiB file with 4 MiB pieces the layer is 1,280 hashes, about 41 KB.
+**Pieces are checked as they arrive.** The client gets the piece layer for a file, checks it against the signed root, then checks every piece against the layer. A bad piece is discarded and fetched again from another source. For a 5 GiB file with 4 MiB pieces the layer is 1,280 hashes, about 41 KB.
 
 **HTTP mirrors are checked the same way.** The check depends on the bytes, not on how they arrived. A mirror that serves a modified file fails at the first modified piece, and the client switches source. Hugging Face can be used as a mirror without being trusted as one.
 
-**Identical files share seeders.** The pieces root of a file is the same in every torrent that contains it. Two releases that include the same tokenizer file, or the same base weights, point at the same data.
+**Identical files share seeders and reports.** The pieces root of a file is the same in every torrent that contains it. Two releases that include the same tokenizer file, or the same base weights, point at the same data, and a run report on a file applies wherever that file is listed. Standard BitTorrent clients share seeders when the torrent infohash matches.
 
 The whole-file `sha256` is computed once the file is complete, as a second check and for tools that expect it.
 
@@ -98,9 +161,9 @@ This is only as strong as the party that signed the root. For a release signed b
 
 ## Safety
 
-Verification answers "is this the file the publisher released". It does not answer "is this file safe to load".
+Verification answers "is this the file the publisher released". It does not answer "is this file safe to load". Model files in pickle-based formats can run code when they are loaded, which is why Hugging Face [scans for them](https://huggingface.co/docs/hub/security-pickle). ModelSwarm has no central scanner, so the defaults carry the weight:
 
-- **Data-only formats are the default.** safetensors and GGUF hold tensors and metadata. They are safer, not safe: parsers have had bugs, and metadata such as chat templates is interpreted by the software that loads the model.
+- **Data-only formats are the default.** [safetensors](https://huggingface.co/docs/safetensors/index) and GGUF hold tensors and metadata. They are safer, not safe: parsers have had bugs, and metadata such as chat templates is interpreted by the software that loads the model.
 - **Pickle-based formats are flagged.** Files such as PyTorch `.bin`, `.pt` and `.ckpt` can run code when loaded. The client marks them, leaves them out of a default download and asks before fetching them.
 - **Code is flagged.** A release that ships Python meant to be executed on load is marked the same way.
 - **Hubs set posting rules.** A hub can refuse releases with flagged files, the way a community sets any other rule.
@@ -111,48 +174,85 @@ Verification answers "is this the file the publisher released". It does not answ
 A hub is an ordinary Bitsocial community about a topic: a model family, a task, a quantization group, a language.
 
 - **Hubs carry crossposts.** A crosspost ([BSIP-12](https://bsips.bitsocial.net/bsip-12)) embeds the release's signed record, so readers verify the publisher's signature without trusting the hub.
-- **Hubs host the discussion.** Benchmarks, "does this run on my GPU", fine-tune requests and license arguments happen as replies, under the hub's own rules and anti-spam challenge.
+- **Hubs host the discussion.** See [Discussion and Run Reports](#discussion-and-run-reports).
 - **A hub's removal is local.** Moderators can remove a release from the hub's board. They cannot remove it from the publisher's profile or from other hubs.
 - **Hubs do not host files.** A hub may run a seedbox for the models it lists, as its own choice.
-- **There is no default hub.** The client ships with a way to load hub lists ([BSIP-15](https://bsips.bitsocial.net/bsip-15)) from curators the reader picks.
+- **The catalogue starts with the mirror hub.** modelswarm.org follows the [mirror hub](#the-mirror-hub) so that it is not empty on the first day. A self-hosted catalogue or client follows whichever hubs and hub lists ([BSIP-15](https://bsips.bitsocial.net/bsip-15)) its operator picks.
 
 Community members can add sources in replies, for example a new HTTP mirror. They need no trust, because every source is checked against the signed manifest.
+
+## Discussion and Run Reports
+
+Discussion is a core feature, not an extra. Every release, crosspost and mirror listing has a thread in each hub that carries it: model cards, benchmarks, fine-tune requests, license debates and "does this run on my machine". Replies are ordinary Bitsocial comments, signed by their authors and posted under the hub's own rules and anti-spam challenge.
+
+A **run report** is a structured reply that says how a model ran on one machine. It is the headline social feature: the question people ask most about a model is whether it runs on what they have.
+
+| Field | Example |
+|---|---|
+| Hardware | Apple M3 Pro, 36 GB unified memory |
+| Runtime | llama.cpp with its version and backend |
+| Files | `example-7b-instruct.Q4_K_M.gguf`, by `pieces_root` and `sha256` |
+| Quantization | Q4_K_M |
+| Context | 8,192 tokens |
+| Speed | prompt processing and generation, in tokens per second |
+| Peak memory | 6.1 GB |
+| Verdict | works, works slowly, does not fit or crashes, with a note |
+
+- **Tied to the bytes.** A report names the `pieces_root` and `sha256` of each file it ran. The same file has the same roots in every release, mirror record and hub, so a report follows the file wherever it is listed, and a report on one quantization never mixes with another. The CLI computes both hashes for files it has downloaded, so reports on models that are only listed by the mirror hub carry pieces roots too.
+- **Signed by its author.** A report is a comment, signed like any other. A reader can see every report one key has written.
+- **Filled in by the CLI.** `modelswarm report` would read the hardware, the runtime version and the file identity from the machine and the verified cache, so the author adds only the numbers and the verdict. How speed is measured, so that numbers from different machines compare, is [open](open-questions.md#run-reports).
+- **Matched to your hardware.** A model page groups reports by hardware class and shows the ones closest to the reader's machine first. The reader's hardware comes from the reader, through a picker on the page or the CLI on their machine, and the matching happens in the reader's client, so the page does not send it anywhere.
+- **Works before the author arrives.** Reports and discussion attach to mirror-hub listings as well as to releases, so a model can collect reports before its author ever publishes on ModelSwarm.
+
+## Models That Are Only on Hugging Face
+
+Most models will have no publisher on ModelSwarm for a long time.
+
+**Downloading.** `modelswarm pull owner/repo` would read the repository's metadata from Hugging Face, pin a revision, and download the files, verified against the SHA-256 that Hugging Face publishes for large files. Where a swarm with a matching infohash is known, such as one listed in the Pirate Face index, the client joins it too. No Bitsocial record is needed. Today the local endpoint does this for the Hugging Face SDK.
+
+### The Mirror Hub
+
+An empty catalogue is no use to anyone, and most of the models people want are on Hugging Face. A mirror hub fills the catalogue from the first day:
+
+- **A bot lists popular models.** It posts a listing for each popular public model on Hugging Face: the repository, a pinned revision, the license, the files with their sizes and Hugging Face's SHA-256, and the model card's metadata. It updates a listing when a new revision appears.
+- **Listings are not releases.** A listing states what Hugging Face serves. It is signed by the bot's key, not by the model's author, and the catalogue labels it that way.
+- **Only public, ungated models.** The bot skips gated and private repositories and anything that needs a Hugging Face token.
+- **Discussion and run reports start on the listing.** When the model's author later publishes a signed release whose files have the same hashes, the client can link the two.
+- **It is an ordinary hub.** Anyone can run another mirror hub, with different rules or a different idea of popular, and each catalogue operator chooses which to follow. The project runs the first one so that modelswarm.org starts full, and publishes the bot's code.
+- **It is bounded.** "Popular" is a set sized by what one community can serve, thousands of listings and not 3 million. The number waits on the [community-size measurement](roadmap.md).
+
+### Seeding and Mirror Records
+
+A user who has the files can seed them and publish a mirror record: for each file, the upstream repository and revision, the `sha256` and the `pieces_root`. The client links the record to the model's mirror-hub listing. Other clients can now fetch that model from the swarm and verify pieces as they arrive.
+
+A mirror record is a claim by its author that a file with a given `sha256` has a given `pieces_root`. Anyone holding the file can check the claim, and a client that completes a download checks it automatically against the upstream `sha256`. Clients can publish that they confirmed it, so a record collects confirmations over time.
+
+If the model is later removed upstream, the listing, the mirror records, their confirmations and the swarm are what is left. At that point trust rests on who published and confirmed the records, which the client shows.
+
+The mirror hub lists what is popular; pieces roots appear only when someone seeds, so the swarm follows demand. See [open-questions.md](open-questions.md#mirror-records).
 
 ## Downloading and Seeding
 
 - **Sources are used together.** The client downloads from torrent peers and HTTP mirrors at once and verifies everything against the manifest.
 - **Torrents carry web seeds.** A torrent that lists HTTP mirrors as web seeds can be downloaded when it has no peers yet, so a new release is available from its first minute without anyone re-hosting it.
 - **Hybrid torrents.** A torrent can carry both v1 and v2 metadata, so older clients can still join the swarm. Whether that is worth the cost is [open](open-questions.md#torrents).
-- **Downloaders seed by default.** The desktop client seeds what it downloads up to a ratio the user sets, and shows transfers in a dashboard. This is what keeps rarely used models available.
-- **Browsers mostly browse.** A browser cannot join an ordinary BitTorrent swarm. The web client is for finding, reading and discussing; large downloads happen in the desktop client or the command line.
+- **Downloaders seed.** The client seeds what it downloads, up to a ratio the user sets. Today `modelswarm pull` uploads verified pieces only while it runs; seeding after it exits is planned.
+- **Into the tools people use.** After a download, a hand-off makes the verified files usable in Ollama, LM Studio and llama.cpp without copying them by hand.
+- **Browsers mostly browse.** A browser cannot join an ordinary BitTorrent swarm. The website is for finding, reading and discussing; large downloads happen in a BitTorrent client or the command line.
 - **When there are no seeders and no mirror, the file is gone.** The release, the manifest and the discussion remain, so anyone who still has the file can seed it again and every reader can verify it is the same file.
-
-## Models That Are Only on Hugging Face
-
-Most models will have no publisher on ModelSwarm for a long time. Two cases:
-
-**Downloading.** The client reads the repository's metadata from Hugging Face, including the SHA-256 it publishes for large files, and downloads from Hugging Face. No Bitsocial record is needed. This verifies whole files, after the download, against Hugging Face's own word.
-
-**Seeding.** A user who has the files can make a torrent and publish a mirror record in their own profile: for each file, the upstream repository and revision, the `sha256` and the `pieces_root`. Other clients can now fetch that model from the swarm and verify pieces as they arrive.
-
-A mirror record is a claim by its author that a file with a given `sha256` has a given `pieces_root`. Anyone holding the file can check the claim, and a client that completes a download checks it automatically against the upstream `sha256`. Clients can publish that they confirmed it, so a record collects confirmations over time.
-
-If the model is later removed upstream, the mirror records, their confirmations and the swarm are what is left. At that point trust rests on who published and confirmed the records, which the client shows.
-
-Records are created when someone seeds, so the index follows demand. There is no bulk import of the Hugging Face catalogue. See [open-questions.md](open-questions.md#mirror-records).
 
 ## The Hugging Face Endpoint
 
-Most people do not download models by visiting a website. They run `transformers`, llama.cpp, Ollama or the `hf` command, which fetch from Hugging Face by name. The `huggingface_hub` library reads its server address from the [`HF_ENDPOINT`](https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables) environment variable.
+Many people do not download models by visiting a website. They run `transformers`, llama.cpp, Ollama or the `hf` command, which fetch from Hugging Face by name. The `huggingface_hub` library reads its server address from the [`HF_ENDPOINT`](https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables) environment variable.
 
-The CLI now implements a [loopback endpoint](cli/ENDPOINT.md), tested with `huggingface_hub` 2.4.0. The desktop integration and other consumers remain future work. In the prototype:
+The CLI implements a [loopback endpoint](cli/ENDPOINT.md), tested with `huggingface_hub` 2.4.0. Other consumers remain future work. In the prototype:
 
 - model information is built from a local manifest or a verified publisher release registered with `--release`;
 - a local file is acquired from torrent peers and mirrors, with piece checks and full-file verification before any response body is served;
 - unregistered public models fall back to pinned Hugging Face downloads, verified against upstream whole-file metadata;
 - uploads and account requests are refused.
 
-With `HF_ENDPOINT` set before importing the SDK, SDK downloads use this endpoint. Cold downloads need a longer client timeout because the prototype waits for whole-file verification. Registered local names take precedence and never silently fall back on a missing file or revision. Broader tool compatibility is still to be tested. This idea comes from [HuggingSocial](https://github.com/Rinse12/huggingsocial).
+With `HF_ENDPOINT` set before importing the SDK, SDK downloads use this endpoint. Cold downloads need a longer client timeout because the prototype waits for whole-file verification. Registered local names take precedence and never silently fall back on a missing file or revision. Broader tool compatibility is still to be tested.
 
 A name such as `example/example-7b` has to resolve to one publisher's release. The prototype requires explicit `pkc://PUBLISHER/example/example-7b@VERSION[#CID]` registration, scoped to a bare publisher key. Human-readable name proofs remain [open](open-questions.md#names-and-impersonation).
 
@@ -173,18 +273,34 @@ modelswarm pull pkc://PUBLISHER/OWNER/MODEL@VERSION#CID --rpc RPC_URL
 modelswarm serve --release pkc://PUBLISHER/OWNER/MODEL@VERSION#CID --rpc RPC_URL
 ```
 
-Local manifest commands need no Bitsocial node. Publisher commands require a compatible RPC node; `publish` posts a signed reference to already-hosted manifest bytes and does not upload weights. Profiles persist across restarts, including a killed node restarted at once; `profile-start` asks a node to host a profile again and `profile-renew` renews delegation to the same minter. See the [restart and cross-machine evidence](cli/PERSISTENCE-EVALUATION.md). Bare-name lookup, hosted defaults, migration and key revocation remain future work.
+Local manifest commands need no Bitsocial node. Publisher commands require a compatible RPC node; `publish` posts a signed reference to already-hosted manifest bytes and does not upload weights. Profiles persist across restarts, including a killed node restarted at once; `profile-start` asks a node to host a profile again and `profile-renew` renews delegation to the same minter. See the [restart and cross-machine evidence](cli/PERSISTENCE-EVALUATION.md).
+
+Planned additions, in [roadmap](roadmap.md) order; their exact shapes are not settled:
+
+- `pull OWNER/MODEL` for any public Hugging Face model, with a hand-off to Ollama, LM Studio and llama.cpp;
+- seeding after a pull exits, which publishes a mirror record;
+- `report`, which posts a run report;
+- `publish --from-hf OWNER/MODEL`, which turns a model already on Hugging Face into a signed release on a hosted profile.
+
+Bare-name lookup, migration and key revocation remain future work.
 
 ## Search and Discovery
 
 - **Indexers.** The client keeps a list of `bitsocial-indexer` instances and queries several at once. An indexer that parses manifests can filter by base model, format, quantization, license and size.
 - **An indexer can omit, not forge.** Results are hints. The client fetches the release from its profile and checks the signature.
 - **A local indexer is one more entry in the list.** Trusting a third party and trusting only your own machine are the same mechanism.
+- **Popular and trending.** Catalogue pages sort by signals anyone can observe: seeders, discussion and run-report activity, and Hugging Face downloads for listed models. Never by tips.
 - **Following.** A reader follows publishers and hubs; new releases appear in a feed.
 - **Derivatives.** `base` links a fine-tune or a quantization to the release it came from, so a model page can list its quantizations and its ancestry.
+
+## RPC Provider Choice
+
+The planned client defaults to Forge RPC for its Bitsocial connection, but users can select another compatible RPC provider or self-host a node. The current prototype requires an explicit `--rpc` or `MODELSWARM_RPC`; no hosted Forge endpoint has been validated. Publishers retain their signing keys. Forge is a convenience provider, not a required network operator; model files still move through torrents and HTTP mirrors, independently of RPC choice.
+
+Optional paid RPC services, including hosted publisher profiles when supported, are a speculative revenue opportunity. RPC carries metadata and discussion rather than model weights; there is no validated willingness to pay for this hosting, so it is not a strong monetization pitch. Reliable weight seeding, managed distribution and enterprise support would be additional services beyond RPC, not commitments in this design. Provider selection and self-hosting must be available in the client; hosted profiles remain a dependency to implement, not a currently available feature.
 
 ## Scope
 
 - Models first. Datasets later, with the same manifest and larger torrents.
 - No hosted inference and no Spaces.
-- The project publishes the client and tooling. It runs no hub, indexer or seedbox that others depend on.
+- The project publishes the client and tooling. At launch it also runs the mirror hub, the modelswarm.org catalogue and a seeder for its demo, so that the catalogue starts full. None of them is required: releases live in publishers' profiles, and anyone can run another hub, indexer or catalogue over the same data.

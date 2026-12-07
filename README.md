@@ -2,23 +2,31 @@
 
 # ModelSwarm
 
-**Find, download and seed open-weight AI models from a catalogue you can run yourself.** The name comes from BitTorrent swarms, where peers share the model files. ModelSwarm can list existing torrents by their original infohash, so people using different catalogues can still download from and seed to each other.
+**Find, discuss and download open-weight AI models, peer to peer.** Publish a model without a Hugging Face account and without anyone's permission. No company owns ModelSwarm or can shut it down.
 
-The catalogue can grow through Bitsocial. Publishers sign releases from their own profiles. Communities choose what to feature and host the discussion, and each catalogue operator chooses which communities to follow. The website, index and Bitsocial node can all run on your own infrastructure.
+The name comes from BitTorrent swarms: everyone who downloads a model shares its files with the next person, so a model stays available for as long as someone has it.
 
-> **Status.** The [web catalogue](https://modelswarm.org/catalogue.html) has the signed Qwen demo and an attributed preview of public Pirate Face torrents. The [self-hosting guide](catalogue/README.md) covers local snapshots and community releases. The [experimental CLI](cli/README.md) verifies signed releases piece by piece and has a [local Hugging Face endpoint](cli/ENDPOINT.md) tested with the SDK. See the [roadmap](roadmap.md) for remaining work.
+> **Status.** Early and experimental. Today you can browse a [catalogue](https://modelswarm.org/catalogue.html) of model torrents, download them in any BitTorrent client, and verify a signed demo release with the [command-line tool](cli/README.md). Much of what follows is planned, and each item says so. See the [roadmap](roadmap.md).
 
-> **Credit.** ModelSwarm builds on [HuggingSocial](https://github.com/Rinse12/huggingsocial) ([huggingsocial.co](https://huggingsocial.co/)), the original design by Bitsocial developer [Rinse12](https://github.com/Rinse12). Most of the architecture comes from it: Bitsocial for releases and discussion, BitTorrent and HTTP mirrors for the weights, signed manifests checked on the reader's machine, hubs, indexers, the command line and the local Hugging Face endpoint. ModelSwarm changes where releases live, how downloads are verified, how formats that can run code are handled and how models that are only on Hugging Face are covered; see [Prior Art](#prior-art).
+## What You Can Do
 
-## Getting started
+- **Find models.** Search by name, format and size. Today the catalogue holds a preview of 104 public model torrents and one signed release. *Planned:* a mirror hub where a bot lists popular Hugging Face models, so the catalogue starts full, and a live catalogue that shows new releases as they are posted.
+- **Download them from the swarm.** Open a magnet or a `.torrent` in any BitTorrent client, or use `modelswarm pull`, which checks every piece against the publisher's signed release as it arrives. Torrents keep the same infohashes as [Pirate Face](https://pirateface.co/), so you share seeders with its users. *Planned:* `modelswarm pull owner/repo` for any public model on Hugging Face, and a hand-off to Ollama, LM Studio and llama.cpp.
+- **Talk about them.** Every model gets a discussion: model cards, benchmarks, fine-tune requests, license debates and "does this run on my machine". Discussion happens in hubs, communities that anyone can start, each with its own rules. Today replies are posted from the command line and shown in self-hosted catalogues. *Planned:* reading and posting in the browser.
+- **Share run reports.** *Planned.* After you run a model, post what happened: your hardware, runtime, quantization, tokens per second, memory use and verdict. Reports are signed and tied to the exact files you ran, so a model page can show results from machines like yours.
+- **Publish a model.** Sign releases with a key you hold, from your own profile. You need no Hugging Face account and nobody's approval. A hub can choose not to feature your release, but nobody can delete it from your profile. Today publishing needs your own Bitsocial node. *Planned:* hosted profiles, and `modelswarm publish --from-hf owner/repo` to publish a model you already uploaded to Hugging Face.
+- **Get paid for your models.** *Planned.* Releases carry sponsor links, such as GitHub Sponsors or Open Collective, from the first stable release format. Tips come later. Tip totals are never used to rank models.
+- **Keep models alive.** Seed what you download. A model with seeders stays available even if every website that listed it goes away.
 
-1. Open the [model catalogue](https://modelswarm.org/catalogue.html) and search for a model. Choose **Open in torrent client** or **Download .torrent**, then open the file in a BitTorrent client. The [signed Qwen demo](https://modelswarm.org/release.html) also has a direct HTTPS download.
-2. Already seeding an imported torrent? Keep it running in your existing client. The matching infohash puts ModelSwarm users in the same swarm.
-3. To browse from your own domain or localhost, [build a local catalogue](catalogue/README.md) from a saved export and the Bitsocial communities you choose.
+## Getting Started
 
-### Verify the demo from the CLI
+1. Open the [catalogue](https://modelswarm.org/catalogue.html) and search for a model. Choose **Open in torrent client** or **Download .torrent**, then open it in a BitTorrent client such as qBittorrent or Transmission. The [signed Qwen demo](https://modelswarm.org/release.html) also has a direct HTTPS download.
+2. Leave the client seeding when the download finishes. If you already seed a model from Pirate Face, keep it running: the same infohash puts you in the same swarm.
+3. Load the file in the tool you run models with. GGUF files work with llama.cpp, LM Studio and Ollama; see each tool's documentation for importing a local file.
 
-Download and verify Qwen2.5-0.5B-Instruct in Q4_K_M GGUF format (491 MB, Apache-2.0). This quickstart uses a pinned Hugging Face mirror and requires Git, [uv](https://docs.astral.sh/uv/getting-started/installation/), and at least 2 GB of free disk space. It needs no account or RPC connection.
+### Verify a Signed Release From the Command Line
+
+The CLI is not on PyPI yet; a one-line install is the next item on the [roadmap](roadmap.md). Until then, install it from source. This downloads and verifies Qwen2.5-0.5B-Instruct in Q4_K_M GGUF format (491 MB, Apache-2.0) from a pinned Hugging Face mirror, and needs Git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and at least 2 GB of free disk space. It needs no account or RPC connection.
 
 ```sh
 git clone https://github.com/bitsocialnet/modelswarm.git
@@ -31,109 +39,81 @@ cli/.venv/bin/modelswarm pull public/demo/qwen-q4-k-m.json \
   --no-discovery --timeout 900
 ```
 
-On a terminal the CLI draws each piece as it is verified and ends with the verified `snapshot` directory; with stdout redirected it prints a JSON result containing `snapshot` instead. The GGUF file and its license are inside that directory. The CLI checks each piece and the full file hash before placing the files there. Rerun the same pull to resume an interrupted download.
+On a terminal the CLI draws each piece as it is verified and ends with the verified `snapshot` directory; with stdout redirected it prints a JSON result containing `snapshot` instead. The GGUF file and its license are inside that directory. Rerun the same pull to resume an interrupted download.
 
 Source installation has been verified on Apple Silicon macOS. See the [CLI guide](cli/README.md) for cache controls and [signed releases](cli/RELEASES.md) for publisher verification. [Upstream Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67).
 
-## The Thesis
+### Run Your Own Catalogue
 
-Hugging Face hosts over 3 million models, by Nvidia's count. On 2 September 2026 Nvidia [agreed to buy it for $12.9 billion](https://techcrunch.com/2026/09/03/nvidia-confirms-it-will-buy-hugging-face-for-12-9-billion/), a deal the US Department of Justice has since [asked questions about](https://www.reuters.com/world/us-doj-is-inquiring-about-nvidias-purchase-hugging-face-sources-say-2026-10-28/). Whoever owns it, one company holds the files, the list of what exists and the place where each model is discussed.
+The website is a static build you can serve from your own domain or from localhost, with the Bitsocial communities you choose. See the [self-hosting guide](catalogue/README.md).
 
-That company can remove a model, and others can make it do so:
+## FAQ
 
-- Hugging Face restricted access to [GPT-4chan](https://thegradient.pub/gpt-4chan-lessons/) in 2022.
-- Meta's [DMCA notice of March 2023](https://github.com/github/dmca/blob/master/2023/03/2023-03-21-meta.md) had GitHub take down repositories for downloading the leaked LLaMA weights.
+### Do I need an account?
 
-Torrents already solve the storage half. [Academic Torrents](https://academictorrents.com/) and [Pirate Face](https://pirateface.co/) publish models as magnet links, and a file with seeders cannot be deleted by any host. Each list is still run by one website, which also hosts the discussion, and a magnet link says nothing about who published the file. Pirate Face's CLI can keep a copy of its magnet index on the user's machine, so listed models stay reachable when the site is down; what gets listed is still Pirate Face's decision.
+No. Downloading needs only a BitTorrent client. Publishing and posting use a key that the CLI creates on your machine. There is no sign-up and no email.
 
-ModelSwarm splits the hub into parts that no single party holds:
+### Is it free? Is there a token?
 
-| | Hugging Face | Pirate Face | ModelSwarm |
-|---|---|---|---|
-| Where the files are | Hugging Face's servers | Seeders, with Hugging Face as a web seed | Seeders, plus any HTTP mirror, including Hugging Face |
-| Who can delist a model | Hugging Face | Pirate Face, which runs the list. A copy of its index synced earlier still finds the model | Nobody across the network. A hub can drop a release from its own board, not from the publisher's profile |
-| Who published this file | A Hugging Face account | A Pirate Face handle, verified through the matching Hugging Face account | A signing key, the same across every release by that publisher |
-| When a corrupted or swapped file is caught | The host is trusted | Each piece against the listed torrent's hashes during the download, then each whole file against Hugging Face's SHA-256 | During the download, piece by piece, against the release its publisher signed |
-| Where discussion happens | Hugging Face | On Pirate Face | Peer-to-peer communities, each with its own rules |
-| Works with existing tools | Yes | Yes, through its `pirateface` pip package for Python tools | Yes, through a local endpoint that speaks the Hugging Face API |
+ModelSwarm is free software and has no token. Finding, downloading, discussing and publishing models need no wallet and no cryptocurrency. Optional `.bso` names for publishers and tips would use [Bitsocial Chain](https://chain.bitsocial.net) later.
 
-Pirate Face as described on [pirateface.co](https://pirateface.co/) and in its [CLI README](https://github.com/pirateface/pirateface_cli) on 17 November 2026.
+### How do model authors get paid?
 
-## Nobody Runs the List
+Releases will carry sponsor links in a `funding` field, starting with the first stable release format. Model and publisher pages show them. The links are covered by the publisher's signature, so a hub or website cannot swap them for its own, and someone who only mirrors a model cannot add links to it. Tips come later. Clients and indexers never rank or sort models by tips, so a model cannot buy its way up the list.
 
-Moving model files over torrents is a solved problem, and several projects do it well. Each of them still runs the list:
+### What about spam and fake models?
 
-- [Pirate Face](https://pirateface.co/) decides what its index lists and hosts the discussion on its website.
-- [Tensorseed](https://tensorseed.dev/) serves a catalog signed by the project.
-- [Hippius Hub](https://hippius.com/hippius-hub) stores files on independent miners, behind accounts, namespaces and a search index that Hippius runs.
+- Each hub has its own moderators, rules and anti-spam challenge, and you choose which hubs you follow. A moderator can remove anything from their hub.
+- Only the publisher can post in their own profile.
+- Every release is signed. Anyone can publish a model called `llama-5`, but only the real publisher's key signs releases in the real publisher's profile. Check the key against the publisher's website or model card. Readable `.bso` names come later.
 
-Whoever runs the list can be made to remove a model from it, and the list and the discussion go with them if they stop.
+### Is it legal?
 
-ModelSwarm has no such party, because its list and its discussion are [Bitsocial](https://bitsocial.net) content:
+ModelSwarm is software, like a BitTorrent client. Whether you may share a particular model depends on its license and on where you live. Many open-weight licenses allow redistribution, some only under conditions, and some forbid it. Check the license on the model page before you seed. Apart from seeding its own demo release, the project hosts no model files. Each hub decides what it accepts and handles requests to remove posts from its own board.
 
-- **Nobody runs the list.** A release is a signed post in its publisher's own profile. No hub, indexer or company can remove it from there, and anyone can run an indexer over the same public data.
-- **Nobody owns the communities.** Hubs are Bitsocial communities. Anyone can create one, each sets its own rules, and the discussion about a model does not depend on one website staying online.
+### What if nobody is seeding a model?
 
-A project that only moves files cannot add these two without first building a peer-to-peer social network. Bitsocial is that network. [Radicle](https://radicle.xyz/), which is peer-to-peer Git, is the nearest: it has no central list either, and has announced but not shipped support for model weights.
+`modelswarm pull` falls back to the HTTP mirrors listed in the release, Hugging Face included, and checks every piece the same way. If a file has no seeders and no working mirror, it is unavailable until someone who has it seeds it again. The release and its discussion stay, so anyone can check that a re-seeded file is the original.
 
-An independent catalogue can start with existing public swarms. For ongoing discovery and discussion it can read the communities its operator follows. Each hub can moderate its own listings, while the underlying signed releases remain independently addressable by CID.
+### Can a model be taken down?
 
-## Checked While It Downloads
+Not across the network. A release is a signed post in its publisher's own profile, and its files are held by whoever seeds them. A hub can remove a release from its own board, but not from the publisher's profile or from other hubs. This website is one way in, and anyone can run another catalogue over the same data.
 
-A checksum of a whole file can only be compared when the download is finished. For a 40 GB model that means finding out at the end.
+### Why not just use Hugging Face?
 
-ModelSwarm releases carry what [BitTorrent v2](https://www.bittorrent.org/beps/bep_0052.html) calls a pieces root for each file: the root of a SHA-256 hash tree built over 16 KiB blocks of that file. The root is inside the signed release, so:
+Use it: ModelSwarm can download from it. But one company holds the files, the list of what exists and the discussion, and it can remove a model or be made to. Hugging Face restricted [GPT-4chan](https://thegradient.pub/gpt-4chan-lessons/) in 2022, and a [DMCA notice from Meta](https://github.com/github/dmca/blob/master/2023/03/2023-03-21-meta.md) had GitHub take down repositories for downloading the leaked LLaMA weights in 2023. In September 2026 Nvidia [agreed to buy Hugging Face](https://techcrunch.com/2026/09/03/nvidia-confirms-it-will-buy-hugging-face-for-12-9-billion/). In ModelSwarm, Hugging Face is one mirror among many.
 
-- every piece is verified when it arrives, and a bad one is thrown away and fetched again from another source;
-- the check is the same whether the piece came from a torrent peer or an HTTP mirror, so Hugging Face or any other mirror can serve the bytes without being trusted;
-- the same file always has the same root, in any torrent and any release, so clients can recognise identical files across releases. Standard BitTorrent clients share seeders when the torrent infohash matches.
+### How is it different from Pirate Face?
 
-See [how-it-could-work.md](how-it-could-work.md#verification).
+Pirate Face mirrors Hugging Face models as torrents, and it runs the list and the discussion on its own website. ModelSwarm keeps the same infohashes, so both share seeders, but nobody runs the list: publishers post releases in their own profiles, and discussion lives in communities that anyone can start. See the [comparison](how-it-could-work.md#compared-with-other-projects).
 
-## Integrity Is Not Safety
+### Is a signed model safe to run?
 
-A signature proves who published a file and that it arrived unchanged. It does not prove the file is harmless. Model files in pickle-based formats can run code when they are loaded, which is why Hugging Face [scans for them](https://huggingface.co/docs/hub/security-pickle). ModelSwarm has no central scanner, so the defaults carry the weight:
+A signature proves who published a file and that it arrived unchanged, not that it is harmless. Safetensors and GGUF download normally. Pickle-based files and repositories that ship code are flagged and need an explicit confirmation. See [safety](how-it-could-work.md#safety).
 
-- formats that hold tensors and metadata, such as [safetensors](https://huggingface.co/docs/safetensors/index) and GGUF, download normally;
-- pickle-based files and repositories that ship code to execute are flagged and need an explicit confirmation;
-- a hub can refuse them as a posting rule;
-- scanners are replaceable services that publish signed results, the way indexers are replaceable.
+### Does it work with my tools?
 
-See [how-it-could-work.md](how-it-could-work.md#safety).
+Today the CLI runs a local endpoint for the Hugging Face Python library: set `HF_ENDPOINT` and download as usual (see the [endpoint guide](cli/ENDPOINT.md)). A hand-off to Ollama, LM Studio and llama.cpp is planned. GGUF files you download can already be loaded into those tools by hand.
 
-## No Hub Holds Everything
+### Does it run models for me?
 
-A catalogue the size of Hugging Face cannot live in one Bitsocial community, and it does not have to. A release lives in its publisher's own profile, which holds only that publisher's models. Hubs are ordinary communities that curate: they carry crossposts of releases and the discussion about them. The catalogue is the sum of many small communities, and an indexer makes it searchable.
+No. ModelSwarm finds and delivers the files, and you run them with your own tools. There is no hosted inference.
 
-Models that exist only on Hugging Face need no listing at all to be downloaded: the client can read Hugging Face's own metadata. A record is published the first time someone seeds such a model, so the peer-to-peer index grows with what people actually use. See [how-it-could-work.md](how-it-could-work.md#models-that-are-only-on-hugging-face).
+### Is it a blockchain?
 
-## Optional Forge RPC
+No. Releases and discussion are signed [Bitsocial](https://bitsocial.net) posts, and the files are torrents.
 
-The planned client would use Forge RPC by default for its Bitsocial connection. Forge RPC is optional: users can switch to another compatible provider or self-host a node, and publishers keep their own keys. ModelSwarm remains decentralized; model files travel over BitTorrent and HTTP mirrors, not through the RPC.
+## Learn More
 
-RPC revenue from ModelSwarm is speculative, not a strong monetization pitch. RPC hosts release metadata and discussion, not the model weights, so metadata hosting alone may offer little reason to pay. Publisher willingness to pay is unvalidated. Reliable weight seeding, managed distribution or enterprise support could be separate paid services, but they go beyond RPC and are not committed features. The repository keeps its GPL-3.0-or-later license.
-
-## What It Is Not
-
-- **Client and developer tools.** The project operates a seeder for the public demo. Publishers and communities can run their own nodes and seeders.
-- **Not a tracker site.** There is no website whose removal takes the list of models with it.
-- **Not a replacement for Hugging Face's compute.** No hosted inference, no Spaces.
-- **Not a blockchain.** Releases and discussion are signed Bitsocial records; files are torrents. [Bitsocial Chain](https://chain.bitsocial.net) would only be used for `.bso` publisher names and tips.
-
-## Prior Art
-
-- [HuggingSocial](https://github.com/Rinse12/huggingsocial), by Bitsocial developer Rinse12, is the design ModelSwarm builds on, and the source of most of its architecture (see [its DESIGN.md](https://github.com/Rinse12/huggingsocial/blob/master/DESIGN.md)). ModelSwarm differs in four ways: releases live in each publisher's own profile and hubs carry crossposts, so no hub can delist a release; every piece is verified during the download against a BitTorrent v2 pieces root, instead of whole files afterwards; formats that can run code are flagged and left out of default downloads; and mirror records are created when someone seeds a model, instead of mirroring Hugging Face in bulk.
-- [Pirate Face](https://pirateface.co/) lists models as magnet links with Hugging Face web seeds, checks files against Hugging Face's SHA-256 and offers a `pip` package and [CLI](https://github.com/pirateface/pirateface_cli) that download, seed and build torrents without changes to existing Python code. The CLI can keep a local copy of the magnet index for when the site is down, and can submit a model that was never on Hugging Face. Pirate Face still decides what is listed, verifies creators through their Hugging Face accounts and hosts discussion on its own website. [Academic Torrents](https://academictorrents.com/) indexes models as torrents on its own website.
-- [Tensorseed](https://tensorseed.dev/) mirrors Hugging Face models and datasets over BitTorrent v2 with HTTP and S3 mirrors, and checks every file against a signed catalog anchored on the Chia blockchain. Clients pin the key of the catalog's publisher, and the project serves its own catalog (nine entries in November 2026). In ModelSwarm each publisher signs their own releases from their own profile, and no blockchain is involved.
-- [Hippius Hub](https://hippius.com/hippius-hub) is a registry for models and containers with a drop-in replacement for `huggingface_hub`. Files are split across independent storage miners on a Bittensor subnet; accounts, namespaces and the search index are run by Hippius.
-- [Radicle](https://radicle.xyz/) is peer-to-peer Git in which repositories are signed by their maintainers' keys and no company holds the list. Radworks [said in November 2026](https://x.com/radworks_/status/2122279596402061811) that model weight distribution over Radicle is being worked on; nothing had shipped at the time.
-
-## Documents
-
-- [how-it-could-work.md](how-it-could-work.md): publishers, releases, the manifest, verification, safety, hubs, downloading, the Hugging Face endpoint and search
+- [how-it-could-work.md](how-it-could-work.md): why ModelSwarm exists, how it compares with other projects, how downloads are verified, safety defaults, hubs, the mirror hub, run reports, sponsor links and the local Hugging Face endpoint
+- [roadmap.md](roadmap.md): what gets built next, in order
 - [open-questions.md](open-questions.md): design decisions not yet made
-- [roadmap.md](roadmap.md): what is next and what each step waits on
-- [src/](src/): the page for modelswarm.org, a React and Vite app on the stack of 5chan and WeTube. The app, Vite config, Node tooling and tests use strict TypeScript; `corepack yarn type-check` checks both the app and scripts. Use Node 22.18+ (22.x) or 24+. Run `corepack yarn install`, then `corepack yarn start` to open it at `https://modelswarm.localhost`; `corepack yarn build` writes static files to `build/`, and Vercel deploys every push to `master`
+- [cli/README.md](cli/README.md): the command-line tool
+- [catalogue/README.md](catalogue/README.md): running your own catalogue
+
+## Developing the Site
+
+[src/](src/) is the site for modelswarm.org, a React and Vite app on the stack of 5chan and WeTube. The app, Vite config, Node tooling and tests use strict TypeScript; `corepack yarn type-check` checks both the app and scripts. Use Node 22.18+ (22.x) or 24+. Run `corepack yarn install`, then `corepack yarn start` to open it at `https://modelswarm.localhost`; `corepack yarn build` writes static files to `build/`, and Vercel deploys every push to `master`.
 
 ## License
 
