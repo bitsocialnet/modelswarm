@@ -4,7 +4,7 @@
 
 **Find, discuss and download open-weight AI models, peer to peer.** Publish a model without a Hugging Face account and without anyone's permission. No company owns ModelSwarm or can shut it down.
 
-The name comes from BitTorrent swarms: everyone who downloads a model shares its files with the next person, so a model stays available for as long as someone has it.
+The name comes from BitTorrent swarms: people downloading a model can share its pieces with each other, and a model stays available for as long as someone seeds it.
 
 > **Status.** Early and experimental. Today you can browse a [catalogue](https://modelswarm.org/catalogue.html) of model torrents, download them in any BitTorrent client, and verify a signed demo release with the [command-line tool](cli/README.md). Much of what follows is planned, and each item says so. See the [roadmap](roadmap.md).
 
