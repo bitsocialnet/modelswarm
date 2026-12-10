@@ -10,8 +10,9 @@ import { Footer } from './sections/footer';
 import { SplitDownload } from './components/split-download/split-download';
 import { ArrowRightIcon, CheckIcon, FileIcon, KeyIcon } from './components/icons/icons';
 import { formatBytes } from './data/catalogue';
+import { DiscussionPlanned, RunReportsPlanned } from './components/side-box/side-box';
 import release from './data/demo-release.json';
-import styles from './release.module.css';
+import styles from './model-page.module.css';
 
 const command = `cli/.venv/bin/modelswarm pull '${release.release_uri}' \\
   --peer ${release.peer} --no-discovery`;
@@ -112,61 +113,65 @@ function Release() {
             </section>
           </div>
 
-          <aside className={styles.publisher} aria-labelledby='publisher'>
-            <h2 id='publisher'>
-              <KeyIcon size={15} />
-              Publisher
-            </h2>
-            <p>The {demoModel.publisher} signed this release of Qwen’s original files.</p>
-            <dl className={styles.identifiers}>
-              <div>
-                <dt>Signing key</dt>
-                <dd>
-                  <code>{release.publisher}</code>
-                </dd>
+          <div className={styles.side}>
+            <aside className={styles.publisher} aria-labelledby='publisher'>
+              <h2 id='publisher'>
+                <KeyIcon size={15} />
+                Publisher
+              </h2>
+              <p>The {demoModel.publisher} signed this release of Qwen’s original files.</p>
+              <dl className={styles.identifiers}>
+                <div>
+                  <dt>Signing key</dt>
+                  <dd>
+                    <code>{release.publisher}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Release CID</dt>
+                  <dd>
+                    <code>{release.release_cid}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Version</dt>
+                  <dd>
+                    <code>{release.version}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>BitTorrent v2 infohash</dt>
+                  <dd>
+                    <code>{release.weights.infohash_v2}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>GGUF SHA-256</dt>
+                  <dd>
+                    <code>{release.weights.sha256}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>License</dt>
+                  <dd>
+                    <a href={demoModel.licenseUrl}>{demoModel.license}</a>
+                  </dd>
+                </div>
+              </dl>
+              <div className={styles.publisherLinks}>
+                <a className='link-arrow' href='./profile.html'>
+                  Publisher profile
+                  <ArrowRightIcon size={14} />
+                </a>
+                <a className='link-arrow' href='./demo/qwen-signed-manifest.json'>
+                  View release manifest
+                  <ArrowRightIcon size={14} />
+                </a>
               </div>
-              <div>
-                <dt>Release CID</dt>
-                <dd>
-                  <code>{release.release_cid}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>Version</dt>
-                <dd>
-                  <code>{release.version}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>BitTorrent v2 infohash</dt>
-                <dd>
-                  <code>{release.weights.infohash_v2}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>GGUF SHA-256</dt>
-                <dd>
-                  <code>{release.weights.sha256}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>License</dt>
-                <dd>
-                  <a href={demoModel.licenseUrl}>{demoModel.license}</a>
-                </dd>
-              </div>
-            </dl>
-            <div className={styles.publisherLinks}>
-              <a className='link-arrow' href='./profile.html'>
-                Publisher profile
-                <ArrowRightIcon size={14} />
-              </a>
-              <a className='link-arrow' href='./demo/qwen-signed-manifest.json'>
-                View release manifest
-                <ArrowRightIcon size={14} />
-              </a>
-            </div>
-          </aside>
+            </aside>
+            <RunReportsPlanned id='reports-title' lead="How this release ran on people's machines, signed by whoever ran it and tied to the GGUF's pieces root:" />
+            <DiscussionPlanned id='discussion-title' />
+          </div>
         </div>
       </main>
       <Footer />

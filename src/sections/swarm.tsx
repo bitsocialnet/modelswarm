@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import { HUGGINGSOCIAL } from '../data/content';
 import release from '../data/demo-release.json';
 import { demoModel } from '../data/demo-model';
 import { SectionHead } from '../components/section-head/section-head';
@@ -18,12 +17,7 @@ export function Swarm() {
         <SectionHead
           source='how-it-could-work.md'
           id='how-title'
-          lede={
-            <>
-              What a release says and where its bytes come from travel separately, and only your client puts them together. The design builds on{' '}
-              <a href={HUGGINGSOCIAL}>HuggingSocial</a>, the original proposal by Bitsocial developer Rinse12.
-            </>
-          }
+          lede='What a release says and where its bytes come from travel separately, and only your client puts them together.'
         >
           How a release reaches you
         </SectionHead>

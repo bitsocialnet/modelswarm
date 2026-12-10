@@ -6,7 +6,7 @@ export function Thesis() {
   return (
     <section className={section.section} aria-labelledby='thesis-title'>
       <div className={`wrap ${styles.grid}`}>
-        <SectionHead source='README.md#the-thesis' id='thesis-title'>
+        <SectionHead source='how-it-could-work.md#why-modelswarm' id='thesis-title'>
           One company holds the files, the list and the conversation
         </SectionHead>
         <div className={styles.body}>

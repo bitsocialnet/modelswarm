@@ -1,0 +1,24 @@
+.cells {
+  display: flex;
+  gap: 2px;
+}
+
+.cells span {
+  width: 7px;
+  height: 10px;
+  background: var(--rule-strong);
+}
+
+.cells[data-size='large'] {
+  gap: 3px;
+}
+
+.cells[data-size='large'] span {
+  flex: 1;
+  max-width: 1.25rem;
+  height: 1rem;
+}
+
+.cells span[data-lit='true'] {
+  background: var(--text);
+}

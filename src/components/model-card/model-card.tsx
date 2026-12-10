@@ -1,5 +1,4 @@
-import { demoModel } from '../../data/demo-model';
-import { catalogueSearch, formatBytes, formatCount, type Model } from '../../data/catalogue';
+import { catalogueSearch, formatBytes, formatCount, modelPage, type Model } from '../../data/catalogue';
 import { DownloadIcon, SeedIcon } from '../icons/icons';
 import styles from './model-card.module.css';
 
@@ -20,7 +19,7 @@ type ModelCardProps = {
 export function ModelCard({ model, name, description, format }: ModelCardProps) {
   const signed = model.kind !== 'import';
   const isFile = model.kind === 'demo';
-  const page = isFile ? demoModel.page : catalogueSearch(model.name);
+  const page = modelPage(model) ?? catalogueSearch(model.name);
   return (
     <article className={styles.card} data-signed={signed}>
       <header className={styles.head}>

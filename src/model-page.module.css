@@ -8,9 +8,7 @@
   padding: 2.75rem 3rem 2.5rem;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
-  background:
-    radial-gradient(50rem 24rem at 90% -20%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
-    var(--console);
+  background: radial-gradient(50rem 24rem at 90% -20%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%), var(--console);
 }
 
 .crumbs {
@@ -236,4 +234,70 @@
   display: grid;
   gap: 0.5rem;
   justify-items: start;
+}
+
+.side {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.status {
+  padding: 4rem 0;
+  color: var(--dim);
+}
+
+.missing {
+  padding: 3rem 0 1rem;
+}
+
+.missing h1 {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+}
+
+.missing p {
+  max-width: var(--measure);
+  margin-top: 1rem;
+  color: var(--dim);
+}
+
+/* The swarm behind this torrent: one cell per seeder, then the count and when it was seen. */
+.swarm {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 24rem;
+  margin-top: 1.75rem;
+}
+
+.swarm p {
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+
+.swarm strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem 2rem;
+  margin: 0.5rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.facts dt {
+  color: var(--dim);
+  font-size: 0.75rem;
+}
+
+.facts dd {
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.section > :global(.link-arrow) {
+  justify-self: start;
 }

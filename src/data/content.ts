@@ -1,8 +1,6 @@
 export const REPO = 'https://github.com/bitsocialnet/modelswarm';
 export const NEW_ISSUE = `${REPO}/issues/new`;
 export const doc = (path: string) => `${REPO}/blob/master/${path}`;
-// The original design ModelSwarm builds on.
-export const HUGGINGSOCIAL = 'https://github.com/Rinse12/huggingsocial';
 export const BSIP = (number: number) => `https://bsips.bitsocial.net/bsip-${number}`;
 
 export type Question = {
@@ -12,60 +10,68 @@ export type Question = {
   more?: { label: string; href: string };
 };
 
-// Every answer restates the root docs; change it when they change.
+// Every answer restates the README FAQ or the design docs; change it when they change.
 export const FAQ: Question[] = [
   {
     q: 'What is ModelSwarm?',
-    a: 'A catalogue of open-weight AI models that you can run yourself. The files move over BitTorrent, and publishers sign releases from their own Bitsocial profiles, so no single site holds the list or the conversation.',
+    a: 'A place to find, discuss and download open-weight AI models, peer to peer. The files move over BitTorrent, publishers sign releases from their own profiles, and discussion lives in communities that anyone can start, so no company holds the list or the conversation.',
     more: { label: 'README.md', href: REPO },
   },
   {
     q: 'Can I use it today?',
-    a: 'Partly. The web catalogue has the signed Qwen demo and an attributed preview of public Pirate Face torrents, and the experimental CLI verifies signed releases piece by piece. Hosted defaults, a general catalogue and the desktop client are still ahead.',
+    a: 'Partly. You can browse a catalogue of model torrents, download them in any BitTorrent client and verify the signed Qwen demo with the CLI. Downloading any Hugging Face model, the mirror hub, run reports and publishing without a node come next.',
     more: { label: 'roadmap.md', href: doc('roadmap.md') },
   },
   {
     q: 'Do I need an account?',
-    a: 'No. Open a magnet or a .torrent in any BitTorrent client, or verify the demo with the CLI, which needs no account or RPC connection. Publishers sign with a key they hold, from their own Bitsocial profile.',
+    a: 'No. Downloading needs only a BitTorrent client. Publishing and posting use a key that the CLI creates on your machine. There is no sign-up and no email.',
   },
   {
-    q: 'How is a download checked?',
-    a: 'The signed release carries a BitTorrent v2 pieces root for every file. Each piece is checked when it arrives, from a peer or from an HTTP mirror, and a bad piece is thrown away and fetched again from another source.',
-    more: { label: 'how-it-could-work.md', href: doc('how-it-could-work.md#verification') },
+    q: 'Is it free? Is there a token?',
+    a: 'ModelSwarm is free software and has no token. Finding, downloading, discussing and publishing models need no wallet and no cryptocurrency. Optional .bso names for publishers and tips would use Bitsocial Chain later.',
   },
   {
-    q: 'What if Hugging Face removes a model?',
-    a: 'For a signed release, Hugging Face is one mirror among others. Any peer or mirror that still has the file can serve it, and the client checks those bytes against the release the publisher signed.',
-    more: { label: 'README.md', href: doc('README.md#checked-while-it-downloads') },
+    q: 'How do model authors get paid?',
+    a: "Releases will carry sponsor links, starting with the first stable release format. The links are covered by the publisher's signature, so no hub or website can swap them. Tips come later, and models are never ranked by tips.",
+    more: { label: 'how-it-could-work.md', href: doc('how-it-could-work.md#sponsor-links-and-tips') },
   },
   {
-    q: 'What is a .bso handle?',
-    a: 'A readable name for a publisher key, from the `.bso` registry in BSIP-13. The name resolves to the key, and the key leads to the publisher profile. Names are not live yet, so publishers work as bare keys until then.',
-    more: { label: 'BSIP-13', href: BSIP(13) },
+    q: 'What about spam and fake models?',
+    a: "Each hub has its own moderators, rules and anti-spam challenge, and you choose which hubs you follow. Only the publisher can post in their own profile, and every release is signed, so check the key against the publisher's website or model card.",
+    more: { label: 'README.md', href: doc('README.md#what-about-spam-and-fake-models') },
   },
   {
-    q: 'Who can remove a model?',
-    a: "Nobody across the network. A release is a signed post in its publisher's own profile. A hub can drop it from its own board, but not from the profile or from other hubs.",
-    more: { label: 'README.md', href: doc('README.md#nobody-runs-the-list') },
+    q: 'Is it legal?',
+    a: 'ModelSwarm is software, like a BitTorrent client. Whether you may share a model depends on its license and where you live, so check the license before you seed. Apart from seeding its demo, the project hosts no model files, and each hub decides what it accepts.',
+    more: { label: 'README.md', href: doc('README.md#is-it-legal') },
   },
   {
-    q: 'Is a signed file safe to load?',
-    a: 'A signature proves who published a file and that it arrived unchanged, not that it is harmless. Safetensors and GGUF download normally; pickle-based files and repositories that ship code are flagged and need an explicit confirmation.',
-    more: { label: 'README.md', href: doc('README.md#integrity-is-not-safety') },
+    q: 'What if nobody is seeding a model?',
+    a: '`modelswarm pull` falls back to the HTTP mirrors listed in the release, Hugging Face included, and checks every piece the same way. With no seeders and no mirror, a file is unavailable until someone who has it seeds it again.',
   },
   {
     q: 'Can I keep seeding torrents I already have?',
     a: 'Yes. Imported magnets keep their original infohashes, so leave your client seeding. Anyone who opens the same magnet, from any catalogue, joins the same swarm.',
   },
   {
+    q: 'Can a model be taken down?',
+    a: "Not across the network. A release is a signed post in its publisher's own profile, and its files are held by whoever seeds them. A hub can drop it from its own board, but not from the profile or from other hubs.",
+    more: { label: 'how-it-could-work.md', href: doc('how-it-could-work.md#why-modelswarm') },
+  },
+  {
+    q: 'Is a signed model safe to run?',
+    a: 'A signature proves who published a file and that it arrived unchanged, not that it is harmless. Safetensors and GGUF download normally; pickle-based files and repositories that ship code are flagged and need an explicit confirmation.',
+    more: { label: 'how-it-could-work.md', href: doc('how-it-could-work.md#safety') },
+  },
+  {
     q: 'Does it work with my tools?',
-    a: 'The CLI runs a local endpoint for the Hugging Face SDK: set `HF_ENDPOINT` and download as usual. Compatibility with transformers and llama.cpp is still untested.',
+    a: 'The CLI runs a local endpoint for the Hugging Face SDK: set `HF_ENDPOINT` and download as usual. A hand-off to Ollama, LM Studio and llama.cpp is planned; GGUF files already load into them by hand.',
     more: { label: 'cli/ENDPOINT.md', href: doc('cli/ENDPOINT.md') },
   },
   {
-    q: 'Can AI agents have profiles?',
-    a: 'Yes. An agent is a key like any other author, so it can have a profile and sign what it publishes. Whether hubs label agent accounts, and which jobs agents take on, are open questions.',
-    more: { label: 'open-questions.md', href: doc('open-questions.md#agents-as-participants') },
+    q: 'How is it different from Pirate Face?',
+    a: 'Pirate Face mirrors Hugging Face models as torrents and runs the list and the discussion on its own website. ModelSwarm keeps the same infohashes, so both share seeders, but publishers post in their own profiles and communities host the discussion.',
+    more: { label: 'Compared', href: './how.html#compare' },
   },
   {
     q: 'Can I run my own catalogue?',
@@ -74,12 +80,7 @@ export const FAQ: Question[] = [
   },
   {
     q: 'Is it a blockchain?',
-    a: 'No. Releases and discussion are signed Bitsocial records, and the files are torrents. Bitsocial Chain would only be used for .bso publisher names and tips.',
-  },
-  {
-    q: 'How is it different from Pirate Face?',
-    a: 'Pirate Face lists models as magnet links and checks files against Hugging Face, but it decides what is listed and hosts the discussion on its own website. In ModelSwarm, publishers sign releases in their own profiles and communities host the discussion.',
-    more: { label: 'Compared', href: '#compare' },
+    a: 'No. Releases and discussion are signed Bitsocial posts, and the files are torrents.',
   },
 ];
 
@@ -118,10 +119,13 @@ export const COMPARE_ROWS: { label: string; cells: [string, string, string] }[] 
     ],
   },
   { label: 'Where discussion happens', cells: ['Hugging Face', 'On Pirate Face', 'Peer-to-peer communities, each with its own rules'] },
-  { label: 'Works with existing tools', cells: ['Yes', 'Yes, through its pip package for Python tools', 'Hugging Face SDK tested; other tools unverified'] },
+  {
+    label: 'Works with existing tools',
+    cells: ['Yes', 'Yes, through its pip package for Python tools', 'Hugging Face SDK through a local endpoint; Ollama, LM Studio and llama.cpp planned'],
+  },
 ];
 
-// What no project that only moves files can add (README.md#nobody-runs-the-list).
+// What no project that only moves files can add (how-it-could-work.md#why-modelswarm).
 export const ONLY_HERE: { title: string; body: string }[] = [
   {
     title: 'Nobody runs the list',
@@ -141,36 +145,38 @@ export type Step = {
 };
 
 export const STEPS: Step[] = [
-  { title: 'Measurements', body: 'The engine and a direct public peer transfer are verified. Community scale and broader network tests remain.', estimate: '~1 week' },
   {
-    title: 'Manifest and command line',
-    body: 'Implemented: make, verify and pull unsigned manifests into a verified local cache.',
-    estimate: 'Prototype complete',
-    complete: true,
+    title: 'One-line install',
+    body: 'The CLI on PyPI with prebuilt wheels, so one command installs it on macOS, Linux and Windows.',
+    estimate: '~1 week',
   },
   {
-    title: 'The Hugging Face endpoint',
-    body: 'Implemented for the SDK: local releases and verified public fallback. Other consumers remain.',
-    estimate: 'SDK prototype complete',
+    title: 'Any Hugging Face model, in your tools',
+    body: 'Pull any public Hugging Face model by name, verified and resumable, then hand it to Ollama, LM Studio or llama.cpp.',
+    estimate: '1–2 weeks',
   },
   {
-    title: 'Publishing and reading releases',
-    body: 'The signed Qwen demo has a public BitTorrent seeder and pinned HTTPS fallback. Hosted onboarding and general publisher pages remain.',
-    estimate: 'CLI prototype complete',
+    title: 'Mirror hub and live catalogue',
+    body: 'A bot lists popular Hugging Face models so the catalogue starts full. Seeders add mirror records. Search and model pages go live.',
+    estimate: '3–4 weeks',
   },
   {
-    title: 'Hubs and search',
-    body: 'The self-hosted catalogue searches imported torrents and signed community snapshots. Post crossposts and replies from the CLI. Browser posting and live search across indexers remain.',
+    title: 'Run reports and discussion',
+    body: 'Post how a model ran on your hardware, tied to the exact files, and read and reply to discussions in the browser.',
     estimate: '2–3 weeks',
   },
-  { title: 'Desktop client', body: 'One app with a node, a torrent engine and the local endpoint.', estimate: '3–4 weeks' },
+  {
+    title: 'Publishing without a node',
+    body: 'Hosted publisher profiles, publishing a model already on Hugging Face with one command, and sponsor links in every release.',
+    estimate: '2–3 weeks',
+  },
 ];
 
-// The step after which the tool is useful to one person with no network of publishers.
-export const USEFUL_ALONE_AFTER = 3;
+// The step after which the tool is useful to one person with no publishers and no hubs.
+export const USEFUL_ALONE_AFTER = 2;
 
 export const QUESTIONS = [
   { text: 'Who publishes first?', anchor: 'who-publishes-first' },
-  { text: 'Who seeds a model nobody downloaded this month?', anchor: 'seeding' },
-  { text: 'How does a reader tell a real publisher from an imitator?', anchor: 'names-and-impersonation' },
+  { text: 'How do run reports stay honest and comparable?', anchor: 'run-reports' },
+  { text: 'Which models should the mirror hub list?', anchor: 'mirror-records-and-the-mirror-hub' },
 ];

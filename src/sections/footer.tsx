@@ -1,4 +1,4 @@
-import { HUGGINGSOCIAL, NEW_ISSUE, REPO, doc } from '../data/content';
+import { NEW_ISSUE, REPO, doc } from '../data/content';
 import { Logo } from '../components/logo/logo';
 import { SwarmField } from '../components/swarm-field/swarm-field';
 import styles from './footer.module.css';
@@ -31,7 +31,6 @@ const GROUPS: { name: string; links: FooterLink[] }[] = [
       { label: 'Bitsocial', href: 'https://bitsocial.net' },
       { label: 'Bitsocial proposals', href: 'https://bsips.bitsocial.net' },
       { label: 'BitTorrent v2', href: 'https://www.bittorrent.org/beps/bep_0052.html' },
-      { label: 'HuggingSocial by Rinse12', href: HUGGINGSOCIAL },
     ],
   },
   {

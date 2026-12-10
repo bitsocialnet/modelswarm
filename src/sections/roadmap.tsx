@@ -7,7 +7,11 @@ export function Roadmap() {
   return (
     <section id='roadmap' className={section.section} aria-labelledby='roadmap-title'>
       <div className='wrap'>
-        <SectionHead source='roadmap.md' id='roadmap-title' lede='The engine, CLI, SDK endpoint and signed publishing have prototypes. Public hosting and the full hub remain. Estimates are focused work, not dates.'>
+        <SectionHead
+          source='roadmap.md'
+          id='roadmap-title'
+          lede='The CLI, the local endpoint and signed publishing work as prototypes. Next comes what users need first. The desktop client, BSIPs, datasets, scanners, .bso names and a treasury wait. Estimates are focused work, not dates.'
+        >
           What gets built, in order
         </SectionHead>
         <ol className={styles.steps}>
@@ -21,9 +25,7 @@ export function Roadmap() {
               <p className={styles.body}>{step.body}</p>
               <span className={styles.estimate}>{step.estimate}</span>
               {i + 1 === USEFUL_ALONE_AFTER && (
-                <p className={styles.milestone}>
-                  From here the tool is useful to one person with no network of publishers: verified downloads, resumable from several sources.
-                </p>
+                <p className={styles.milestone}>From here the tool is useful to one person with no publishers and no hubs: any model, verified, in their own runtime.</p>
               )}
             </li>
           ))}

@@ -1,39 +1,13 @@
 .hero {
-  padding-top: 2rem;
-  padding-bottom: 5rem;
-}
-
-/* The console: one framed instrument holding the pitch, the live pull and the swarm strip. */
-.console {
-  position: relative;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius);
-  background:
-    radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
-    var(--console);
-}
-
-/* Rounds the strip to the console's corners; the console itself must not clip, or the download menu is cut. */
-.console > :last-child {
-  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
-}
-
-.body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: 3.5rem;
-  align-items: center;
-  padding: 4.25rem 3.5rem 3.5rem;
-}
-
-.copy {
-  min-width: 0;
+  padding-top: 3.75rem;
+  padding-bottom: 2.75rem;
 }
 
 .title {
-  font-size: clamp(2.35rem, 4.9vw, 4rem);
+  max-width: 30ch;
+  font-size: clamp(2.1rem, 4.2vw, 3.25rem);
   font-weight: 700;
-  line-height: 1.03;
+  line-height: 1.06;
 }
 
 /* Keeps "open-weight" from breaking at its hyphen. */
@@ -42,77 +16,54 @@
 }
 
 .lede {
-  margin-top: 1.5rem;
-  max-width: 46ch;
+  margin-top: 1.25rem;
+  max-width: 62ch;
   color: var(--dim);
   font-size: 1rem;
-  line-height: 1.7;
 }
 
-.download {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 1.25rem;
+.search {
   margin-top: 2.25rem;
 }
 
-.model {
-  display: grid;
-  gap: 0.05rem;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  text-decoration: none;
-}
-
-.model strong {
-  font-weight: 600;
-}
-
-.model > span {
-  color: var(--dim);
-}
-
-.model:hover strong {
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-}
-
-.signed {
-  color: var(--accent);
-}
-
-.links {
+.quick {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem 1.75rem;
-  margin-top: 1.75rem;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.quick a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
   color: var(--dim);
+  font-size: 0.8125rem;
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
-.links a:hover {
+.quick a:hover {
+  border-color: var(--text);
   color: var(--text);
-}
-
-@media (max-width: 62rem) {
-  .body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 3rem;
-    padding: 3rem 2rem 2.5rem;
-  }
 }
 
 @media (max-width: 40rem) {
   .hero {
-    padding-top: 1rem;
-    padding-bottom: 3.5rem;
-  }
-
-  .body {
-    padding: 2rem 1.1rem 1.75rem;
+    padding-top: 2.5rem;
+    padding-bottom: 2rem;
   }
 
   .lede {
     font-size: 0.9375rem;
+  }
+
+  .search {
+    margin-top: 1.75rem;
   }
 }

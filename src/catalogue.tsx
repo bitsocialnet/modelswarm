@@ -8,8 +8,7 @@ import { Footer } from './sections/footer';
 import { ModelCard } from './components/model-card/model-card';
 import { ArrowRightIcon, DownloadIcon, SeedIcon } from './components/icons/icons';
 import { doc } from './data/content';
-import { demoModel } from './data/demo-model';
-import { catalogueSnapshot, demoEntry, formatBytes, formatCount, type CommunityFile, type Model } from './data/catalogue';
+import { catalogueSnapshot, demoEntry, formatBytes, formatCount, modelPage, type CommunityFile, type Model } from './data/catalogue';
 import { groupVariants, modelFamily, starterPicks } from './data/catalogue-selection';
 import { communityHttpsLink, communityTorrentLink } from './lib/community-links';
 import styles from './catalogue.module.css';
@@ -29,7 +28,7 @@ function Catalogue() {
       <a className='skip' href='#main'>
         Skip to content
       </a>
-      <Topbar catalogue />
+      <Topbar current='models' search={false} />
       <main id='main'>
         <div className={`wrap ${styles.introWrap}`}>
           <header className={styles.intro}>
@@ -80,7 +79,7 @@ function Catalogue() {
             <a className='button' href={doc('catalogue/README.md')}>
               Self-hosting guide
             </a>
-            <a href='./#how'>How ModelSwarm works</a>
+            <a href='./how.html'>How ModelSwarm works</a>
           </div>
         </section>
       </main>
@@ -94,14 +93,19 @@ function LoadedDirectory() {
   return <ModelDirectory models={snapshot?.models ?? [demoEntry]} observedAt={snapshot?.observedAt} failed={!snapshot} />;
 }
 
-// A search started from another page arrives as ?q=.
-const initialQuery = new URLSearchParams(window.location.search).get('q') ?? '';
+// A search or filter started from another page arrives in the query string: ?q=, ?format=, ?size= (bytes) and ?sort=.
+const params = new URLSearchParams(window.location.search);
+const initialQuery = params.get('q') ?? '';
+const initialFormat = params.get('format') ?? '';
+const initialLimit = params.get('size') ?? '';
+const initialOrder = params.get('sort') === 'seeders' || params.get('sort') === 'size' ? params.get('sort')! : 'catalogue';
+const preset = Boolean(initialQuery || initialFormat || initialLimit || initialOrder !== 'catalogue');
 
 function ModelDirectory({ models, observedAt, loading, failed }: { models: Model[]; observedAt?: string; loading?: boolean; failed?: boolean }) {
   const [query, setQuery] = useState(initialQuery);
-  const [format, setFormat] = useState('');
-  const [limit, setLimit] = useState('');
-  const [order, setOrder] = useState('catalogue');
+  const [format, setFormat] = useState(initialFormat);
+  const [limit, setLimit] = useState(initialLimit);
+  const [order, setOrder] = useState(initialOrder);
   const [visible, setVisible] = useState(pageSize);
   const words = query.trim().toLowerCase().split(/\s+/);
   const matches = models.filter((model) => {
@@ -115,7 +119,7 @@ function ModelDirectory({ models, observedAt, loading, failed }: { models: Model
 
   return (
     <>
-      {!loading && !initialQuery && <StarterPicks models={models} />}
+      {!loading && !preset && <StarterPicks models={models} />}
       <div className={styles.directoryHeading}>
         <h2 id='browse-title'>Browse all models</h2>
         <p role='status'>{loading ? 'Loading index…' : `${formatCount(matches.length)} ${matches.length === 1 ? 'model' : 'models'}`}</p>
@@ -265,11 +269,12 @@ function TorrentAction({ model }: { model: Model }) {
 
 function ModelRow({ model }: { model: Model }) {
   const discussion = useRef<HTMLDetailsElement>(null);
+  const page = modelPage(model);
   return (
     <li className={styles.row}>
       <div className={styles.rowGrid}>
         <div className={styles.modelName}>
-          <h3>{model.kind === 'demo' ? <a href={demoModel.page}>{model.name}</a> : model.name}</h3>
+          <h3>{page ? <a href={page}>{model.name}</a> : model.name}</h3>
           <p>
             <span className={model.kind === 'import' ? undefined : styles.verified}>{SOURCE[model.kind]}</span>
             {' · '}

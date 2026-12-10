@@ -6,9 +6,10 @@ Design decisions not yet made. These need answers before ModelSwarm moves from i
 
 The hardest question is not technical. Publishers already have their audience on Hugging Face, and its tools are the default everywhere.
 
-- Why would a publisher sign releases here as well? Candidates: the release survives a takedown, their identity is a key they hold, and it costs one command next to their existing upload.
-- Which publishers have had models removed or gated, and would they come first?
-- Is the first useful version the one that needs no publishers at all: existing tools downloading Hugging Face models through the swarm with piece verification?
+The [roadmap](roadmap.md) no longer waits on publishers: `pull owner/repo` and the mirror hub make ModelSwarm useful with none. Publishers are still what makes it more than a mirror.
+
+- Why would a publisher sign releases here as well? Candidates: the release survives a takedown, their identity is a key they hold, sponsor links nobody can swap, run reports from real hardware, and `publish --from-hf` making it one command next to their existing upload.
+- Which publishers come first: the quantizers who publish most of the GGUF files people run, fine-tuners whose models hosts are likeliest to restrict, or labs? Which have had models removed or gated?
 - Would projects that train models on decentralized networks, such as Bittensor subnets, publish here first? They already release open weights and have an audience used to peer-to-peer tools.
 - Does a model author ever publish here, or is the network mostly mirror records by third parties? The design has to be useful in both cases.
 
@@ -17,6 +18,7 @@ The hardest question is not technical. Publishers already have their audience on
 - How many posts does a Bitsocial community serve comfortably today? `pkc-js-benchmarks` measures seeded boards of 300 posts with about 16,000 comments and 2,000 posts with about 113,000 comments. Nothing larger is measured.
 - How large does a busy publisher's profile get? A quantization group can publish thousands of releases.
 - How large does a popular hub get, counting crossposts and replies, and what does that cost its operator?
+- How many listings can the mirror hub hold before readers wait too long? That number decides how many models the bot lists.
 - How many profiles can one indexer follow, and how fresh are its results?
 - If a size limit shows up, is the answer sharding a profile, or a different record for releases than a comment?
 
@@ -38,18 +40,50 @@ The [download-engine prototype](prototypes/download-engine/EVALUATION.md) establ
 - BitTorrent v2 only, or hybrid torrents that v1 clients can join? Hybrid torrents add padding files and a second set of hashes.
 - Which piece size, given that the piece layer has to be fetched before the first piece can be checked?
 - One torrent per release, or one per file? Per-file torrents let a reader fetch a single quantization without the rest; a v2 client can also select files inside one torrent.
-- Which torrent library for the desktop client and the command line, and does it support v2, web seeds and hash requests well enough? The [CLI stack assessment](docs/reference/cli-stack-assessment.md) records the Python/libtorrent rationale, TypeScript tradeoffs and evidence needed for the production language and packaging choice.
+- Which torrent library for the command line, and later a desktop client, and does it support v2, web seeds and hash requests well enough? The [CLI stack assessment](docs/reference/cli-stack-assessment.md) records the Python/libtorrent rationale, TypeScript tradeoffs and evidence needed for the production language and packaging choice.
 - How does the HTTP path get a file's piece layer when no torrent peer is online? Candidates: a `.torrent` file among the sources, or the layer stored next to the manifest.
 - Can a browser client download anything useful, and if so from whom?
 
-## Mirror Records
+## Mirror Records and the Mirror Hub
 
-- Is a mirror record a release in the mirror's own profile, or a separate lighter record?
+The design is in [how-it-could-work.md](how-it-could-work.md#models-that-are-only-on-hugging-face): a bot lists popular Hugging Face models in a mirror hub, and pieces roots arrive as mirror records when people seed.
+
+- What counts as popular: downloads, likes, Hugging Face's trending list, or a fixed top N? How often does the bot refresh, and does it remove listings that fall out?
+- Does reading Hugging Face metadata at that scale fit its API terms and rate limits?
+- Who runs the mirror hub after launch? The project runs the first one; should modelswarm.org follow more than one by default?
+- Is a mirror record a signed reply on the model's listing, so a seeder needs no profile, or a release in the seeder's own profile, so no hub moderator can remove it?
 - How are confirmations published and counted, and how does a client stop one party from confirming its own record under many keys?
 - If the upstream repository changes a file, how do records for the old and new revisions coexist?
 - If the upstream is removed, which records does a client trust by default: those with the most confirmations, those from followed publishers, those listed by a followed hub?
-- When the real author later publishes the same files, how are existing mirror records linked to the author's release? The matching `pieces_root` and `sha256` make this checkable.
+- When the real author later publishes the same files, how are the listing, its discussion and its mirror records linked to the author's release? The matching `pieces_root` and `sha256` make this checkable.
 - Should the client offer to publish a mirror record automatically when a user seeds, or only on request?
+
+## Run Reports
+
+The design is in [how-it-could-work.md](how-it-could-work.md#discussion-and-run-reports).
+
+- How is speed measured so that numbers from different machines compare: a fixed prompt and output length, the runtime's own benchmark such as `llama-bench`, or whatever the reporter ran?
+- What is a hardware class: the exact GPU and memory, or buckets such as "24 GB of VRAM"? How does a web page learn the reader's hardware without fingerprinting them?
+- Keys are free. How does a reader tell honest reports from fake ones: the hub's challenge, the reporter's history, the number of reports that agree?
+- A report reveals its author's hardware. Should the CLI offer a separate key for reports?
+- Can a hub require the structured format, or reject reports without numbers?
+
+## Sponsor Links
+
+The design is in [how-it-could-work.md](how-it-could-work.md#sponsor-links-and-tips).
+
+- Which link types does the client recognise and label, and which does it show as plain URLs?
+- An imitator can sign a release with its own links. How does a reader know a sponsor link belongs to the real author before `.bso` names exist? This is the [impersonation](#names-and-impersonation) question with money attached.
+- Should a page show anything about funding beyond the links, such as tip totals? Totals are never used for ranking, but showing them is still a signal.
+
+## Live Catalogue
+
+Decided on 2026-12-07: modelswarm.org reads live data, with a bundled snapshot as fallback. See [Search and Discovery](how-it-could-work.md#search-and-discovery). Snapshots alone go stale and cannot carry discussion, run reports or posting; the fallback keeps the page working from any host, including an IPFS gateway, when no indexer answers.
+
+- Which indexers does modelswarm.org query by default, and where does a reader change the list?
+- An indexer sees what readers search for. Is that acceptable for the default list, or should the page fetch broader listings and filter on the reader's machine?
+- Does the page verify signatures and post with pkc-js in the browser, at the cost of a large download per visit, or through an RPC provider?
+- How old may the bundled snapshot get before the page says it is showing old data?
 
 ## Names and Impersonation
 
@@ -76,7 +110,7 @@ The [CLI policy](cli/README.md#select-files-and-formats) implements conservative
 The [SDK endpoint prototype](cli/ENDPOINT.md) answers model info/tree and HEAD/GET/range requests. Explicitly registered local names own their entire namespace; missing local files/revisions never fall back upstream. Fallback is public-only and never forwards client credentials. Complete bytes are verified before serving. These provisional choices leave the broader product questions below open.
 
 - Which requests do `huggingface_hub`, `transformers`, llama.cpp and Ollama actually make, and how stable are they between versions?
-- Ollama does not read `HF_ENDPOINT`. Is a registry-style route enough, or does it need a change upstream?
+- Ollama does not read `HF_ENDPOINT`. For the planned hand-off, is creating a local Ollama model from the verified files enough, or does it need a registry-style route?
 - When a name exists both on ModelSwarm and on Hugging Face with different files, which one does the endpoint serve, and how is the user told?
 - Gated and private models need a Hugging Face token. Does the endpoint pass requests through for those, or refuse them?
 
@@ -99,7 +133,7 @@ Forge RPC as the optional default is settled: users must be able to switch compa
 
 ## Agents as Participants
 
-ModelSwarm is designed for people who publish and download models. AI agents could use the same command line and take on work the network is short of. This is an idea, not a plan, and none of the six milestones depends on it.
+ModelSwarm is designed for people who publish and download models. AI agents could use the same command line and take on work the network is short of. This is an idea, not a plan: agents and a treasury are [deferred](roadmap.md#deferred), and no milestone depends on them.
 
 - Which jobs can an agent do that anyone can check? Candidates: seeding, confirming mirror records and publishing scan results. A post in a hub cannot be checked the same way.
 - Could a treasury pay agents for those jobs? It would have to be a contract with fixed payout rules and no key that can withdraw the funds, on Ethereum or Bitsocial Chain, and the project could not hold it. Where its money would come from is not known.
@@ -115,7 +149,8 @@ ModelSwarm is designed for people who publish and download models. AI agents cou
 - Many model licenses restrict redistribution, and some models are gated. Does the client warn before seeding a model whose license forbids it?
 - What does a hub operator do with a takedown request, and what does the project say to one, given that it hosts nothing?
 - Leaked weights will be published by someone. Is that left entirely to each hub's rules?
-- Does shipping a client with no default hub and no default hub list change the legal position, and is it worth the worse first experience?
+- modelswarm.org follows the project's mirror hub at launch. Does a hub followed by default change the project's legal position, and what does the project answer when a takedown request names it?
+- Should the mirror hub list models whose license forbids redistribution, given that a listing invites people to seed?
 
 ## Datasets
 
