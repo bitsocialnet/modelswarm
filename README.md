@@ -4,7 +4,7 @@
 
 **Find, discuss and download open-weight AI models, peer to peer.** Publish a model without a Hugging Face account and without anyone's permission. No company owns ModelSwarm or can shut it down.
 
-The name comes from BitTorrent swarms: everyone who downloads a model shares its files with the next person, so a model stays available for as long as someone has it.
+The name comes from BitTorrent swarms: people downloading a model can share its pieces with each other, and a model stays available for as long as someone seeds it.
 
 > **Status.** Early and experimental. Today you can browse a [catalogue](https://modelswarm.org/catalogue.html) of model torrents, download them in any BitTorrent client, and verify a signed demo release with the [command-line tool](cli/README.md). Much of what follows is planned, and each item says so. See the [roadmap](roadmap.md).
 
@@ -20,7 +20,7 @@ The name comes from BitTorrent swarms: everyone who downloads a model shares its
 
 ## Getting Started
 
-1. Open the [catalogue](https://modelswarm.org/catalogue.html) and search for a model. Choose **Open in torrent client** or **Download .torrent**, then open it in a BitTorrent client such as qBittorrent or Transmission. The [signed Qwen demo](https://modelswarm.org/release.html) also has a direct HTTPS download.
+1. Open the [catalogue](https://modelswarm.org/catalogue.html) and search for a model. Choose **Open in torrent client** or **Download .torrent**, then open it in a BitTorrent client such as qBittorrent or Transmission. The [signed Qwen demo](https://modelswarm.org/release.html) is a BitTorrent v2 torrent, which Transmission cannot open: use qBittorrent with libtorrent 2.x, or its direct HTTPS download.
 2. Leave the client seeding when the download finishes. If you already seed a model from Pirate Face, keep it running: the same infohash puts you in the same swarm.
 3. Load the file in the tool you run models with. GGUF files work with llama.cpp, LM Studio and Ollama; see each tool's documentation for importing a local file.
 

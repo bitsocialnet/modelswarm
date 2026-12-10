@@ -20,8 +20,8 @@ export function Hero() {
           Find, discuss and download <span className={styles.nowrap}>open-weight</span> AI models, peer to peer
         </h1>
         <p className={styles.lede}>
-          Publish without a Hugging Face account or anyone's permission. No company owns ModelSwarm or can shut it down. The name comes from BitTorrent swarms: everyone
-          who downloads a model shares its files with the next person.
+          Publish without a Hugging Face account or anyone's permission. No company owns ModelSwarm or can shut it down. The name comes from BitTorrent swarms: people
+          downloading a model can share its pieces with each other, and it stays available while someone seeds it.
         </p>
         <ModelSearch id='hero-search' size='large' placeholder='Search models' className={styles.search} />
         <nav className={styles.quick} aria-label='Quick searches'>

@@ -137,9 +137,10 @@
     color 0.15s ease;
 }
 
+/* Imported torrents are unsigned, so their hover stays neutral: the accent marks verified pieces only. */
 .download:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--text);
+  color: var(--text);
 }
 
 .all {

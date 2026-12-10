@@ -6,7 +6,7 @@ import styles from './explainer.module.css';
 const POINTS = [
   {
     title: 'Why “swarm”',
-    body: 'Everyone who downloads a model shares its pieces with the next person, as in a BitTorrent swarm. Popular models get faster, and no single server pays for the bandwidth.',
+    body: 'People downloading a model can share its pieces with each other, as in a BitTorrent swarm, and it stays available while someone seeds it. Popular models get faster, and no single server pays for the bandwidth.',
   },
   {
     title: 'Checked as it arrives',
