@@ -24,7 +24,7 @@ The CLI is a working prototype, not a product: it installs only from source and 
 ### 1. One-line install
 
 - [ ] Publish the CLI to PyPI as `modelswarm-cli`, which installs the `modelswarm` command. The name `modelswarm` is taken there by an unrelated project; `cli/pyproject.toml` already uses the new name.
-- [ ] Make `uv tool install` and `pipx install` work with no compiler. The CLI is pure Python; its only native dependency, libtorrent 2.1.1, publishes wheels for CPython 3.9 to 3.13 on macOS, Linux (glibc and musl) and Windows, but none for 3.14. Cap `requires-python` or move to a libtorrent release that has 3.14 wheels.
+- [ ] Make `uv tool install` and `pipx install` work with no compiler. The CLI is pure Python; its only native dependency, libtorrent 2.1.1, publishes wheels for CPython 3.9 to 3.13 on Linux (glibc and musl), Windows, macOS 14 or later on Apple silicon and macOS 15 or later on Intel, but none for 3.14 and none for Intel Macs before macOS 15. Cap `requires-python` or move to a libtorrent release that has 3.14 wheels, and either state the macOS minimum in the install instructions or build an Intel wheel for macOS 14.
 - [ ] Install and run the quickstart on macOS (arm64, x86-64), Linux (x86-64, arm64) and Windows, following [versioning.md](docs/agent-playbooks/versioning.md). Windows has never been tried.
 - [ ] Replace the source install in the README with the one-line install.
 
@@ -32,7 +32,7 @@ Publishing still needs the Node bridge, which the wheel does not bundle; that is
 
 ### 2. Any Hugging Face model, in the tools you use
 
-- [ ] `modelswarm pull owner/repo[@revision]` for any public Hugging Face model: pin the revision, download verified against Hugging Face's SHA-256, resume, and join a swarm with a matching infohash where one is known, such as one in the Pirate Face index.
+- [ ] `modelswarm pull owner/repo[@revision]` for any public Hugging Face model: pin the revision, verify each file against Hugging Face's hashes (the SHA-256 for LFS files, the Git blob SHA-1 for small files kept in Git, such as `config.json`), resume, and join a swarm with a matching infohash where one is known, such as one in the Pirate Face index.
 - [ ] A hand-off to Ollama, LM Studio and llama.cpp, so the verified files are usable without copying them by hand. Test each with a real model, including inference.
 - [ ] Measure a multi-gigabyte download from HTTP and peers together, with hashing cost and CPU and memory profiles. The 491 MB demo is the largest real model tested so far.
 
@@ -41,7 +41,7 @@ After this milestone the tool is useful to one person with no publishers and no 
 ### 3. Mirror hub and live catalogue
 
 - [ ] **Measure community size first.** Extend the seeded-board benchmark in `pkc-js-benchmarks` beyond its current 2,000 posts to the size of the mirror hub: thousands of listings with replies. Record load time for a reader and CPU, disk and memory for the operator. The result sets how many models the bot lists. Answers [open-questions.md](open-questions.md#scale).
-- [ ] A mirror-hub bot that lists popular public, ungated Hugging Face models with a pinned revision, license, files, sizes and SHA-256, and updates listings on new revisions. Its code is public so that others can run their own. See [the mirror hub](how-it-could-work.md#the-mirror-hub).
+- [ ] A mirror-hub bot that lists popular public, ungated Hugging Face models with a pinned revision, license, files, sizes and Hugging Face's hashes, and updates listings on new revisions. Its code is public so that others can run their own. See [the mirror hub](how-it-could-work.md#the-mirror-hub).
 - [ ] Seeding after `pull` exits, with a ratio cap. Today the CLI uploads only while it runs.
 - [ ] Mirror records v0: publish one when seeding a listed model, link it to the listing, and check records on completed downloads.
 - [ ] Manifest and listing parsing in `bitsocial-indexer`, with filters for base model, format, quantization, license and size.

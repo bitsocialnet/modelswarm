@@ -208,13 +208,13 @@ A **run report** is a structured reply that says how a model ran on one machine.
 
 Most models will have no publisher on ModelSwarm for a long time.
 
-**Downloading.** `modelswarm pull owner/repo` would read the repository's metadata from Hugging Face, pin a revision, and download the files, verified against the SHA-256 that Hugging Face publishes for large files. Where a swarm with a matching infohash is known, such as one listed in the Pirate Face index, the client joins it too. No Bitsocial record is needed. Today the local endpoint does this for the Hugging Face SDK.
+**Downloading.** `modelswarm pull owner/repo` would read the repository's metadata from Hugging Face, pin a revision, and download the files, verified against the SHA-256 that Hugging Face publishes for large files and the Git blob SHA-1 for small files kept in Git, such as `config.json`. Where a swarm with a matching infohash is known, such as one listed in the Pirate Face index, the client joins it too. No Bitsocial record is needed. Today the local endpoint does this for the Hugging Face SDK.
 
 ### The Mirror Hub
 
 An empty catalogue is no use to anyone, and most of the models people want are on Hugging Face. A mirror hub fills the catalogue from the first day:
 
-- **A bot lists popular models.** It posts a listing for each popular public model on Hugging Face: the repository, a pinned revision, the license, the files with their sizes and Hugging Face's SHA-256, and the model card's metadata. It updates a listing when a new revision appears.
+- **A bot lists popular models.** It posts a listing for each popular public model on Hugging Face: the repository, a pinned revision, the license, the files with their sizes and Hugging Face's hashes (SHA-256 for large files, Git blob SHA-1 for small ones), and the model card's metadata. It updates a listing when a new revision appears.
 - **Listings are not releases.** A listing states what Hugging Face serves. It is signed by the bot's key, not by the model's author, and the catalogue labels it that way.
 - **Only public, ungated models.** The bot skips gated and private repositories and anything that needs a Hugging Face token.
 - **Discussion and run reports start on the listing.** When the model's author later publishes a signed release whose files have the same hashes, the client can link the two.
