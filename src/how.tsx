@@ -13,6 +13,8 @@ import { Handles } from './sections/handles';
 import { Assembly } from './sections/assembly';
 import { Thesis } from './sections/thesis';
 import { Compare } from './sections/compare';
+import { Roadmap } from './sections/roadmap';
+import { Join } from './sections/join';
 import { Footer } from './sections/footer';
 import styles from './how.module.css';
 
@@ -51,6 +53,8 @@ function How() {
         <Assembly />
         <Thesis />
         <Compare />
+        <Roadmap />
+        <Join />
       </main>
       <Footer />
     </>
