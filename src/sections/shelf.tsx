@@ -1,9 +1,8 @@
 import { Suspense, use, useState } from 'react';
 import { catalogueSnapshot, formatBytes, formatCount, formatLicense, formatSeeders, modelPage, type Model } from '../data/catalogue';
-import { demoModel } from '../data/demo-model';
-import { ArrowRightIcon, CheckIcon, DownloadIcon } from '../components/icons/icons';
+import { ArrowRightIcon, DownloadIcon } from '../components/icons/icons';
 import { SeederCells } from '../components/seeder-cells/seeder-cells';
-import { RunReportsPlanned, SideBox } from '../components/side-box/side-box';
+import { SideBox } from '../components/side-box/side-box';
 import styles from './shelf.module.css';
 
 const SHOWN = 8;
@@ -20,7 +19,7 @@ const bySeeders = (a: Model, b: Model) => (b.seeders ?? -1) - (a.seeders ?? -1) 
 // Imported torrents that can be opened straight from the page.
 const downloadable = (models: Model[]) => models.filter((model) => model.kind === 'import' && model.download);
 
-// The catalogue's first screen: the most seeded models, and beside them what is signed, what is planned and what needs help.
+// The most seeded models, and beside them the ones that need seeders.
 export function Shelf() {
   return (
     <div className={`wrap ${styles.shelf}`}>
@@ -29,18 +28,7 @@ export function Shelf() {
           <LoadedList />
         </Suspense>
       </section>
-      <aside className={styles.side} aria-label='Signed releases, run reports and models that need seeders'>
-        <SideBox id='signed-title' title='Signed releases'>
-          <p>Published from the publisher's own profile and checked against their signature piece by piece. One so far, the demo:</p>
-          <a className={styles.signed} href={demoModel.page}>
-            <strong>{demoModel.title}</strong>
-            <span>
-              <CheckIcon size={12} />
-              Signed · {demoModel.format} {demoModel.quantization} · {demoModel.size}
-            </span>
-          </a>
-        </SideBox>
-        <RunReportsPlanned id='reports-title' lead="How a model ran on someone's machine, signed by whoever ran it and tied to the exact files:" />
+      <aside className={styles.side} aria-label='Models that need seeders'>
         <Suspense fallback={null}>
           <NeedsSeeders />
         </Suspense>

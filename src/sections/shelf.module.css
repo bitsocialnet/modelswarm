@@ -154,34 +154,6 @@
   min-width: 0;
 }
 
-.signed {
-  display: grid;
-  gap: 0.15rem;
-  margin-top: 0.9rem;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--rule-strong));
-  border-radius: 6px;
-  background: var(--accent-wash);
-  text-decoration: none;
-}
-
-.signed strong {
-  font-weight: 600;
-}
-
-.signed span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--accent);
-  font-size: 0.75rem;
-}
-
-.signed:hover strong {
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-}
-
 .needs {
   margin: 0.8rem 0 0;
   padding: 0;
