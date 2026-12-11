@@ -1,7 +1,7 @@
 import PKC from '@pkcprotocol/pkc-js';
 import { Buffer } from 'buffer';
 import { CID } from 'multiformats/cid';
-import { maxDiscussionReplies, type DiscussionSnapshot } from './discussion-snapshot';
+import { readDiscussionReplies, type DiscussionSnapshot } from './discussion-snapshot';
 import {
   DiscussionError,
   validateTarget,
@@ -280,41 +280,18 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
       try {
         checkOpen();
         thread = await loadThread(signal);
-        const replies: DiscussionReply[] = [];
-        const seen = new Set<string>();
-        let page = thread.replies.pages.new;
-        let next = thread.replies.pageCids.new;
-        let truncated = false;
-        for (let count = 0; page || next; count++) {
-          if (count >= 4 || seen.size >= 100 || replies.length >= maxDiscussionReplies) {
-            truncated = true;
-            break;
-          }
-          page ??= await bounded(thread.replies.getPage({ cid: next }), signal, readTimeout);
-          for (const candidate of page.comments) {
-            if (seen.has(candidate.cid)) continue;
-            if (seen.size >= 100 || replies.length >= maxDiscussionReplies) {
-              truncated = true;
-              break;
-            }
-            seen.add(candidate.cid);
-            if (candidate.removed || candidate.deleted || ('pendingApproval' in candidate && candidate.pendingApproval)) continue;
-            // Fetch failures abort the scan; invalid records cannot claim an author's identity.
-            const raw = await fetchRecord(candidate.cid, signal);
-            try {
-              replies.push(await verifyDiscussionReply(raw, candidate.cid, target));
-            } catch (error) {
-              if (!(error instanceof DiscussionError)) throw error;
-            }
-          }
-          if (truncated) break;
-          next = page.nextCid ?? '';
-          page = undefined;
-        }
-        checkOpen();
-        if (signal.aborted) throw canceled();
-        return { replies, truncated };
+        const { replies } = thread;
+        return await readDiscussionReplies({
+          pages: replies.pages,
+          pageCids: replies.pageCids,
+          childCount: thread.childCount ?? (thread.replyCount === 0 ? 0 : undefined),
+          getPage: (cid) => bounded(replies.getPage({ cid, abortSignal: signal }), signal, readTimeout),
+          fetchRecord: (cid) => fetchRecord(cid, signal),
+          verifyReply: (raw, cid) => verifyDiscussionReply(raw, cid, target),
+          signal,
+        });
       } catch (error) {
+        if (signal.aborted) throw canceled();
         throw safeError(error);
       } finally {
         if (thread) await stop(thread);

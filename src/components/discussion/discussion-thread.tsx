@@ -52,6 +52,7 @@ export function DiscussionThread({
       ) : snapshot ? (
         <p>Exported snapshot{snapshot.observedAt ? ` · ${snapshot.observedAt}` : ' · export time not recorded'}. Connect to check the current thread.</p>
       ) : null}
+      {live?.truncated ? <p>This reply list is partial. Some replies and run reports may be missing.</p> : null}
       {target.community && target.postCid ? (
         <dl className={styles.identifiers}>
           <div>
@@ -102,7 +103,6 @@ export function DiscussionThread({
       ) : live || snapshot ? (
         <p>No replies are included in this {live ? 'verified response' : 'snapshot'}.</p>
       ) : null}
-      {live?.truncated ? <p>The reply scan reached its limit. This view may omit replies.</p> : null}
     </div>
   );
 }

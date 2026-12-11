@@ -17,6 +17,10 @@ import styles from './discussion.module.css';
 type ReleaseIdentity = Pick<DiscussionTarget, 'publisher' | 'releaseCid'> & { reportFile: RunReportFile };
 type ChallengeAnswer = { resolve: (answers: string[]) => void; reject: (reason: Error) => void };
 
+function refreshedStatus({ truncated }: DiscussionSnapshot) {
+  return truncated ? 'Thread refreshed with a partial list of verified replies.' : 'Thread refreshed. Release association and reply signatures checked.';
+}
+
 export function ReleaseDiscussion({ publisher, releaseCid, reportFile }: ReleaseIdentity) {
   const [snapshots, setSnapshots] = useState<ReleaseDiscussionSnapshot[] | null>(null);
   const [snapshotError, setSnapshotError] = useState(false);
@@ -158,7 +162,7 @@ function DiscussionWorkspace({
       const result = await next.load({ signal: controller.signal });
       if (generation.current !== current) return;
       setLive(result);
-      setStatus('Thread refreshed. Release association and reply signatures checked.');
+      setStatus(refreshedStatus(result));
     } catch (cause) {
       if (generation.current !== current) return;
       const previous = client.current;
@@ -188,7 +192,7 @@ function DiscussionWorkspace({
       const result = await currentClient.load({ signal: controller.signal });
       if (generation.current !== current) return;
       setLive(result);
-      setStatus('Thread refreshed. Release association and reply signatures checked.');
+      setStatus(refreshedStatus(result));
     } catch (cause) {
       if (generation.current !== current) return;
       setError(cause instanceof Error ? cause.message : 'Refresh failed. Try again or disconnect to read the bundled snapshot.');
