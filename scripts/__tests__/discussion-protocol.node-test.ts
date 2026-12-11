@@ -1,66 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { generateKeyPairSync, sign } from 'node:crypto';
-import { publicKeyFromRaw } from '@libp2p/crypto/keys';
-import { peerIdFromPublicKey } from '@libp2p/peer-id';
-import { encode } from 'cborg';
+import { makeDiscussionFixture as fixture, reader, publisher, record } from './discussion-client-fixture.ts';
 import { CID } from 'multiformats/cid';
 import { of as ipfsHash } from 'typestub-ipfs-only-hash';
-import {
-  DiscussionError,
-  validateReply,
-  validateTarget,
-  verifyDiscussionReply,
-  verifyDiscussionThread,
-  type DiscussionTarget,
-} from '../../src/lib/discussion-client-protocol.ts';
-
-// Sign fixtures independently with Node's native Ed25519 implementation. This uses PKC's
-// CBOR-listed-properties wire format without requiring its optional SQLite Node runtime.
-function identity() {
-  const pair = generateKeyPairSync('ed25519');
-  const publicKey = pair.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32);
-  return { ...pair, publicKeyBytes: publicKey, address: peerIdFromPublicKey(publicKeyFromRaw(publicKey)).toString() };
-}
-type Signer = ReturnType<typeof identity>;
-const publisher = identity();
-const reader = identity();
-const community = identity();
-
-async function record(signer: Signer, fields: Record<string, unknown>, depth: number, hub = community.address) {
-  const publication = { communityPublicKey: hub, timestamp: 1730000000, protocolVersion: '1.0.0', ...fields };
-  const comment = {
-    ...publication,
-    signature: {
-      type: 'ed25519',
-      publicKey: signer.publicKeyBytes.toString('base64').replace(/=+$/, ''),
-      signature: sign(null, encode(publication), signer.privateKey).toString('base64').replace(/=+$/, ''),
-      signedPropertyNames: Object.keys(publication),
-    },
-    depth,
-  };
-  const raw = JSON.stringify(comment);
-  return { comment, raw, cid: await ipfsHash(raw) };
-}
-
-async function fixture() {
-  const release = await record(
-    publisher,
-    {
-      content: JSON.stringify({ schema: 'modelswarm/release/v0', name: 'fixture/qwen', version: 'v1' }),
-    },
-    0,
-    publisher.address,
-  );
-  const thread = await record(reader, { crosspost: { cid: release.cid, comment: release.comment } }, 0);
-  const target: DiscussionTarget = {
-    community: community.address,
-    postCid: thread.cid,
-    releaseCid: release.cid,
-    publisher: publisher.address,
-  };
-  return { release, thread, target };
-}
+import { DiscussionError, validateReply, validateTarget, verifyDiscussionReply, verifyDiscussionThread } from '../../src/lib/discussion-client-protocol.ts';
 
 test('browser verifies native PKC crosspost and derives reply identity from its signature', async () => {
   const { thread, target } = await fixture();

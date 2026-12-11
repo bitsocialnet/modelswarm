@@ -17,6 +17,7 @@ export type { DiscussionSnapshot } from './discussion-snapshot';
 export type DiscussionChallenge = { prompts: string[] };
 export type DiscussionOptions = { signal?: AbortSignal };
 export type DiscussionReplyOptions = DiscussionOptions & {
+  onPublishAttempt?: () => void;
   onChallenge?: (challenge: DiscussionChallenge) => Promise<string[]>;
 };
 export type DiscussionClient = {
@@ -46,12 +47,13 @@ export function forgetSavedDiscussionIdentity(): void {
 const canceled = () => new DiscussionError('Discussion operation canceled.');
 
 // Never expose a PKC error's message/details: they can include a signer, endpoint token or untrusted markup.
-function safeError(error: unknown, publishing = false): Error {
+function safeError(error: unknown, stage: 'discussion' | 'preflight' | 'publishing' = 'discussion'): Error {
   if (error instanceof DiscussionError) return error;
   const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
   const suffix = typeof code === 'string' && /^ERR_[A-Z0-9_]{1,100}$/.test(code) ? ` (${code})` : '';
+  if (stage === 'preflight') return new DiscussionError(`Reply was not sent${suffix}. Check the RPC endpoint and thread.`);
   return new DiscussionError(
-    publishing
+    stage === 'publishing'
       ? `Reply failed${suffix}. It may have reached the community. Refresh before retrying.`
       : `Could not verify or load this discussion${suffix}. Check the RPC endpoint and thread.`,
   );
@@ -120,7 +122,7 @@ function bounded<T>(work: Promise<T>, signal: AbortSignal, timeout: number, publ
   });
 }
 
-export async function connectDiscussion(endpoint: string, target: DiscussionTarget): Promise<DiscussionClient> {
+export async function connectDiscussion(endpoint: string, target: DiscussionTarget, onIdentityInvalidated?: () => void): Promise<DiscussionClient> {
   validateTarget(target);
   const url = rpcUrl(endpoint);
   // Snapshot caller-owned selectors; a UI edit must never retarget a publish already in progress.
@@ -230,16 +232,53 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
       cleanUpdate();
     }
   };
-  const setIdentity = async (key: string) => {
-    checkOpen();
-    if (sending) throw new DiscussionError('Finish or cancel the pending reply before changing identity.');
-    const next = await pkc.createSigner({ type: 'ed25519', privateKey: privateSeed(key) });
-    checkOpen();
-    if (sending) throw new DiscussionError('Finish or cancel the pending reply before changing identity.');
+  const invalidateSigner = () => {
+    if (!signer) return;
+    signer = undefined;
+    onIdentityInvalidated?.();
+  };
+  const savedIdentity = () => {
+    let stored: string | null;
     try {
-      localStorage.setItem(identityStorageKey, next.privateKey);
+      stored = localStorage.getItem(identityStorageKey);
     } catch {
-      throw new DiscussionError('Browser storage is unavailable. Allow local storage to save this identity.');
+      invalidateSigner();
+      throw new DiscussionError('Browser storage is unavailable. Allow local storage to use this identity.');
+    }
+    if (signer && signer.privateKey !== stored) invalidateSigner();
+    return stored;
+  };
+  const requireSavedSigner = () => {
+    savedIdentity();
+    if (!signer) throw new DiscussionError('Create or load a saved browser identity before replying.');
+    return signer;
+  };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== null && event.key !== identityStorageKey) return;
+    // Read the latest value because several changes can be queued from another tab.
+    try {
+      savedIdentity();
+    } catch {
+      // savedIdentity already invalidated the signer when storage became unavailable.
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  const setIdentity = async (key?: string) => {
+    checkOpen();
+    if (sending) throw new DiscussionError('Finish or cancel the pending reply before changing identity.');
+    const stored = savedIdentity();
+    if (key === undefined && signer) return signer.address;
+    const seed = key ?? stored;
+    const next = seed === null ? await pkc.createSigner() : await pkc.createSigner({ type: 'ed25519', privateKey: privateSeed(seed) });
+    checkOpen();
+    if (sending) throw new DiscussionError('Finish or cancel the pending reply before changing identity.');
+    if (savedIdentity() !== stored) throw new DiscussionError('The saved identity changed. Load it again.');
+    if (stored !== next.privateKey) {
+      try {
+        localStorage.setItem(identityStorageKey, next.privateKey);
+      } catch {
+        throw new DiscussionError('Browser storage is unavailable. Allow local storage to save this identity.');
+      }
     }
     signer = next;
     return next.address;
@@ -247,17 +286,7 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
   const client: DiscussionClient = {
     async identity() {
       try {
-        checkOpen();
-        if (signer) return signer.address;
-        let stored: string | null;
-        try {
-          stored = localStorage.getItem(identityStorageKey);
-        } catch {
-          throw new DiscussionError('Browser storage is unavailable. Allow local storage to save this identity.');
-        }
-        if (stored !== null) return await setIdentity(stored);
-        const created = await pkc.createSigner();
-        return await setIdentity(created.privateKey);
+        return await setIdentity();
       } catch (error) {
         throw safeError(error);
       }
@@ -277,17 +306,19 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
     async load(options = {}) {
       const signal = combinedSignal(options.signal);
       let thread: NativeComment | undefined;
+      let snapshot: DiscussionSnapshot;
       try {
         checkOpen();
         thread = await loadThread(signal);
         const { replies } = thread;
-        return await readDiscussionReplies({
+        snapshot = await readDiscussionReplies({
           pages: replies.pages,
           pageCids: replies.pageCids,
           childCount: thread.childCount ?? (thread.replyCount === 0 ? 0 : undefined),
-          getPage: (cid) => bounded(replies.getPage({ cid, abortSignal: signal }), signal, readTimeout),
-          fetchRecord: (cid) => fetchRecord(cid, signal),
-          verifyReply: (raw, cid) => verifyDiscussionReply(raw, cid, target),
+          getPage: (cid, scanSignal) => bounded(replies.getPage({ cid, abortSignal: scanSignal }), scanSignal, readTimeout),
+          fetchRecord,
+          verifyReply: (raw, cid, scanSignal) => bounded(verifyDiscussionReply(raw, cid, target), scanSignal, readTimeout),
+          timeoutMs: readTimeout,
           signal,
         });
       } catch (error) {
@@ -296,28 +327,32 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
       } finally {
         if (thread) await stop(thread);
       }
+      if (signal.aborted) throw canceled();
+      return snapshot;
     },
     async reply(text, options = {}) {
       const operation = new AbortController();
-      const signal = AbortSignal.any([combinedSignal(options.signal), operation.signal]);
+      const callerSignal = combinedSignal(options.signal);
+      const signal = AbortSignal.any([callerSignal, operation.signal]);
+      let reply: DiscussionReply;
       let publication: NativeComment | undefined;
       let preflight: NativeComment | undefined;
       let ownsSend = false;
+      let publishAttempted = false;
       let cleanEvents = noError;
       try {
         checkOpen();
         validateReply(text);
-        if (!signer) throw new DiscussionError('Create or import a browser identity before replying.');
+        const author = requireSavedSigner().address;
         if (sending) throw new DiscussionError('A reply is already pending.');
         sending = true;
         ownsSend = true;
-        const author = signer.address;
         preflight = await loadThread(signal);
         if (preflight.locked || preflight.archived) throw new DiscussionError('This discussion is locked or archived.');
         if (signal.aborted) throw canceled();
         publication = track(
           await pkc.createComment({
-            signer,
+            signer: requireSavedSigner(),
             communityPublicKey: target.community,
             parentCid: target.postCid,
             postCid: target.postCid,
@@ -372,6 +407,7 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
                 if (answers.length !== entries.length || answers.some((answer) => typeof answer !== 'string' || answer.length > 4096)) {
                   throw new DiscussionError('Answer every challenge with up to 4,096 characters.');
                 }
+                requireSavedSigner();
                 await comment.publishChallengeAnswers({ challengeAnswers: Object.fromEntries(entries.map(([key], index) => [key, answers[index]])) });
               })
               .catch(error);
@@ -382,6 +418,9 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
           Promise.resolve()
             .then(() => {
               if (signal.aborted) throw canceled();
+              requireSavedSigner();
+              options.onPublishAttempt?.();
+              publishAttempted = true;
               return comment.publish();
             })
             .catch(error);
@@ -389,16 +428,15 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
         await bounded(receipt, signal, publishTimeout, true);
         const cid = comment.cid!;
         const raw = await fetchRecord(cid, signal);
-        const reply = await verifyDiscussionReply(raw, cid, target);
+        reply = await verifyDiscussionReply(raw, cid, target);
         const receivedSignature = (JSON.parse(raw) as { signature: { signature: string } }).signature.signature;
         const sentSignature = comment.raw.pubsubMessageToPublish?.signature.signature;
         if (reply.author !== author || reply.text !== text || receivedSignature !== sentSignature)
           throw new DiscussionError('Published reply differs from the locally signed reply. Refresh before retrying.');
         checkOpen();
         if (signal.aborted) throw canceled();
-        return reply;
       } catch (error) {
-        throw safeError(error, true);
+        throw safeError(error, publishAttempted ? 'publishing' : 'preflight');
       } finally {
         operation.abort();
         cleanEvents();
@@ -406,11 +444,14 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
         if (preflight) await stop(preflight);
         if (ownsSend) sending = false;
       }
+      if (callerSignal.aborted) throw new DiscussionError('Reply wait canceled. Refresh the thread before retrying.');
+      return reply;
     },
     async close() {
       if (closed) return;
       closed = true;
       lifetime.abort();
+      window.removeEventListener('storage', onStorage);
       signer = undefined;
       await Promise.allSettled([...resources].map(stop));
       await Promise.race([pkc.destroy().catch(noError), new Promise((resolve) => setTimeout(resolve, 3000))]);

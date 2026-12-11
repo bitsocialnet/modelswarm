@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { maxDiscussionReplies, prependPublishedReply, readDiscussionReplies } from '../../src/lib/discussion-snapshot.ts';
 
 const reply = (timestamp: number) => ({ cid: String(timestamp), author: 'publisher', text: 'Reply', timestamp });
@@ -29,6 +30,7 @@ const scan = {
   fetchRecord: async (cid: string) => cid,
   verifyReply: async (raw: string) => reply(Number(raw)),
   signal: new AbortController().signal,
+  timeoutMs: 45_000,
 };
 
 test('best-only preloaded and linked pages return verified replies newest first', async () => {
@@ -105,4 +107,20 @@ test('cancellation during a page or reply read rejects the entire load', async (
     const source = stage === 'page' ? { pageCids: { new: 'page' }, getPage: abort } : { pages: { new: page('1') }, fetchRecord: abort };
     await assert.rejects(readDiscussionReplies({ ...scan, ...source, signal: controller.signal }), { name: 'AbortError' });
   }
+});
+
+test('the shared scan deadline interrupts the pending read and retains previously verified replies', async () => {
+  const stages: string[] = [];
+  const fetchRecord = async (cid: string, signal: AbortSignal) => {
+    stages.push('fetch ' + cid);
+    if (cid === '2') await delay(250, undefined, { signal });
+    return cid;
+  };
+  const verifyReply = async (raw: string) => {
+    stages.push('verify ' + raw);
+    return reply(Number(raw));
+  };
+  const result = await readDiscussionReplies({ ...scan, pages: { new: page('3', '2', '1') }, timeoutMs: 10, fetchRecord, verifyReply });
+  assert.deepEqual(stages, ['fetch 3', 'verify 3', 'fetch 2']);
+  assert.deepEqual(result, { replies: [reply(3)], truncated: true });
 });

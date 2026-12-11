@@ -84,7 +84,7 @@ function DiscussionWorkspace({
   const [challenge, setChallenge] = useState<DiscussionChallengeForm | null>(null);
   const client = useRef<DiscussionClient | null>(null);
   const operation = useRef<AbortController | null>(null);
-  const publicationLock = useRef(false);
+  const publication = useRef<'preflight' | 'attempted' | null>(null);
   const generation = useRef(0);
   const challengeAnswer = useRef<ChallengeAnswer | null>(null);
   const challengeInput = useRef<HTMLInputElement | null>(null);
@@ -112,7 +112,7 @@ function DiscussionWorkspace({
     generation.current += 1;
     operation.current?.abort();
     operation.current = null;
-    publicationLock.current = false;
+    publication.current = null;
     challengeAnswer.current?.reject(new Error('Cancelled.'));
     challengeAnswer.current = null;
     setChallenge(null);
@@ -128,7 +128,7 @@ function DiscussionWorkspace({
   }
 
   function disconnect() {
-    const wasPosting = phase === 'posting' || phase === 'reporting';
+    const wasPosting = publication.current === 'attempted';
     clearSession();
     setEndpoint('');
     setStatus(
@@ -150,7 +150,11 @@ function DiscussionWorkspace({
     try {
       const { connectDiscussion } = await import('../../lib/discussion-client');
       if (generation.current !== current) return;
-      const next = await connectDiscussion(endpoint.trim(), target);
+      const next = await connectDiscussion(endpoint.trim(), target, () => {
+        if (generation.current !== current) return;
+        setIdentity('');
+        setStatus('The saved identity changed. Create or load an identity to sign replies.');
+      });
       if (generation.current !== current) {
         await next.close();
         return;
@@ -294,7 +298,7 @@ function DiscussionWorkspace({
 
   async function publishReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || publicationLock.current) return;
+    if (busy || publication.current) return;
     let content: string;
     try {
       if (!reportDraft.verdict) throw new Error('Select a run outcome.');
@@ -318,8 +322,8 @@ function DiscussionWorkspace({
 
   async function publishContent(content: string, kind: 'reply' | 'report'): Promise<boolean> {
     const currentClient = client.current;
-    if (!currentClient || !identity || !live || busy || publicationLock.current) return false;
-    publicationLock.current = true;
+    if (!currentClient || !identity || !live || busy || publication.current) return false;
+    publication.current = 'preflight';
     const current = generation.current;
     const controller = new AbortController();
     operation.current = controller;
@@ -329,6 +333,9 @@ function DiscussionWorkspace({
     try {
       const reply = await currentClient.reply(content, {
         signal: controller.signal,
+        onPublishAttempt: () => {
+          publication.current = 'attempted';
+        },
         onChallenge: ({ prompts }) =>
           new Promise<string[]>((resolve, reject) => {
             if (generation.current !== current || controller.signal.aborted) {
@@ -347,12 +354,12 @@ function DiscussionWorkspace({
     } catch (cause) {
       if (generation.current !== current) return false;
       setError(cause instanceof Error ? cause.message : 'The reply could not be verified. Refresh the thread before trying again.');
-      setStatus('Your draft is kept. If the reply was sent, refresh before publishing again.');
+      setStatus(publication.current === 'preflight' ? 'Your draft is kept.' : 'Your draft is kept. Refresh before publishing again.');
       return false;
     } finally {
       if (generation.current === current) {
         operation.current = null;
-        publicationLock.current = false;
+        publication.current = null;
         challengeAnswer.current = null;
         setChallenge(null);
         setPhase('idle');
