@@ -96,7 +96,12 @@ export function RunReportForm({
             <option value='crashes'>Crashes</option>
           </select>
         </div>
-        <details className={styles.measurements}>
+        <details
+          className={styles.measurements}
+          onInvalidCapture={(event) => {
+            event.currentTarget.open = true;
+          }}
+        >
           <summary>Optional measurements</summary>
           <div className={styles.replyForm}>
             <p>Enter only measurements you took. Leave unknown values blank.</p>

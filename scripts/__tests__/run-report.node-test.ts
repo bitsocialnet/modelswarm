@@ -18,6 +18,8 @@ const result: RunReportInput = {
 test('reports identify the exact GGUF with both manifest digests and explicit units', () => {
   const reply = encodeRunReport(result, file);
   assert.deepEqual(readRunReport(reply, file), result);
+  const padded = { ...file, quantization: ' Q4_K_M ' };
+  assert.deepEqual(readRunReport(encodeRunReport(result, padded), padded), result);
   assert.deepEqual(readRunReport(reply, { ...file, path: 'renamed.gguf' }), result);
   for (const alternate of [{ sha256: '0'.repeat(64) }, { pieces_root: '1'.repeat(64) }, { quantization: 'Q8_0' }]) {
     assert.equal(readRunReport(reply, { ...file, ...alternate }), null);

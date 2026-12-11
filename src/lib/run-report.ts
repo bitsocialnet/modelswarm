@@ -69,7 +69,7 @@ export function readRunReport(text: string, expected: RunReportFile): RunReportI
       !isObject(value) ||
       value.schema !== schema ||
       Object.keys(value).some((key) => !fields.has(key)) ||
-      value.quantization !== expected.quantization ||
+      value.quantization !== requiredText(expected.quantization, 'the quantization', 64) ||
       !Array.isArray(value.files) ||
       value.files.length !== 1
     )
