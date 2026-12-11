@@ -383,7 +383,7 @@ test('Forge credentials are bound to the origin, cached privately, and renewed o
   if (process.getuid) assert.equal((await stat(join(home, file))).mode & 0o777, 0o600);
 });
 
-test('Forge setup reuses an anchored hub and adds chronological pages on retry', async () => {
+test('Forge setup preserves existing hub settings when enabling chronological pages', async () => {
   const { hostOnForge } = await import('./forge-hosting.mjs');
   const minter = await pkc.createSigner();
   let starts = 0;
@@ -391,9 +391,9 @@ test('Forge setup reuses an anchored hub and adds chronological pages on retry',
   const hub = {
     address: other.address, signer: { address: minter.address }, anchor: { publicKey: other.address },
     anchorRecordSequence: '0',
-    settings: { pages: { posts: [{ name: 'hot' }], replies: [{ name: 'new', options: { pinnedFirst: 'false' } }] } },
+    settings: { challenges: [], fetchThumbnailUrls: false, pages: { posts: [{ name: 'hot' }], replies: [{ name: 'new', options: { pinnedFirst: 'false' } }] } },
     on() {}, async start() { starts++; }, async publishAnchorRecord() { assert.fail('Delegation already accepted'); },
-    async edit({ settings }) { edits++; this.settings.pages = settings.pages; },
+    async edit({ settings }) { edits++; this.settings = settings; },
   };
   const client = { async createCommunity(options) {
     assert.deepEqual(options, { address: other.address });
@@ -404,5 +404,7 @@ test('Forge setup reuses an anchored hub and adds chronological pages on retry',
   }
   assert.equal(starts, 2);
   assert.equal(edits, 1);
+  assert.deepEqual(hub.settings.challenges, []);
+  assert.equal(hub.settings.fetchThumbnailUrls, false);
   assert.deepEqual(hub.settings.pages, { posts: [{ name: 'hot' }, { name: 'new', preloaded: true }], replies: [{ name: 'new', options: { pinnedFirst: 'false' }, preloaded: true }] });
 });

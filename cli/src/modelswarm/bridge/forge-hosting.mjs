@@ -121,7 +121,7 @@ export async function hostOnForge(pkc, owner, anchor, title) {
       if (!chronological) pages[scope] = [...sorts, { name: 'new', preloaded: true }];
       else if (!chronological.preloaded) pages[scope] = sorts.map((sort) => sort === chronological ? { ...sort, preloaded: true } : sort);
     }
-    if (pages.posts !== current.posts || pages.replies !== current.replies) await hub.edit({ settings: { pages } });
+    if (pages.posts !== current.posts || pages.replies !== current.replies) await hub.edit({ settings: { ...hub.settings, pages } });
   }
   await hub.start();
   // pkc.destroy() detaches from the host's subscription without stopping the hub.
