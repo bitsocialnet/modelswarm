@@ -174,7 +174,7 @@ def get_json(url, *, missing_statuses=(401, 403, 404, 410), timeout=DEFAULT_TIME
     except HTTPError as error:
         error.close()
         if error.code in missing_statuses:
-            return {}
+            return [] if allow_list else {}
         raise
     if len(data) > MAX_JSON:
         raise ValueError("Metadata response is too large")

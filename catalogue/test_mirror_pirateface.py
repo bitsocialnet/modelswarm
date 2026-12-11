@@ -1,8 +1,10 @@
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
 from import_pirateface import index_magnets, index_origin, infohashes, magnet_query
@@ -132,6 +134,98 @@ class MirrorTests(unittest.TestCase):
                 self.assertTrue(lookup.call_args.args[0].endswith("&quant=q4"))
             self.assertEqual(set(read_evidence(evidence_path, BUILD)), {REGISTRY_KEY, REPO_POLICY_KEY, ("card", NAME), ("swarms", NAME), (NAME, None), (NAME, "q4")})
             self.assertNotIn("magnet:", evidence_path.read_text())
+
+    def test_priority_repository_runs_before_unrelated_by_hash_backlog(self):
+        inventory = inventory_for(OTHER_MAGNET, INDEX_MAGNET)
+        evidence = policy_evidence(inventory)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "evidence.jsonl"
+            def response(url, **kwargs):
+                return {"torrents": {NAME: LISTING}} if "?repos=" in url else {}
+            with patch("mirror_pirateface.get_json", side_effect=response) as request:
+                sync_evidence(path, BUILD, inventory, evidence, [NAME], 1)
+                self.assertEqual(request.call_count, 1)
+                self.assertIn("?repos=owner%2Fmodel", request.call_args.args[0])
+            self.assertIn((NAME, None), evidence)
+            self.assertNotIn(("identity", OTHER_V1), evidence)
+
+    def test_by_hash_revision_is_not_filtered_by_another_known_revision_of_the_repo(self):
+        revision_b = "8" * 40
+        inventory = inventory_for(INDEX_MAGNET, OTHER_MAGNET)
+        corroborated = inventory_for(INDEX_MAGNET, OTHER_INDEX_MAGNET.replace(REVISION, revision_b))
+        evidence = policy_evidence(corroborated)
+        evidence["identity", OTHER_V1] = {
+            "kind": "identity", "indexBuild": BUILD, "observedAt": DATE, "infohash": OTHER_V1,
+            "identity": {"infohash": OTHER_V1, "repo": NAME, "status": "approved", "supersededBy": None},
+        }
+        evidence[NAME, None] = observed({
+            **LISTING, "quant": "q8", "quants": [{"quant": "q4", "revision": revision_b}],
+        })
+        variant = {
+            **LISTING, "quant": "q4", "revision": revision_b, "infohash": OTHER_V1,
+            "magnet": OTHER_MAGNET, "torrent": f"/api/torrents/{OTHER_V1}.torrent",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "evidence.jsonl"
+            path.write_text("".join(json.dumps(row) + "\n" for row in evidence.values()))
+            with patch("mirror_pirateface.get_json", return_value=variant) as request:
+                sync_evidence(path, BUILD, inventory, evidence, [], 1)
+                self.assertEqual(request.call_count, 1)
+                self.assertTrue(request.call_args.args[0].endswith("&quant=q4"))
+            evidence = read_evidence(path, BUILD)
+            snapshot = build_snapshot(BUILD, inventory, evidence, {})
+            self.assertEqual({entry["infohash"] for entry in snapshot["entries"]}, {V1, OTHER_V1})
+            self.assertEqual(snapshot["coverage"]["unresolved"], 0)
+            with patch("mirror_pirateface.get_json") as request:
+                sync_evidence(path, BUILD, inventory, evidence, [], 1)
+                request.assert_not_called()
+
+    def test_missing_swarm_statuses_resume_without_authorizing_public_torrents(self):
+        inventory = inventory_for(INDEX_MAGNET)
+        for status in (404, 410):
+            for existing_listing in (False, True):
+                with self.subTest(status=status, existing_listing=existing_listing), tempfile.TemporaryDirectory() as directory:
+                    evidence = policy_evidence(inventory)
+                    del evidence["swarms", NAME]
+                    evidence[NAME, None] = observed(LISTING if existing_listing else {})
+                    if not existing_listing:
+                        evidence[REPO_POLICY_KEY]["policies"] = {NAME.casefold(): {"ineligible": True, "licenses": []}}
+                    path = Path(directory) / "evidence.jsonl"
+                    path.write_text("".join(json.dumps(row) + "\n" for row in evidence.values()))
+                    body = io.BytesIO(b'{"error":"not found"}')
+                    error = HTTPError(f"https://pirateface.co/api/models/{NAME}/swarms", status, "Missing", {}, body)
+                    with patch("import_pirateface.METADATA_OPENER.open", side_effect=error) as request:
+                        sync_evidence(path, BUILD, inventory, evidence, [], 1)
+                        self.assertEqual(request.call_count, 1)
+                    self.assertTrue(body.closed)
+                    evidence = read_evidence(path, BUILD)
+                    self.assertEqual(evidence["swarms", NAME]["swarms"], [])
+                    snapshot = build_snapshot(BUILD, inventory, evidence, {})
+                    self.assertEqual(snapshot["entries"], [])
+                    self.assertEqual(snapshot["coverage"]["checked"], 0 if existing_listing else 1)
+                    with patch("import_pirateface.METADATA_OPENER.open") as request:
+                        sync_evidence(path, BUILD, inventory, evidence, [], 1)
+                        request.assert_not_called()
+
+    def test_other_swarm_http_errors_and_schema_failures_remain_errors(self):
+        inventory = inventory_for(INDEX_MAGNET)
+        for failure in (403, 429, 500, {}, [None]):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory:
+                evidence = policy_evidence(inventory)
+                del evidence["swarms", NAME]
+                evidence[NAME, None] = observed(LISTING)
+                path = Path(directory) / "evidence.jsonl"
+                if isinstance(failure, int):
+                    error = HTTPError(f"https://pirateface.co/api/models/{NAME}/swarms", failure, "Failure", {}, io.BytesIO())
+                    mocked = patch("import_pirateface.METADATA_OPENER.open", side_effect=error)
+                    expected = HTTPError
+                else:
+                    mocked = patch("mirror_pirateface.get_json", return_value=failure)
+                    expected = ValueError
+                with mocked, self.assertRaises(expected):
+                    sync_evidence(path, BUILD, inventory, evidence, [], 1)
+                self.assertNotIn(("swarms", NAME), evidence)
+                self.assertEqual(path.read_text(), "")
 
     def test_missing_fields_bad_timestamps_and_other_builds_fail_closed(self):
         inventory = inventory_for(INDEX_MAGNET)

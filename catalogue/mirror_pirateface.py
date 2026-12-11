@@ -278,54 +278,64 @@ def sync_evidence(path, build, inventory, evidence, priority, budget, *, timeout
                 return
             policies = repo_policy_observations(request("https://pirateface.co/api/repo-policy", allow_list=True))
             checkpoint(REPO_POLICY_KEY, {"kind": "repo-policy", "policies": policies})
-        for digest, (source, _) in inventory.items():
-            if source is not None or ("identity", digest) in evidence:
-                continue
-            if not budget:
-                return
-            identity = request(f"https://pirateface.co/api/torrents/{digest}", missing_statuses=(404, 410))
-            if identity and identity.get("infohash") != digest:
-                raise ValueError("Mismatched Pirate Face by-hash identity")
-            checkpoint(("identity", digest), {
-                "kind": "identity", "infohash": digest,
-                "identity": {key: identity[key] for key in ("infohash", "repo", "status", "supersededBy") if key in identity},
-            })
-        names = list(dict.fromkeys([*priority, *sorted({*revisions, *identity_names(build, evidence).values()}, key=str.casefold)]))
-        batches = iter(primary_batches(name for name in names if (name, None) not in evidence))
-        card_batches = iter(primary_batches((name for name in names if ("card", name) not in evidence), CARD_ENDPOINT))
-        for name in names:
-            listing = lookup(name, None)
-            if listing is None:
-                break
-            if ("card", name) not in evidence:
-                if not budget:
+        for priority_pass in (True, False):
+            if not priority_pass:
+                for digest, (source, _) in inventory.items():
+                    if source is not None or ("identity", digest) in evidence:
+                        continue
+                    if not budget:
+                        return
+                    identity = request(f"https://pirateface.co/api/torrents/{digest}", missing_statuses=(404, 410))
+                    if identity and identity.get("infohash") != digest:
+                        raise ValueError("Mismatched Pirate Face by-hash identity")
+                    checkpoint(("identity", digest), {
+                        "kind": "identity", "infohash": digest,
+                        "identity": {key: identity[key] for key in ("infohash", "repo", "status", "supersededBy") if key in identity},
+                    })
+            resolved = identity_names(build, evidence)
+            unbound_names = {
+                resolved[digest] for digest, (source, _) in inventory.items() if source is None and digest in resolved
+            }
+            # Revisit priority repos after resolution: a by-hash identity may reveal another revision.
+            names = list(dict.fromkeys(priority if priority_pass else [*priority, *sorted({*revisions, *unbound_names}, key=str.casefold)]))
+            batches = iter(primary_batches(name for name in names if (name, None) not in evidence))
+            card_batches = iter(primary_batches((name for name in names if ("card", name) not in evidence), CARD_ENDPOINT))
+            for name in names:
+                listing = lookup(name, None)
+                if listing is None:
                     return
-                batch, url = next(card_batches)
-                response = request(url, allow_list=True)
-                if not isinstance(response, list):
-                    raise ValueError("Unexpected Pirate Face model cards response")
-                cards = {}
-                for card in response:
-                    if not isinstance(card, dict) or card.get("id") not in batch or card["id"] in cards:
-                        raise ValueError("Mismatched Pirate Face model card response")
-                    cards[card["id"]] = {key: card[key] for key in ("id", "license", "revision", "gated", "disabled") if key in card}
-                for candidate in batch:
-                    checkpoint(("card", candidate), {"kind": "card", "name": candidate, "card": cards.get(candidate, {})})
-            if ("swarms", name) not in evidence:
-                if not budget:
-                    return
-                swarms = swarm_observations(name, request(f"https://pirateface.co/api/models/{name}/swarms", allow_list=True))
-                checkpoint(("swarms", name), {"kind": "swarms", "name": name, "swarms": swarms})
-            if listing.get("repoId") != name:
-                continue
-            for variant in listing.get("quants", ()):
-                quant = variant.get("quant")
-                if (
-                    isinstance(quant, str) and 0 < len(quant) <= 200 and quant != listing.get("quant")
-                    and (name not in revisions or variant.get("revision") in revisions[name])
-                    and lookup(name, quant) is None
-                ):
-                    return
+                if ("card", name) not in evidence:
+                    if not budget:
+                        return
+                    batch, url = next(card_batches)
+                    response = request(url, allow_list=True)
+                    if not isinstance(response, list):
+                        raise ValueError("Unexpected Pirate Face model cards response")
+                    cards = {}
+                    for card in response:
+                        if not isinstance(card, dict) or card.get("id") not in batch or card["id"] in cards:
+                            raise ValueError("Mismatched Pirate Face model card response")
+                        cards[card["id"]] = {key: card[key] for key in ("id", "license", "revision", "gated", "disabled") if key in card}
+                    for candidate in batch:
+                        checkpoint(("card", candidate), {"kind": "card", "name": candidate, "card": cards.get(candidate, {})})
+                if ("swarms", name) not in evidence:
+                    if not budget:
+                        return
+                    response = request(
+                        f"https://pirateface.co/api/models/{name}/swarms", missing_statuses=(404, 410), allow_list=True,
+                    )
+                    swarms = swarm_observations(name, response)
+                    checkpoint(("swarms", name), {"kind": "swarms", "name": name, "swarms": swarms})
+                if listing.get("repoId") != name:
+                    continue
+                for variant in listing.get("quants", ()):
+                    quant = variant.get("quant")
+                    if (
+                        isinstance(quant, str) and 0 < len(quant) <= 200 and quant != listing.get("quant")
+                        and (name not in revisions or name in unbound_names or variant.get("revision") in revisions[name])
+                        and lookup(name, quant) is None
+                    ):
+                        return
 
 
 def match_listing(row, inventory):
