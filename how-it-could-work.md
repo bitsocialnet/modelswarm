@@ -289,7 +289,8 @@ Bare-name lookup, migration and key revocation remain future work.
 - **Indexers.** The client keeps a list of `bitsocial-indexer` instances and queries several at once. An indexer that parses manifests can filter by base model, format, quantization, license and size.
 - **An indexer can omit, not forge.** Results are hints. The client fetches the release from its profile and checks the signature.
 - **A local indexer is one more entry in the list.** Trusting a third party and trusting only your own machine are the same mechanism.
-- **The website reads live, with a fallback.** modelswarm.org queries a configurable list of indexers at runtime and renders from a snapshot bundled at build time when none answers, so the static build still works from any host, including an IPFS gateway.
+- **The website is a static app that anyone can host.** It has no server code and uses relative paths, so the same build runs from any domain, from localhost, from an IPFS gateway or under a `.eth` or `.bso` name. Each release ships the built site as a zip, as 5chan and Seedit do, and modelswarm.org is one copy among many. Whoever hosts a copy only serves its files: they do not control the hubs, releases or discussion it shows.
+- **The website reads the network directly.** A copy loads the hubs it follows with pkc-js in the browser, or through an RPC provider the reader picks, and checks each release's signature itself, so live data does not depend on whoever hosts it. Indexers are optional and add full-text search. When nothing answers, the page renders from a snapshot bundled at build time.
 - **Popular and trending.** Catalogue pages sort by signals anyone can observe: seeders, discussion and run-report activity, and Hugging Face downloads for listed models. Never by tips.
 - **Following.** A reader follows publishers and hubs; new releases appear in a feed.
 - **Derivatives.** `base` links a fine-tune or a quantization to the release it came from, so a model page can list its quantizations and its ancestry.
@@ -304,4 +305,4 @@ Optional paid RPC services, including hosted publisher profiles when supported, 
 
 - Models first. Datasets later, with the same manifest and larger torrents.
 - No hosted inference and no Spaces.
-- The project publishes the client and tooling. At launch it also runs the mirror hub, the modelswarm.org catalogue and a seeder for its demo, so that the catalogue starts full. None of them is required: releases live in publishers' profiles, and anyone can run another hub, indexer or catalogue over the same data.
+- The project publishes the client and tooling. At launch it also runs the mirror hub, the modelswarm.org copy of the website and a seeder for its demo, so that the catalogue starts full. None of them is required: releases live in publishers' profiles, anyone can run another hub or indexer over the same data, and anyone can host the website on their own domain.
