@@ -21,4 +21,4 @@ where = ["src"]
 namespaces = false
 
 [tool.setuptools.package-data]
-modelswarm = ["bridge/index.mjs", "bridge/protocol.mjs", "bridge/package.json", "bridge/yarn.lock", "bridge/.yarnrc.yml"]
+modelswarm = ["bridge/index.mjs", "bridge/forge-hosting.mjs", "bridge/protocol.mjs", "bridge/package.json", "bridge/yarn.lock", "bridge/.yarnrc.yml"]

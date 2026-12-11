@@ -1,0 +1,219 @@
+import { publicKeyFromRaw } from '@libp2p/crypto/keys';
+import { peerIdFromPublicKey, peerIdFromString } from '@libp2p/peer-id';
+import { ed25519 } from '@noble/curves/ed25519.js';
+import { Buffer } from 'buffer';
+import { encode } from 'cborg';
+import { CID } from 'multiformats/cid';
+import { of as ipfsHash } from 'typestub-ipfs-only-hash';
+
+export type DiscussionTarget = {
+  community: string;
+  postCid: string;
+  releaseCid: string;
+  publisher: string;
+};
+export type DiscussionReply = { cid: string; author: string; text: string; timestamp: number };
+
+// The same immutable wire boundary as cli/src/modelswarm/bridge/protocol.mjs.
+// The browser pins an already-known release, so it does not reimplement release discovery/schema parsing.
+const publicationFields = new Set([
+  'content',
+  'communityPublicKey',
+  'timestamp',
+  'protocolVersion',
+  'title',
+  'author',
+  'communityName',
+  'flairs',
+  'spoiler',
+  'nsfw',
+  'link',
+  'linkWidth',
+  'linkHeight',
+  'linkHtmlTagName',
+  'quotedCids',
+  'gallery',
+  'crosspost',
+  'parentCid',
+  'postCid',
+]);
+const communityFields = new Set(['depth', 'thumbnailUrl', 'thumbnailUrlWidth', 'thumbnailUrlHeight', 'previousCid', 'pseudonymityMode']);
+const runtimeAuthorFields = new Set(['address', 'publicKey', 'shortAddress', 'community', 'nameResolved']);
+const encoder = new TextEncoder();
+const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+const bytes = (value: string) => encoder.encode(value).byteLength;
+const wellFormed = (value: string) => decoder.decode(encoder.encode(value)) === value;
+
+export class DiscussionError extends Error {}
+const invalid = (message: string): never => {
+  throw new DiscussionError(message);
+};
+
+function object(value: unknown): asserts value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('Invalid signed discussion record.');
+}
+
+export function validateIdentity(value: string): string {
+  try {
+    const peer = peerIdFromString(value);
+    if (peer.type === 'Ed25519' && peer.toString() === value && value.length <= 128) return value;
+  } catch {
+    /* Report only a bounded, app-owned message. */
+  }
+  return invalid('Enter a canonical Ed25519 public key.');
+}
+
+export function validateCid(value: string): string {
+  try {
+    const cid = CID.parse(value);
+    if (value.length <= 128 && cid.code === 0x70 && cid.multihash.code === 0x12 && cid.multihash.digest.byteLength === 32) return value;
+  } catch {
+    /* Do not echo endpoint-controlled input. */
+  }
+  return invalid('Enter a DAG-PB SHA-256 IPFS CID.');
+}
+
+export function sameCid(left: string, right: string): boolean {
+  try {
+    return CID.parse(left).toV1().equals(CID.parse(right).toV1());
+  } catch {
+    return false;
+  }
+}
+
+export function validateTarget(target: DiscussionTarget): void {
+  validateIdentity(target.community);
+  validateIdentity(target.publisher);
+  validateCid(target.postCid);
+  validateCid(target.releaseCid);
+}
+
+export function validateReply(text: string): void {
+  if (typeof text !== 'string' || !wellFormed(text) || !text.trim() || bytes(text) > 4096) {
+    invalid('Reply must contain between 1 and 4,096 UTF-8 bytes.');
+  }
+}
+
+function base64(value: unknown, length: number): Uint8Array {
+  if (typeof value !== 'string') return invalid('Invalid discussion signature.');
+  const decoded = Buffer.from(value, 'base64');
+  if (decoded.byteLength !== length || decoded.toString('base64').replace(/=+$/, '') !== value) {
+    return invalid('Invalid discussion signature.');
+  }
+  return decoded;
+}
+
+function validateJson(value: unknown, depth = 0): void {
+  if (depth > 32) invalid('Discussion record is nested too deeply.');
+  if (typeof value === 'string' && !wellFormed(value)) invalid('Invalid discussion text.');
+  if (typeof value === 'number' && !Number.isFinite(value)) invalid('Invalid discussion number.');
+  if (value && typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) {
+      if (['__proto__', 'constructor', 'prototype'].includes(key)) invalid('Invalid discussion property.');
+      validateJson(child, depth + 1);
+    }
+  }
+}
+
+async function verifyPublication(raw: string, cid: string, community: string, depth: number, required: string[]) {
+  validateCid(cid);
+  if (typeof raw !== 'string' || !wellFormed(raw) || bytes(raw) > 40 * 1024) {
+    return invalid('Discussion record exceeds 40 KiB or is not valid text.');
+  }
+  if (!sameCid(await ipfsHash(raw), cid)) invalid('Discussion record bytes do not match their CID.');
+  let comment: unknown;
+  try {
+    comment = JSON.parse(raw);
+  } catch {
+    return invalid('Discussion record is not valid JSON.');
+  }
+  validateJson(comment);
+  object(comment);
+  if (Object.keys(comment).some((key) => key !== 'signature' && !publicationFields.has(key) && !communityFields.has(key))) {
+    invalid('Unsupported discussion record fields.');
+  }
+  if (comment.depth !== depth || comment.communityPublicKey !== community) invalid('Discussion belongs to a different community or thread.');
+  if (
+    typeof comment.timestamp !== 'number' ||
+    !Number.isSafeInteger(comment.timestamp) ||
+    comment.timestamp < 0 ||
+    typeof comment.protocolVersion !== 'string' ||
+    !/^\d+\.\d+\.\d+$/.test(comment.protocolVersion)
+  ) {
+    invalid('Invalid discussion timestamp or protocol version.');
+  }
+  if (comment.author !== undefined) {
+    object(comment.author);
+    if (Object.keys(comment.author).some((key) => runtimeAuthorFields.has(key))) invalid('Unsigned author labels cannot establish identity.');
+  }
+  const signature = comment.signature;
+  object(signature);
+  const keys = ['type', 'publicKey', 'signature', 'signedPropertyNames'];
+  if (signature.type !== 'ed25519' || Object.keys(signature).length !== keys.length || keys.some((key) => !Object.hasOwn(signature, key))) {
+    invalid('Invalid discussion signature.');
+  }
+  const signed = signature.signedPropertyNames;
+  if (
+    !Array.isArray(signed) ||
+    signed.some((key: unknown) => typeof key !== 'string') ||
+    new Set(signed).size !== signed.length ||
+    required.some((key) => !signed.includes(key))
+  )
+    invalid('Discussion signature does not cover required fields.');
+  const names = signed as string[];
+  if (
+    names.some((key) => !publicationFields.has(key) || !Object.hasOwn(comment, key) || comment[key] === null) ||
+    Object.keys(comment).some((key) => publicationFields.has(key) && !names.includes(key))
+  ) {
+    invalid('Discussion contains unsigned publication fields.');
+  }
+  const publicKey = base64(signature.publicKey, 32);
+  const signedObject = Object.fromEntries(names.map((key) => [key, comment[key]]));
+  // Match the CLI's strict native Ed25519 verification, rejecting noncanonical ZIP215 signatures.
+  if (!ed25519.verify(base64(signature.signature, 64), encode(signedObject), publicKey, { zip215: false })) {
+    invalid('Discussion signature verification failed.');
+  }
+  return { comment, author: peerIdFromPublicKey(publicKeyFromRaw(publicKey)).toString() };
+}
+
+export async function verifyDiscussionThread(raw: string, target: DiscussionTarget): Promise<void> {
+  const { comment } = await verifyPublication(raw, target.postCid, target.community, 0, ['communityPublicKey', 'timestamp', 'protocolVersion', 'crosspost']);
+  object(comment.crosspost);
+  if (
+    Object.keys(comment.crosspost).length !== 2 ||
+    typeof comment.crosspost.cid !== 'string' ||
+    !Object.hasOwn(comment.crosspost, 'comment') ||
+    !sameCid(comment.crosspost.cid, target.releaseCid)
+  ) {
+    invalid('This discussion does not crosspost the selected release.');
+  }
+  const original = await verifyPublication(JSON.stringify(comment.crosspost.comment), target.releaseCid, target.publisher, 0, [
+    'communityPublicKey',
+    'timestamp',
+    'protocolVersion',
+    'content',
+  ]);
+  if (original.author !== target.publisher) invalid('Crossposted release is not signed by the selected publisher.');
+}
+
+export async function verifyDiscussionReply(raw: string, cid: string, target: DiscussionTarget): Promise<DiscussionReply> {
+  const { comment, author } = await verifyPublication(raw, cid, target.community, 1, [
+    'communityPublicKey',
+    'timestamp',
+    'protocolVersion',
+    'content',
+    'parentCid',
+    'postCid',
+  ]);
+  if (
+    typeof comment.parentCid !== 'string' ||
+    typeof comment.postCid !== 'string' ||
+    !sameCid(comment.parentCid, target.postCid) ||
+    !sameCid(comment.postCid, target.postCid)
+  )
+    invalid('Reply belongs to a different thread.');
+  const text = comment.content;
+  if (typeof text !== 'string') return invalid('Reply is not plain text.');
+  validateReply(text);
+  return { cid, author, text, timestamp: comment.timestamp as number };
+}

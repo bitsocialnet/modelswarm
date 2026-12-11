@@ -1,9 +1,12 @@
 // Single-request subprocess boundary. Secrets arrive only over stdin; stdout is
 // one bounded JSON result, never native PKC objects/errors containing signers.
+import { once } from 'node:events';
 import PKC, { createAnchorIpnsRecord } from '@pkcprotocol/pkc-js';
 import { CID } from 'multiformats/cid';
 import { of as ipfsHash } from 'typestub-ipfs-only-hash';
 import { encodeRelease, parsePublisher, readDiscussionRecord, scanDiscussionFeed, verifyRelease } from './protocol.mjs';
+
+import { connectForge, discussionPages, ForgeError, hostOnForge } from './forge-hosting.mjs';
 
 class RequestError extends Error {}
 const fail = (message) => { throw new RequestError(message); };
@@ -39,6 +42,18 @@ async function client(rpc) {
   pkc = await PKC(options);
   pkc.on('error', () => {});
   return pkc;
+}
+async function connectForgeClient(url) {
+  const instance = await client(url);
+  const rpc = instance.clients.pkcRpcClients[url];
+  try {
+    if (!rpc.settings) await once(rpc, 'settingschange');
+  } catch (error) {
+    await instance.destroy().catch(() => {});
+    pkc = undefined;
+    throw error;
+  }
+  return instance;
 }
 async function signer(privateKey) {
   if (typeof privateKey !== 'string' || !/^[A-Za-z0-9+/]{43}$/.test(privateKey) || Buffer.from(privateKey,'base64').length !== 32) fail('Invalid Ed25519 private key');
@@ -153,12 +168,17 @@ async function main(request) {
     const key=await signer(request.privateKey);
     return {publisher:key.address};
   }
+  if (request.op === 'community-forge-init') {
+    if (request.privateKey === request.anchorKey) fail('Choose a hub anchor key separate from the account key.');
+    await connectForge(rpcUrl(request.rpc), request.privateKey, request.keyFile, connectForgeClient);
+    return hostOnForge(pkc, await signer(request.privateKey), await signer(request.anchorKey), request.title);
+  }
   await client(rpcUrl(request.rpc));
   if (request.op === 'community-init') {
     const owner = await signer(request.privateKey);
     const hub = await pkc.createCommunity({
       title: request.title, roles: { [owner.address]: { role: 'owner' } },
-      settings: { challenges: [], pages: { posts: [{ name: 'new', preloaded: true }], replies: [{ name: 'new', preloaded: true }] } },
+      settings: { challenges: [], pages: discussionPages() },
     });
     hub.on('error', () => {});
     await event(hub, 'update', () => hub.start(), () => typeof hub.updatedAt === 'number');
@@ -290,14 +310,14 @@ try {
   process.stdout.write(JSON.stringify({ok:true,...result})+'\n');
 } catch(error) {
   const code=typeof error?.code==='string'&&/^ERR_[A-Z0-9_]+$/.test(error.code)?error.code:undefined;
-  const message=error instanceof RequestError?error.message:code?`PKC operation failed (${code})`:'PKC operation or signature verification failed';
+  const message=error instanceof RequestError||error instanceof ForgeError?error.message:code?`PKC operation failed (${code})`:'PKC operation or signature verification failed';
   process.stdout.write(JSON.stringify({ok:false,error:message})+'\n');
   process.exitCode=1;
 } finally {
   clearTimeout(timer);
-  // SDK shutdown may stall on an unavailable RPC. Bound cleanup too.
-  const force=setTimeout(()=>process.exit(process.exitCode??0),5000);
+  // Unreachable sockets can leave SDK connection timers alive even after
+  // destroy() returns. Bound shutdown while allowing an immediate clean exit.
+  setTimeout(()=>process.exit(process.exitCode??0),5000).unref();
   for(const instance of resources.reverse()) { try{await (typeof instance.stopWithoutRpcCall==='function'?instance.stopWithoutRpcCall():instance.stop());}catch{} }
   try{await pkc?.destroy();}catch{}
-  clearTimeout(force);
 }

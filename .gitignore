@@ -6,9 +6,11 @@ build/
 !.yarn/patches
 .vercel
 .env*
+*.forge-*.credential
 .playwright-cli/
 /.cursor/
 /src/data/pirateface-index.json
 /src/data/community-*.json
+/src/data/qwen-thread.local.json
 /public/community-torrents/
 /catalogue/__pycache__/

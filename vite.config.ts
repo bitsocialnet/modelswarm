@@ -1,7 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+
+const require = createRequire(import.meta.url);
 
 // The commit the footer links to: Vercel's for its builds, the checkout's locally, empty outside Git.
 const commitRef = (() => {
@@ -31,6 +34,10 @@ export default defineConfig({
       ],
     },
   ],
+  resolve: {
+    // PKC's browser export explicitly imports these Node-compatible browser packages.
+    alias: { assert: require.resolve('assert/'), buffer: require.resolve('buffer/'), events: require.resolve('events/') },
+  },
   server: {
     port: 5191,
   },
@@ -49,6 +56,9 @@ export default defineConfig({
     emptyOutDir: true,
   },
   define: {
+    global: 'globalThis',
+    'process.version': JSON.stringify(''),
+    __dirname: '""',
     'import.meta.env.VITE_COMMIT_REF': JSON.stringify(commitRef),
   },
   optimizeDeps: {

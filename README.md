@@ -12,8 +12,8 @@ The name comes from BitTorrent swarms: people downloading a model can share its 
 
 - **Find models.** Search by name, format and size. The bundled preview includes 104 public model torrents and one signed release. You can [build a local catalogue](catalogue/README.md#refresh-the-pirate-face-mirror) from a Pirate Face export and browse it offline. *Planned:* a mirror hub where a bot lists popular Hugging Face models, so the catalogue starts full, and a live catalogue that shows new releases as they are posted.
 - **Download them from the swarm.** Open a magnet or a `.torrent` in any BitTorrent client, or use `modelswarm pull`, which checks every piece against the publisher's signed release as it arrives. Torrents keep the same infohashes as [Pirate Face](https://pirateface.co/), so you share seeders with its users. *Planned:* `modelswarm pull owner/repo` for any public model on Hugging Face, and a hand-off to Ollama, LM Studio and llama.cpp.
-- **Talk about them.** Every model gets a discussion: model cards, benchmarks, fine-tune requests, license debates and "does this run on my machine". Discussion happens in hubs, communities that anyone can start, each with its own rules. Today replies are posted from the command line and shown in self-hosted catalogues. *Planned:* reading and posting in the browser.
-- **Share run reports.** *Planned.* After you run a model, post what happened: your hardware, runtime, quantization, tokens per second, memory use and verdict. Reports are signed and tied to the exact files you ran, so a model page can show results from machines like yours.
+- **Talk about them.** Every model gets a discussion: model cards, benchmarks, fine-tune requests, license debates and "does this run on my machine". Discussion happens in hubs, communities that anyone can start, each with its own rules. On the signed Qwen demo page, connect to your Bitsocial node to read a hub’s thread and post a signed reply. Other releases support replies through the [community CLI](catalogue/README.md#publish-and-discuss-in-a-community).
+- **Share run reports.** In a hub thread for the signed Qwen demo, report your hardware, runtime and verdict. You can include context length, speed and peak memory. Your key signs the report, and the page matches it to the exact GGUF by both file hashes. Hardware matching and reports on other model pages are planned.
 - **Publish a model.** Sign releases with a key you hold, from your own profile. You need no Hugging Face account and nobody's approval. A hub can choose not to feature your release, but nobody can delete it from your profile. Today publishing needs your own Bitsocial node. *Planned:* hosted profiles, and `modelswarm publish --from-hf owner/repo` to publish a model you already uploaded to Hugging Face.
 - **Get paid for your models.** *Planned.* Releases carry sponsor links, such as GitHub Sponsors or Open Collective, from the first stable release format. Tips come later. Tip totals are never used to rank models.
 - **Keep models alive.** Seed what you download. A model with seeders stays available even if every website that listed it goes away.
@@ -51,7 +51,7 @@ The website is a static app with no server, and modelswarm.org is only one copy 
 
 ### Do I need an account?
 
-No. Downloading needs only a BitTorrent client. Publishing and posting use a key that the CLI creates on your machine. There is no sign-up and no email.
+No. Downloading needs only a BitTorrent client. Publishing uses a local CLI key. The Qwen discussion also supports signing replies in your browser.
 
 ### Is it free? Is there a token?
 

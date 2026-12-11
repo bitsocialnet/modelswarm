@@ -1,6 +1,7 @@
 """Publish discussion posts and export a local ModelSwarm community catalogue."""
 
 import argparse
+from datetime import datetime, timezone
 from http.client import HTTPException
 import json
 from pathlib import Path
@@ -10,7 +11,7 @@ import tempfile
 
 from modelswarm.formats import is_flagged, is_flagged_path
 from modelswarm.manifest import torrent_bytes
-from modelswarm.releases import bridge, manifest_from_reference, parse_uri, read_key, rpc_url
+from modelswarm.releases import bridge, keygen, manifest_from_reference, parse_uri, read_key, rpc_url
 
 
 def atomic_write(path, content):
@@ -80,6 +81,30 @@ def load_previous_entries(output, community):
     return {(item["postCid"], item["releaseCid"]): item for item in snapshot["entries"]}
 
 
+SITE_DATA = Path(__file__).resolve().parents[1] / "src" / "data"
+
+
+def wire_qwen(args, rpc):
+    release = json.loads((SITE_DATA / "demo-release.json").read_bytes())
+    request = {"op": "community-list", "rpc": rpc, "community": args.community}
+    if args.max_posts is not None:
+        request["maxPosts"] = args.max_posts
+    feed = bridge(request, args.rpc_timeout)
+    post = next((entry for entry in feed["entries"] if entry["postCid"] == args.post_cid), None)
+    if post is None:
+        if feed["truncated"]:
+            raise ValueError("Crosspost not found within the scan limit. Increase --max-posts.")
+        raise ValueError("Crosspost not found on this hub's new page. Check the CID and allow time for publication.")
+    if post["releaseCid"] != release["release_cid"] or post["publisher"] != release["publisher"]:
+        raise ValueError("The crosspost does not point to the signed Qwen demo release.")
+    # The bridge verified the original release, the hub crosspost and each included reply.
+    snapshot = {key: post[key] for key in ("publisher", "releaseCid", "postCid", "replies")}
+    snapshot.update(community=feed["community"], observedAt=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    path = SITE_DATA / "qwen-thread.local.json"
+    atomic_write(path, (json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    return {"output": str(path), "community": feed["community"], "postCid": post["postCid"]}
+
+
 def sync(args, rpc):
     request = {"op": "community-list", "rpc": rpc, "community": args.community}
     if args.max_posts is not None:
@@ -115,7 +140,22 @@ def sync(args, rpc):
 
 
 def run(args):
+    if args.command == "init" and args.forge:
+        if args.rpc or not args.anchor_key:
+            raise ValueError("Use --forge with --anchor-key for hosting. Use --rpc for an ordinary PKC node.")
+        account_key = read_key(args.key)
+        rpc = rpc_url(args.forge)
+        if not args.anchor_key.exists() and not args.anchor_key.is_symlink():
+            keygen(argparse.Namespace(output=args.anchor_key, rpc_timeout=args.rpc_timeout))
+        result = bridge({"op": "community-forge-init", "rpc": rpc, "privateKey": account_key,
+                         "keyFile": str(args.key.resolve()), "anchorKey": read_key(args.anchor_key),
+                         "title": args.title}, args.rpc_timeout)
+        return {key: result[key] for key in ("community", "minter", "started")}
+    if args.command == "init" and args.anchor_key:
+        raise ValueError("--anchor-key requires --forge")
     rpc = rpc_url(args.rpc)
+    if args.command == "wire-qwen":
+        return wire_qwen(args, rpc)
     if args.command == "sync":
         return sync(args, rpc)
     request = {"op": f"community-{args.command}", "rpc": rpc, "privateKey": read_key(args.key)}
@@ -138,6 +178,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     init = commands.add_parser("init", help="host a discussion community on your PKC node")
+    init.add_argument("--forge", metavar="WS_ORIGIN", help="host the hub on this Forge service using your account key")
+    init.add_argument("--anchor-key", type=Path, help="local hub control key for Forge; generated if this file is absent")
     init.add_argument("--title", default="ModelSwarm discussion")
     share = commands.add_parser("share", help="crosspost a signed release pinned by CID")
     share.add_argument("community")
@@ -146,6 +188,10 @@ def main():
     reply.add_argument("community")
     reply.add_argument("post_cid")
     reply.add_argument("--text", required=True)
+    wire = commands.add_parser("wire-qwen", help="verify and set the default hub thread for the Qwen release page")
+    wire.add_argument("community")
+    wire.add_argument("post_cid")
+    wire.add_argument("--max-posts", type=int, help="raise the scan limits for a larger hub")
     export = commands.add_parser("sync", help="export signed community releases and their latest replies")
     export.add_argument("community")
     export.add_argument("--output", type=Path, default=Path("src/data/community-index.json"))
@@ -154,7 +200,7 @@ def main():
                         help="torrent subdirectory under the site's public/ (default: public/community-torrents)")
     for command in (init, share, reply):
         command.add_argument("--key", type=Path, required=True)
-    for command in (init, share, reply, export):
+    for command in (init, share, reply, export, wire):
         command.add_argument("--rpc", help="use your PKC node (defaults to MODELSWARM_RPC)")
         command.add_argument("--rpc-timeout", type=float, default=120)
     try:

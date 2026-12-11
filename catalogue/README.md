@@ -54,6 +54,17 @@ cli/.venv/bin/modelswarm keygen -o contributor.key.json
 cli/.venv/bin/python catalogue/community.py init --key contributor.key.json
 ```
 
+For a Forge-hosted discussion hub, pass the Forge service's base WebSocket URL and a path for a separate hub anchor key. Keep both keys outside the checkout in a private directory. The CLI caches its Forge credential beside the account key and reuses the same hub when you repeat the command with the same anchor. ModelSwarm signs the account challenge and the hub delegation locally. Forge runs the hub and publishes the `new` pages for posts and replies.
+
+```sh
+cli/.venv/bin/python catalogue/community.py init --forge ws://127.0.0.1:9876 \
+  --key contributor.key.json --anchor-key qwen-hub.key.json --title 'Qwen release discussion'
+```
+
+If Forge rejects a cached credential with HTTP 401, the CLI requests a replacement once before opening the hub. If the service requires a Turnstile token for issuing credentials, supply it in `MODELSWARM_FORGE_TURNSTILE_TOKEN`.
+
+Set `MODELSWARM_RPC` to a regular PKC node on the same network for sharing releases, replying and reading. The Forge address above is for hosting.
+
 Use the returned community key and a [published release URI with its CID](../cli/RELEASES.md#create-and-publish). Sharing creates a native Bitsocial crosspost. The underlying release keeps its original publisher signature. A reply goes to the crosspost in that community.
 
 ```sh
@@ -68,4 +79,19 @@ cli/.venv/bin/python catalogue/community.py sync COMMUNITY --output src/data/com
 corepack yarn build
 ```
 
-Sync verifies the original release, fetches the manifest by its signed digest and exports torrent files for downloads the CLI allows by default. Flagged files are shown with their hashes and require the CLI's explicit override. The browser reads the resulting files and discussion without reaching the publishing node or signing anything. Run sync and rebuild to pick up new releases and replies. The exporter reads a bounded set of recent posts and direct replies. If the scan reaches its limit or cannot fetch a post, sync preserves the previous snapshot and reports the failure. Use `--max-posts 200` to raise the default scan limits for busy communities. When a manifest fails to refresh, sync keeps the last verified copy for the same crosspost and signed release CID. Use `--torrent-dir public/hub-torrents` for a different public subdirectory. Generated links use its path under `public/`. The node keeps the community available and publishers or peers keep the manifest and torrent payloads available.
+Sync verifies the original release, fetches the manifest by its signed digest and exports torrent files for downloads the CLI allows by default. Flagged files are shown with their hashes and require the CLI's explicit override. The catalogue reads the resulting files and discussion offline. On the signed Qwen release page, the reader can also open a live thread. Run sync and rebuild to pick up new releases and replies. The exporter reads a bounded set of recent posts and direct replies. If the scan reaches its limit or cannot fetch a post, sync preserves the previous snapshot and reports the failure. Use `--max-posts 200` to raise the default scan limits for busy communities. When a manifest fails to refresh, sync keeps the last verified copy for the same crosspost and signed release CID. Use `--torrent-dir public/hub-torrents` for a different public subdirectory. Generated links use its path under `public/`. The node keeps the community available and publishers or peers keep the manifest and torrent payloads available.
+
+### Open the Qwen discussion in the browser
+
+Use the `release_uri` in [demo-release.json](../src/data/demo-release.json) when sharing the Qwen release. Wire its verified crosspost into this copy of the site with the community address and the `postCid` returned by `share`:
+
+```sh
+cli/.venv/bin/python catalogue/community.py wire-qwen COMMUNITY POST_CID
+corepack yarn build
+```
+
+The command checks the release CID and publisher and exports the thread to `src/data/qwen-thread.local.json` in this worktree. Rerun it to refresh the offline replies. Open `release.html` on HTTPS or localhost. **Qwen release thread** is preselected. You can also select another bundled thread or enter a custom hub and crosspost. Enter your compatible node’s WebSocket RPC endpoint and connect. A remote node needs `wss://`. For a node on the same machine, you can use `ws://127.0.0.1:PORT/KEY`. Supply credentials only in the connection form.
+
+The page checks that the crosspost embeds the pinned Qwen release before enabling replies. Readers sign their replies locally and can answer plain-text hub challenges. The browser checks the CID, signature and parent of each displayed live reply. The selected RPC still controls which replies it returns and reports their moderation state. A copy with a community snapshot can still display its exported replies when disconnected. Each copy controls which hub it follows.
+
+To publish a run report, enter the hardware and runtime you used and choose a verdict. The form attaches the signed demo’s GGUF hashes and quantization. You can add context length, prompt and generation speeds, peak memory in GiB, and a short note. Each report is a signed reply in the same hub thread. The signature identifies the reporter. Measurements describe what that person observed.

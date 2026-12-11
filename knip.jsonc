@@ -3,6 +3,10 @@
   "ignoreDependencies": [
     // Binaries the dev and browser scripts resolve from node_modules/.bin by path.
     "@playwright/cli",
-    "portless"
+    "portless",
+    // PKC browser imports; Vite resolves these packages as Node builtin polyfills.
+    "assert",
+    "buffer",
+    "events"
   ]
 }

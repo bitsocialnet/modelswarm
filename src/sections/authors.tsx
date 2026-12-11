@@ -22,9 +22,9 @@ const POINTS: Point[] = [
     today: true,
   },
   {
-    title: 'Discussion and run reports',
-    body: 'Each release gets its own thread, and the people running it report how it went on their hardware, all from their own Bitsocial profiles.',
-    today: false,
+    title: 'Discuss and report on the demo',
+    body: 'Open a hub’s Qwen demo thread through a Bitsocial node you choose. Reply with your own key or report how the Q4_K_M GGUF ran on your hardware.',
+    today: true,
   },
   {
     title: 'Publish from your machine',
@@ -33,7 +33,7 @@ const POINTS: Point[] = [
   },
 ];
 
-const PLANNED = ['Discussion', 'Run reports', 'Sponsor links'];
+const PLANNED = ['Sponsor links'];
 
 const shortKey = (key: string) => `${key.slice(0, 12)}…${key.slice(-4)}`;
 
