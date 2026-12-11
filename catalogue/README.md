@@ -14,21 +14,34 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory build
 
 Open [the model catalogue](http://127.0.0.1:8080/catalogue.html). To publish your instance, serve the contents of `build/` from any static host.
 
-## Import an existing swarm
+## Refresh the Pirate Face mirror
 
-The bundled preview uses public Pirate Face listings. For broader imports, the [Pirate Face magnet index](https://pirateface.co/pirateface/magnet-index) dataset card invites mirrors and identifies the index as [MIT-licensed](PIRATE-FACE-INDEX-LICENSE). Each exported model has its own upstream license. The importer validates public access and the license at the pinned model revision. When given the official export, it also applies the index's removals. The catalogue shows the source of imported entries, and a Pirate Face listing does not count as a ModelSwarm publisher signature.
+The default build contains a curated preview of 104 public torrents. You can replace it on your own site with a snapshot from [Pirate Face’s weekly magnet index](https://pirateface.co/pirateface/magnet-index). The export is MIT-licensed and includes entries subject to [license gates](https://pirateface.co/policy). Each model retains its own license.
 
-The catalogue serves the original torrent identifiers. Imported releases offer an original tracker-assisted magnet when available and a peer-only magnet that uses DHT. Both preserve the torrent's infohashes. Neither includes an HTTP web seed. Availability depends on reachable peers. Seed counts are observations from the snapshot date. A model marked **Unknown** has no count in the snapshot.
-
-To replace the preview, provide a text file with one `owner/model` repository per line. The importer checks the public listing and upstream revision before adding each entry.
+Run [`pf index --sync`](https://github.com/pirateface/pirateface_cli#when-pirate-face-is-down) to obtain the export. Point `--index-cache` at its `index/` directory containing `state.json` and `shards/`. Collect public metadata in bounded batches, repeating the command with the same evidence file to resume. Use one writer per file. Keep the cache and evidence together to rebuild offline. To recheck access after a policy change, start a fresh evidence file.
 
 ```sh
-python3 catalogue/import_pirateface.py --repos my-repos.txt \
-  --output src/data/pirateface-index.json
+mkdir -p .tmp
+python3 catalogue/mirror_pirateface.py --index-cache /path/to/pf-cache/index \
+  --evidence .tmp/pirateface-evidence.jsonl --sync --max-requests 250
+```
+
+The importer checks shard digests and removals. For each public link it matches the exported v1 and any v2 infohash against the anonymous torrent listing and the swarm’s repository and revision. It also checks the swarm license, repository policy and model card against Pirate Face’s license registry. Terms-first and blocked entries are excluded. Missing or contradictory evidence cannot produce a download link. A repository may have several torrent variants. To check particular repositories first, pass `--priority-repos FILE` with one name per line.
+
+Generate the snapshot, then build the site.
+
+```sh
+python3 catalogue/mirror_pirateface.py --index-cache /path/to/pf-cache/index \
+  --evidence .tmp/pirateface-evidence.jsonl \
+  --metadata src/data/pirateface-preview.json --output src/data/pirateface-index.json
 corepack yarn build
 ```
 
-If you maintain an offline copy of the official export, add `--index-cache /path/to/pf-cache/index` to pin the import to its completed shards and removals. The cache is created by [`pf index --sync`](https://pypi.org/project/pirateface/). To repeat the verification with your own saved public listing and upstream responses, use `--evidence FILE` in place of `--repos`. The optional generated index stays local to your checkout.
+An incomplete run leaves the previous snapshot in place. Add `--allow-partial` to publish a verified subset on your instance. The catalogue displays the export date, the number of classified hashes and the number unresolved. The local `src/data/pirateface-index.json` takes precedence over the bundled data.
+
+Mirror downloads use the original infohashes and DHT for peer discovery. A separate link offers Pirate Face’s public tracker when available. Both omit web seeds. Anyone hosting the static build can browse, search and open exact variant links while the upstream site is offline. Downloads require peers with the files. Seeder counts reflect the observation date. Missing sizes appear as unknown.
+
+For a small hand-picked snapshot with pinned Hugging Face license and size checks, run `python3 catalogue/import_pirateface.py --repos my-repos.txt --output src/data/pirateface-index.json`. Add `--index-cache /path/to/pf-cache/index` to check the selected torrents against a completed export. Use `--evidence FILE` instead of `--repos` to build from saved listing and upstream responses.
 
 ## Publish and discuss in a community
 

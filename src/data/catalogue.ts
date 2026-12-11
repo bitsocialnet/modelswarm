@@ -1,22 +1,17 @@
 import { demoModel } from './demo-model';
 import release from './demo-release.json';
+import { importedModelPage } from './catalogue-links';
+import { importModel, type ImportedModel } from './catalogue-imports';
+export { findImport } from './catalogue-links';
+export { isTrackerlessMagnet, type ImportedModel } from './catalogue-imports';
 
 export type IndexSnapshot<T> = { version: 1; entries: T[]; observedAt?: string };
 
-export type ImportedModel = {
-  name: string;
-  format: string;
-  bytes: number | null;
-  seeders: number | null;
-  license: string;
-  magnet: string;
-  trackedMagnet?: string;
-  revision?: string;
-  upstream?: string;
-};
+export type ImportCoverage = { inventory: number; checked: number; unresolved: number };
+type ImportSnapshot = IndexSnapshot<ImportedModel> & { indexBuild?: string; coverage?: ImportCoverage };
 
 export type CommunityFile = { path: string; bytes: number; sha256: string; torrent: string | null; https: string | null; flagged: boolean };
-export type CommunityModel = Omit<ImportedModel, 'magnet' | 'trackedMagnet' | 'revision' | 'upstream'> & {
+export type CommunityModel = Pick<ImportedModel, 'name' | 'format' | 'bytes' | 'seeders' | 'license'> & {
   publisher: string;
   releaseCid: string;
   version: string;
@@ -32,12 +27,13 @@ export type Model = Omit<ImportedModel, 'magnet' | 'trackedMagnet'> & {
   kind: 'demo' | 'import' | 'community';
   download: string | null;
   peerOnly?: string;
+  trackedMagnet?: string;
   community?: CommunityModel & { key: string };
 };
 
-const imports = import.meta.glob<{ default: IndexSnapshot<ImportedModel> }>('./pirateface-*.json');
+const imports = import.meta.glob<{ default: ImportSnapshot }>('./pirateface-*.json');
 const communities = import.meta.glob<{ default: CommunitySnapshot }>('./community-*.json');
-const importSnapshot = imports['./pirateface-index.json'] ?? imports['./pirateface-preview.json'];
+const importSnapshot = imports['./pirateface-index.json'] ?? imports['./pirateface-mirror.json'] ?? imports['./pirateface-preview.json'];
 
 export const demoEntry: Model = {
   id: 'signed-qwen',
@@ -67,15 +63,9 @@ export async function loadCatalogue() {
       download: null,
       community: entry,
     })),
-    ...(imported?.entries ?? []).map(({ magnet, trackedMagnet, ...entry }): Model => ({
-      ...entry,
-      id: `import-${entry.name}`,
-      kind: 'import',
-      download: trackedMagnet?.startsWith('magnet:?') ? trackedMagnet : magnet.startsWith('magnet:?') ? magnet : null,
-      peerOnly: trackedMagnet && magnet.startsWith('magnet:?') ? magnet : undefined,
-    })),
+    ...(imported?.entries ?? []).map(importModel),
   ];
-  return { models, observedAt: imported?.observedAt };
+  return { models, observedAt: imported?.observedAt, indexBuild: imported?.indexBuild, coverage: imported?.coverage };
 }
 
 const sizeNumber = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
@@ -112,7 +102,6 @@ export const catalogueSearch = (query: string) => `./catalogue.html?q=${encodeUR
 export const catalogueFilter = (filter: { format?: string; size?: number; sort?: 'seeders' | 'size' }) =>
   `./catalogue.html?${new URLSearchParams(Object.entries(filter).map(([key, value]) => [key, String(value)]))}`;
 
-// A model's own page: the signed demo has a static one, and an imported torrent renders model.html from the bundled index by name.
+// A model's own page: imported variants use their exact infohash; legacy entries still resolve by name.
 // Community releases have no page yet; the catalogue shows their files and replies in its row.
-export const modelPage = (model: Model) => (model.kind === 'demo' ? demoModel.page : model.kind === 'import' ? `./model.html?m=${encodeURIComponent(model.name)}` : null);
-export const findImport = (models: Model[], name: string) => models.find((model) => model.kind === 'import' && model.name === name);
+export const modelPage = (model: Model) => (model.kind === 'demo' ? demoModel.page : model.kind === 'import' ? importedModelPage(model) : null);

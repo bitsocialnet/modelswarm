@@ -8,11 +8,13 @@ import { Footer } from './sections/footer';
 import { ArrowRightIcon, DownloadIcon } from './components/icons/icons';
 import { SeederCells } from './components/seeder-cells/seeder-cells';
 import { DiscussionPlanned, RunReportsPlanned } from './components/side-box/side-box';
-import { catalogueSearch, catalogueSnapshot, findImport, formatBytes, formatLicense, formatSeeders, type Model } from './data/catalogue';
+import { catalogueSearch, catalogueSnapshot, findImport, formatBytes, formatLicense, formatSeeders, isTrackerlessMagnet, type Model } from './data/catalogue';
 import styles from './model-page.module.css';
 
-// The page for one imported torrent, rendered from the bundled index: ?m=owner/repo.
-const name = new URLSearchParams(window.location.search).get('m') ?? '';
+// Legacy links select a repository; new links also identify the exact torrent variant.
+const params = new URLSearchParams(window.location.search);
+const name = params.get('m') ?? '';
+const infohash = params.get('hash');
 
 function ModelPage() {
   return (
@@ -34,7 +36,7 @@ function ModelPage() {
 function Loaded() {
   const snapshot = use(catalogueSnapshot());
   if (!snapshot) return <p className={styles.status}>The index could not load. Reload to try again.</p>;
-  const model = findImport(snapshot.models, name);
+  const model = findImport(snapshot.models, name, infohash);
   if (!model) return <NotFound />;
   return <Imported model={model} observedAt={snapshot.observedAt} />;
 }
@@ -42,8 +44,11 @@ function Loaded() {
 function NotFound() {
   return (
     <div className={styles.missing}>
-      <h1>No model by that name here</h1>
-      <p>{name ? `This catalogue's index has no torrent for “${name}”.` : 'This link does not name a model.'} The index may have changed since the link was made.</p>
+      <h1>No matching torrent here</h1>
+      <p>
+        {name ? `This catalogue's index has no ${infohash ? 'matching torrent variant' : 'torrent'} for “${name}”.` : 'This link does not name a model.'} The index may
+        have changed since the link was made.
+      </p>
       <div className={styles.actions}>
         <a className='button' href={name ? catalogueSearch(name.split('/').pop() ?? name) : './catalogue.html'}>
           Search the catalogue
@@ -55,13 +60,14 @@ function NotFound() {
 
 function Imported({ model, observedAt }: { model: Model; observedAt?: string }) {
   useEffect(() => {
-    document.title = `${model.name} · ModelSwarm`;
-  }, [model.name]);
+    document.title = `${model.name}${model.variant ? ` · ${model.variant}` : ''} · ModelSwarm`;
+  }, [model.name, model.variant]);
   const slash = model.name.indexOf('/');
   const owner = slash > 0 ? model.name.slice(0, slash) : null;
   const repo = model.name.slice(slash + 1);
   const observed = observedAt?.slice(0, 10);
   const listing = `https://pirateface.co/${model.name.split('/').map(encodeURIComponent).join('/')}`;
+  const upstream = model.upstream?.startsWith('https://') ? model.upstream : undefined;
 
   return (
     <>
@@ -89,23 +95,7 @@ function Imported({ model, observedAt }: { model: Model; observedAt?: string }) 
             {observed && <span> at the last observation, {observed}</span>}
           </p>
         </div>
-        {model.download && (
-          <div className={styles.actions}>
-            <a className='button button-primary' href={model.download}>
-              <DownloadIcon />
-              Open in torrent client
-            </a>
-            {model.peerOnly && (
-              <a className='button' href={model.peerOnly}>
-                Peer-only magnet
-              </a>
-            )}
-          </div>
-        )}
-        <p className={styles.downloadHelp}>
-          The magnet keeps Pirate Face's infohash, so your client joins the same swarm and keeps it alive while it seeds.
-          {model.peerOnly && ' The peer-only magnet finds peers through the DHT, without Pirate Face’s tracker.'}
-        </p>
+        <TorrentDownload model={model} />
       </header>
 
       <div className={styles.layout}>
@@ -113,15 +103,18 @@ function Imported({ model, observedAt }: { model: Model; observedAt?: string }) 
           <section className={styles.section} aria-labelledby='source'>
             <h2 id='source'>Where it comes from</h2>
             <p>
-              Pirate Face indexed this torrent from a public Hugging Face repository. It is not a signed release, so check the publisher and the license terms at the
-              original source before you rely on it.
+              Pirate Face indexed this torrent. It is not a signed release, so check the publisher and the license terms{upstream && ' at the original source'} before you
+              rely on it.
             </p>
             <dl className={styles.facts}>
-              {model.upstream?.startsWith('https://') && (
+              {upstream && (
                 <div>
                   <dt>Original source</dt>
                   <dd>
-                    <a href={model.upstream}>Hugging Face{model.revision ? `, revision ${model.revision.slice(0, 7)}` : ''}</a>
+                    <a href={upstream}>
+                      {upstream.startsWith('https://huggingface.co/') ? 'Hugging Face' : 'View source'}
+                      {model.revision ? `, revision ${model.revision.slice(0, 7)}` : ''}
+                    </a>
                   </dd>
                 </div>
               )}
@@ -135,6 +128,20 @@ function Imported({ model, observedAt }: { model: Model; observedAt?: string }) 
                 <dt>Format</dt>
                 <dd>{model.format}</dd>
               </div>
+              {model.variant && (
+                <div>
+                  <dt>Files include</dt>
+                  <dd>{model.variant}</dd>
+                </div>
+              )}
+              {model.infohash && (
+                <div>
+                  <dt>BitTorrent v1 infohash</dt>
+                  <dd>
+                    <code>{model.infohash}</code>
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt>Download size</dt>
                 <dd>{formatBytes(model.bytes)}</dd>
@@ -170,6 +177,36 @@ function Imported({ model, observedAt }: { model: Model; observedAt?: string }) 
           <DiscussionPlanned id='discussion-title' />
         </div>
       </div>
+    </>
+  );
+}
+
+function TorrentDownload({ model }: { model: Model }) {
+  return (
+    <>
+      {model.download && (
+        <div className={styles.actions}>
+          <a className='button button-primary' href={model.download}>
+            <DownloadIcon />
+            Open in torrent client
+          </a>
+          {model.peerOnly && (
+            <a className='button' href={model.peerOnly}>
+              Peer-only magnet
+            </a>
+          )}
+          {model.trackedMagnet && (
+            <a className='button' href={model.trackedMagnet}>
+              With Pirate Face’s tracker
+            </a>
+          )}
+        </div>
+      )}
+      <p className={styles.downloadHelp}>
+        The magnet keeps Pirate Face's infohash, so your client joins the same swarm and keeps it alive while it seeds.
+        {model.peerOnly && ' The peer-only magnet finds peers through the DHT, without Pirate Face’s tracker.'}
+        {isTrackerlessMagnet(model.download) && ' The default magnet finds peers through the DHT, without a tracker.'}
+      </p>
     </>
   );
 }

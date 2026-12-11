@@ -379,6 +379,7 @@
 .variantGroup summary {
   padding: 0.7rem 0.95rem;
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 
 .variantGroup summary span {

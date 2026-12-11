@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, use, useRef, useState } from 'react';
+import { StrictMode, Suspense, use, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/oxanium/index.css';
 import '@fontsource-variable/red-hat-mono/index.css';
@@ -8,8 +8,8 @@ import { Footer } from './sections/footer';
 import { ModelCard } from './components/model-card/model-card';
 import { ArrowRightIcon, DownloadIcon, SeedIcon } from './components/icons/icons';
 import { doc } from './data/content';
-import { catalogueSnapshot, demoEntry, formatBytes, formatCount, modelPage, type CommunityFile, type Model } from './data/catalogue';
-import { groupVariants, modelFamily, starterPicks } from './data/catalogue-selection';
+import { catalogueSnapshot, demoEntry, formatBytes, formatCount, modelPage, type CommunityFile, type ImportCoverage, type Model } from './data/catalogue';
+import { groupVariants, selectModels, starterModel, starterPicks } from './data/catalogue-selection';
 import { communityHttpsLink, communityTorrentLink } from './lib/community-links';
 import styles from './catalogue.module.css';
 
@@ -90,7 +90,15 @@ function Catalogue() {
 
 function LoadedDirectory() {
   const snapshot = use(catalogue);
-  return <ModelDirectory models={snapshot?.models ?? [demoEntry]} observedAt={snapshot?.observedAt} failed={!snapshot} />;
+  return (
+    <ModelDirectory
+      models={snapshot?.models ?? [demoEntry]}
+      observedAt={snapshot?.observedAt}
+      indexBuild={snapshot?.indexBuild}
+      coverage={snapshot?.coverage}
+      failed={!snapshot}
+    />
+  );
 }
 
 // A search or filter started from another page arrives in the query string: ?q=, ?format=, ?size= (bytes) and ?sort=.
@@ -101,28 +109,39 @@ const initialLimit = params.get('size') ?? '';
 const initialOrder = params.get('sort') === 'seeders' || params.get('sort') === 'size' ? params.get('sort')! : 'catalogue';
 const preset = Boolean(initialQuery || initialFormat || initialLimit || initialOrder !== 'catalogue');
 
-function ModelDirectory({ models, observedAt, loading, failed }: { models: Model[]; observedAt?: string; loading?: boolean; failed?: boolean }) {
+function ModelDirectory({
+  models,
+  observedAt,
+  indexBuild,
+  coverage,
+  loading,
+  failed,
+}: {
+  models: Model[];
+  observedAt?: string;
+  indexBuild?: string;
+  coverage?: ImportCoverage;
+  loading?: boolean;
+  failed?: boolean;
+}) {
   const [query, setQuery] = useState(initialQuery);
   const [format, setFormat] = useState(initialFormat);
   const [limit, setLimit] = useState(initialLimit);
   const [order, setOrder] = useState(initialOrder);
   const [visible, setVisible] = useState(pageSize);
-  const words = query.trim().toLowerCase().split(/\s+/);
-  const matches = models.filter((model) => {
-    const haystack = `${model.name} ${modelFamily(model.id) ?? ''} ${model.format} ${model.license} ${model.community?.publisher ?? ''}`.toLowerCase();
-    return (!format || model.format === format) && (!limit || (model.bytes !== null && model.bytes <= Number(limit))) && words.every((word) => haystack.includes(word));
-  });
-  if (order === 'seeders') matches.sort((a, b) => (b.seeders ?? -1) - (a.seeders ?? -1));
-  if (order === 'size') matches.sort((a, b) => (a.bytes ?? Infinity) - (b.bytes ?? Infinity));
-  const formats = Array.from(new Set(models.map((model) => model.format))).sort();
-  const groups = Array.from(groupVariants(matches));
+  const deferredQuery = useDeferredValue(query);
+  const formats = useMemo(() => Array.from(new Set(models.map((model) => model.format))).sort(), [models]);
+  const { groups, count } = useMemo(() => {
+    const matches = selectModels(models, { query: deferredQuery, format, limit, order });
+    return { groups: Array.from(groupVariants(matches)), count: matches.length };
+  }, [models, deferredQuery, format, limit, order]);
 
   return (
     <>
       {!loading && !preset && <StarterPicks models={models} />}
       <div className={styles.directoryHeading}>
         <h2 id='browse-title'>Browse all models</h2>
-        <p role='status'>{loading ? 'Loading index…' : `${formatCount(matches.length)} ${matches.length === 1 ? 'model' : 'models'}`}</p>
+        <p role='status'>{loading ? 'Loading index…' : `${formatCount(count)} ${count === 1 ? 'result' : 'results'}`}</p>
       </div>
       <search className={styles.filters} aria-label='Model catalogue'>
         <label className={styles.search}>
@@ -131,7 +150,7 @@ function ModelDirectory({ models, observedAt, loading, failed }: { models: Model
             id='model-search'
             type='search'
             value={query}
-            placeholder='Search by model, publisher or license'
+            placeholder='Model, variant, publisher or license'
             disabled={loading}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -192,8 +211,27 @@ function ModelDirectory({ models, observedAt, loading, failed }: { models: Model
           The index could not load. Reload to try again.
         </p>
       )}
+      {(indexBuild || coverage) && (
+        <p className={styles.note}>
+          Pirate Face snapshot
+          {indexBuild && (
+            <>
+              {' '}
+              from <time dateTime={indexBuild}>{indexBuild}</time>
+            </>
+          )}
+          .
+          {coverage && (
+            <>
+              {' '}
+              Checked {formatCount(coverage.checked)} of {formatCount(coverage.inventory)} torrents for public download.
+              {coverage.unresolved > 0 && <> {formatCount(coverage.unresolved)} remain unresolved.</>}
+            </>
+          )}
+        </p>
+      )}
       <p className={styles.note}>Seeder counts reflect the last observation{observedAt ? ` (${observedAt.slice(0, 10)})` : ''}.</p>
-      {matches.length ? (
+      {count ? (
         <>
           <div className={styles.columnHeads} aria-hidden='true'>
             <span>Model / source</span>
@@ -203,24 +241,11 @@ function ModelDirectory({ models, observedAt, loading, failed }: { models: Model
             <span>Download</span>
           </div>
           <ul className={styles.results} aria-label='Models'>
-            {groups.slice(0, visible).map(({ name, models }) =>
-              name && models.length > 1 ? (
-                <li key={name} className={styles.variantGroup}>
-                  <details>
-                    <summary>
-                      <strong>{name}</strong> <span>{models.length} GGUF variants</span>
-                    </summary>
-                    <ul className={styles.results} aria-label={`${name} variants`}>
-                      {models.map((model) => (
-                        <ModelRow key={model.id} model={model} />
-                      ))}
-                    </ul>
-                  </details>
-                </li>
-              ) : (
-                <ModelRow key={models[0].id} model={models[0]} />
-              ),
-            )}
+            {groups
+              .slice(0, visible)
+              .map(({ key, name, models }) =>
+                name && models.length > 1 ? <VariantGroup key={key} name={name} models={models} /> : <ModelRow key={models[0].id} model={models[0]} />,
+              )}
           </ul>
           {visible < groups.length && (
             <button className={`${styles.more} button`} type='button' onClick={() => setVisible((count) => count + pageSize)}>
@@ -235,11 +260,52 @@ function ModelDirectory({ models, observedAt, loading, failed }: { models: Model
   );
 }
 
+function VariantGroup({ name, models }: { name: string; models: Model[] }) {
+  const [open, setOpen] = useState(false);
+  const [visible, setVisible] = useState(pageSize);
+  return (
+    <li className={styles.variantGroup}>
+      <details
+        onToggle={(event) => {
+          // Nested release details also dispatch toggle; only the outer disclosure controls row rendering.
+          if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
+        }}
+      >
+        <summary>
+          <strong>{name}</strong>{' '}
+          <span>
+            {formatCount(models.length)}
+            {models.every((model) => model.format === 'GGUF') ? ' GGUF' : ''} variants
+          </span>
+        </summary>
+        {open && (
+          <>
+            <ul className={styles.results} aria-label={`${name} variants`}>
+              {models.slice(0, visible).map((model) => (
+                <ModelRow key={model.id} model={model} groupName={name} />
+              ))}
+            </ul>
+            {visible < models.length && (
+              <button className={`${styles.more} button`} type='button' onClick={() => setVisible((count) => count + pageSize)}>
+                Show more variants
+              </button>
+            )}
+          </>
+        )}
+      </details>
+    </li>
+  );
+}
+
 function StarterPicks({ models }: { models: Model[] }) {
-  const picks = starterPicks.flatMap((pick) => {
-    const model = models.find(({ id }) => id === pick.id);
-    return model?.download ? [{ pick, model }] : [];
-  });
+  const picks = useMemo(
+    () =>
+      starterPicks.flatMap((pick) => {
+        const model = starterModel(models, pick);
+        return model ? [{ pick, model }] : [];
+      }),
+    [models],
+  );
 
   return (
     <section className={styles.starters} aria-labelledby='starter-title'>
@@ -267,14 +333,16 @@ function TorrentAction({ model }: { model: Model }) {
   );
 }
 
-function ModelRow({ model }: { model: Model }) {
+function ModelRow({ model, groupName }: { model: Model; groupName?: string }) {
   const discussion = useRef<HTMLDetailsElement>(null);
   const page = modelPage(model);
+  const repositoryGroup = groupName === model.name;
+  const name = repositoryGroup ? (model.variant ?? `Torrent ${model.infohash?.slice(0, 8) ?? ''}`.trim()) : model.name;
   return (
     <li className={styles.row}>
       <div className={styles.rowGrid}>
         <div className={styles.modelName}>
-          <h3>{page ? <a href={page}>{model.name}</a> : model.name}</h3>
+          <h3>{page ? <a href={page}>{name}</a> : name}</h3>
           <p>
             <span className={model.kind === 'import' ? undefined : styles.verified}>{SOURCE[model.kind]}</span>
             {' · '}
@@ -309,31 +377,7 @@ function ModelRow({ model }: { model: Model }) {
           <TorrentAction model={model} />
         </div>
       </div>
-      {model.kind === 'import' && (
-        <details className={styles.details}>
-          <summary>Release details</summary>
-          <p>Magnet indexed by Pirate Face. Check publisher provenance and terms at the original source.</p>
-          {model.peerOnly && (
-            <p>
-              <a href={model.peerOnly}>Open peer-only magnet</a> · Uses DHT without Pirate Face’s tracker
-            </p>
-          )}
-          {model.revision && (
-            <p>
-              Source revision <code>{model.revision}</code>
-            </p>
-          )}
-          <p>
-            <a href={`https://pirateface.co/${model.name.split('/').map(encodeURIComponent).join('/')}`}>Pirate Face listing</a>
-            {model.upstream?.startsWith('https://') && (
-              <>
-                {' '}
-                · <a href={model.upstream}>Original source</a>
-              </>
-            )}
-          </p>
-        </details>
-      )}
+      {model.kind === 'import' && <ImportDetails model={model} showVariant={!repositoryGroup} />}
       {model.community && (
         <details className={styles.details} id={model.id} ref={discussion}>
           <summary>Files and discussion ({model.community.replies.length})</summary>
@@ -364,6 +408,46 @@ function ModelRow({ model }: { model: Model }) {
         </details>
       )}
     </li>
+  );
+}
+
+function ImportDetails({ model, showVariant }: { model: Model; showVariant: boolean }) {
+  const upstream = model.upstream?.startsWith('https://') ? model.upstream : undefined;
+  return (
+    <details className={styles.details}>
+      <summary>Release details</summary>
+      <p>Magnet indexed by Pirate Face. Check publisher provenance and terms{upstream && ' at the original source'} before relying on the files.</p>
+      {model.peerOnly && (
+        <p>
+          <a href={model.peerOnly}>Open peer-only magnet</a> · Uses DHT without Pirate Face’s tracker
+        </p>
+      )}
+      {model.trackedMagnet && (
+        <p>
+          <a href={model.trackedMagnet}>Open with Pirate Face’s tracker</a>
+        </p>
+      )}
+      {model.infohash && (
+        <p>
+          BitTorrent v1 infohash <code>{model.infohash}</code>
+        </p>
+      )}
+      {model.variant && showVariant && <p>Files include {model.variant}.</p>}
+      {model.revision && (
+        <p>
+          Source revision <code>{model.revision}</code>
+        </p>
+      )}
+      <p>
+        <a href={`https://pirateface.co/${model.name.split('/').map(encodeURIComponent).join('/')}`}>Pirate Face listing</a>
+        {upstream && (
+          <>
+            {' '}
+            · <a href={upstream}>Original source</a>
+          </>
+        )}
+      </p>
+    </details>
   );
 }
 
