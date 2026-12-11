@@ -49,7 +49,7 @@ For an unexpected repo-specific issue, tell the contributor and continue indepen
 ## Code and design
 
 - Use Corepack-managed Yarn 4, never npm for project dependency changes. Pin exact versions and keep the lockfile synchronized. Yarn enforces a 3-day `npmMinimalAgeGate` and runs no install scripts; preapprove a package or enable scripts in `.yarnrc.yml` only with a stated reason.
-- Stack: React 19, TypeScript, Vite, CSS modules, oxlint, oxfmt, the same versions as WeTube. Keep the site a static build: no router, no server code, and no runtime data fetching until the live catalogue (roadmap milestone 3) lands. That change may query only configured indexers and RPC, and the page must still render from the bundled snapshot when they fail.
+- Stack: React 19, TypeScript, Vite, CSS modules, oxlint, oxfmt, the same versions as WeTube. Keep the site a static app that any host can serve, as 5chan and Seedit are: relative paths, no router, no server code, and nothing a copy needs from its host to work. modelswarm.org is one copy. No runtime data fetching until the live catalogue (roadmap milestone 3) lands; from then the page reads hubs with pkc-js in the browser or through an RPC provider the reader picks, may query configured indexers only for search, and must still render from the bundled snapshot when nothing answers.
 - Add comments for non-obvious constraints or logic, not for obvious code.
 
 ## Git and ownership

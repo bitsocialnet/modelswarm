@@ -45,7 +45,7 @@ Source installation has been verified on Apple Silicon macOS. See the [CLI guide
 
 ### Run Your Own Catalogue
 
-The website is a static build you can serve from your own domain or from localhost, with the Bitsocial communities you choose. See the [self-hosting guide](catalogue/README.md).
+The website is a static app with no server, and modelswarm.org is only one copy of it. You can serve it from your own domain, from localhost or from an IPFS gateway, with the Bitsocial communities you choose. See the [self-hosting guide](catalogue/README.md). *Planned:* every release ships the built site as a zip, also published on IPFS under a `.eth` or `.bso` name.
 
 ## FAQ
 

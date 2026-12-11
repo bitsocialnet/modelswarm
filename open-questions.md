@@ -78,12 +78,13 @@ The design is in [how-it-could-work.md](how-it-could-work.md#sponsor-links-and-t
 
 ## Live Catalogue
 
-Decided on 2026-12-07: modelswarm.org reads live data, with a bundled snapshot as fallback. See [Search and Discovery](how-it-could-work.md#search-and-discovery). Snapshots alone go stale and cannot carry discussion, run reports or posting; the fallback keeps the page working from any host, including an IPFS gateway, when no indexer answers.
+Decided on 2026-12-07 and revised on 2026-12-11: the website is a static app that anyone can host, as 5chan and Seedit are, and modelswarm.org is one copy. It reads live data from the hubs directly, with pkc-js in the browser or through an RPC provider the reader picks, uses indexers only for full-text search, and falls back to a snapshot bundled at build time. See [Search and Discovery](how-it-could-work.md#search-and-discovery). Snapshots alone go stale and cannot carry discussion, run reports or posting. Fetching everything from indexers would make every copy depend on someone's server.
 
-- Which indexers does modelswarm.org query by default, and where does a reader change the list?
-- An indexer sees what readers search for. Is that acceptable for the default list, or should the page fetch broader listings and filter on the reader's machine?
-- Does the page verify signatures and post with pkc-js in the browser, at the cost of a large download per visit, or through an RPC provider?
+- Which does a copy use by default: pkc-js in the browser, which adds a large download to every visit, or an RPC provider, which readers then depend on?
+- Which hubs does a copy follow by default, and where does a reader change them?
+- Without an indexer, search means filtering the followed hubs' listings on the reader's machine. How large can a hub get before that is too slow? When a copy does use indexers, an indexer sees what readers search for.
 - How old may the bundled snapshot get before the page says it is showing old data?
+- Which `.eth` and `.bso` names point at each release of the website, and who pins it to IPFS?
 
 ## Names and Impersonation
 
