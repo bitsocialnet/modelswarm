@@ -44,7 +44,7 @@ async function post(origin, path, body) {
 
 // Bind both the signature and its cached credential to this Forge service. The
 // account key signs locally. Neither it nor the hub's anchor goes to Forge.
-export async function forgeEndpoint(rpc, privateKey, keyFile) {
+export async function connectForge(rpc, privateKey, keyFile, connect) {
   const base = new URL(rpc);
   if (base.pathname !== '/' || base.search) throw new ForgeError('Use the Forge WebSocket origin without a path or query.');
   const origin = base.origin.replace(/^ws/, 'http');
@@ -52,26 +52,37 @@ export async function forgeEndpoint(rpc, privateKey, keyFile) {
   const publicKey = Buffer.from(createPublicKey(key).export({ format: 'jwk' }).x, 'base64url').toString('base64');
   const scope = createHash('sha256').update(origin + '\n' + publicKey).digest('hex');
   const cache = `${keyFile}.forge-${scope}.credential`;
-  let authKey = await savedCredential(cache);
-  if (!authKey) {
-    const { challenge } = await post(origin, '/auth/key-challenge');
-    if (typeof challenge !== 'string' || !challenge || challenge.length > 512) throw new ForgeError('Forge returned an invalid credential challenge.');
-    const message = `forge-rpc-credential-v1\nservice: ${origin}\nchallenge: ${challenge}`;
-    const signature = sign(null, Buffer.from(message), key).toString('base64');
-    const result = await post(origin, '/auth/key-credential', {
-      publicKey, challenge, signature, label: 'ModelSwarm', turnstileToken: process.env.MODELSWARM_FORGE_TURNSTILE_TOKEN,
-    });
-    if (typeof result.authKey !== 'string' || !authKeyPattern.test(result.authKey)) throw new ForgeError('Forge returned an invalid RPC credential.');
-    authKey = result.authKey;
-    const temp = `${cache}.${randomUUID()}.tmp`;
+  const cached = await savedCredential(cache);
+  if (cached) {
     try {
-      await writeFile(temp, authKey + '\n', { flag: 'wx', mode: 0o600 });
-      await rename(temp, cache);
-    } finally {
-      await unlink(temp).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+      return await connect(`${base.origin}/${cached}`);
+    } catch (error) {
+      // Forge rejects an unknown credential with HTTP 401 on the WebSocket
+      // upgrade. Origin restrictions and network failures must keep the cache.
+      if (error?.message !== 'Unexpected server response: 401') throw error;
     }
   }
-  return `${base.origin}/${authKey}`;
+  const { challenge } = await post(origin, '/auth/key-challenge');
+  if (typeof challenge !== 'string' || !challenge || challenge.length > 512) throw new ForgeError('Forge returned an invalid credential challenge.');
+  const message = `forge-rpc-credential-v1\nservice: ${origin}\nchallenge: ${challenge}`;
+  const signature = sign(null, Buffer.from(message), key).toString('base64');
+  const result = await post(origin, '/auth/key-credential', {
+    publicKey, challenge, signature, label: 'ModelSwarm', turnstileToken: process.env.MODELSWARM_FORGE_TURNSTILE_TOKEN,
+  });
+  if (typeof result.authKey !== 'string' || !authKeyPattern.test(result.authKey)) throw new ForgeError('Forge returned an invalid RPC credential.');
+  const temp = `${cache}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temp, result.authKey + '\n', { flag: 'wx', mode: 0o600 });
+    await rename(temp, cache);
+  } finally {
+    await unlink(temp).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+  }
+  try {
+    return await connect(`${base.origin}/${result.authKey}`);
+  } catch (error) {
+    if (error?.message === 'Unexpected server response: 401') throw new ForgeError('Forge rejected the newly issued credential. Check the Forge service account configuration.');
+    throw error;
+  }
 }
 
 export const discussionPages = () => ({ posts: [{ name: 'new', preloaded: true }], replies: [{ name: 'new', preloaded: true }] });

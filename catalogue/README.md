@@ -61,7 +61,7 @@ cli/.venv/bin/python catalogue/community.py init --forge ws://127.0.0.1:9876 \
   --key contributor.key.json --anchor-key qwen-hub.key.json --title 'Qwen release discussion'
 ```
 
-If the service requires a Turnstile token for issuing credentials, supply it in `MODELSWARM_FORGE_TURNSTILE_TOKEN`.
+If Forge rejects a cached credential with HTTP 401, the CLI requests a replacement once before opening the hub. If the service requires a Turnstile token for issuing credentials, supply it in `MODELSWARM_FORGE_TURNSTILE_TOKEN`.
 
 Set `MODELSWARM_RPC` to a regular PKC node on the same network for sharing releases, replying and reading. The Forge address above is for hosting.
 

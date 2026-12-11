@@ -332,15 +332,15 @@ test('discussion scan skips invalid records but aborts on post or reply fetch fa
   await assert.rejects(scanDiscussionFeed(posts, read('valid-reply')), failure);
 });
 
-test('Forge credential proof is bound to the origin and remains private on reuse', async (t) => {
-  const { forgeEndpoint } = await import('./forge-hosting.mjs');
+test('Forge credentials are bound to the origin, cached privately, and renewed only on HTTP 401', async (t) => {
+  const { connectForge, ForgeError } = await import('./forge-hosting.mjs');
   const { createPublicKey, verify } = await import('node:crypto');
   const { mkdtemp, readdir, rm, stat } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const home = await mkdtemp(join(tmpdir(), 'modelswarm-forge-account-'));
   t.after(() => rm(home, { recursive: true, force: true }));
-  const credential = 'fk_' + 'A'.repeat(43);
+  let credential = 'fk_' + 'A'.repeat(43);
   const requests = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     requests.push(url);
@@ -355,10 +355,30 @@ test('Forge credential proof is bound to the origin and remains private on reuse
     assert.ok(verify(null, Buffer.from(message), key, Buffer.from(signature, 'base64')));
     return Response.json({ authKey: credential });
   });
-  const call = () => forgeEndpoint('wss://forge.example', signer.privateKey, join(home, 'account.key'));
+  const call = (connect = (url) => url) => connectForge('wss://forge.example', signer.privateKey, join(home, 'account.key'), connect);
   assert.equal(await call(), 'wss://forge.example/' + credential);
   assert.equal(await call(), 'wss://forge.example/' + credential);
   assert.deepEqual(requests, ['https://forge.example/auth/key-challenge', 'https://forge.example/auth/key-credential']);
+  const stale = credential;
+  credential = 'fk_' + 'B'.repeat(43);
+  const rejected = new Error('Unexpected server response: 401');
+  const attempts = [];
+  const renewed = await call((url) => {
+    attempts.push(url);
+    if (url.endsWith(stale)) throw rejected;
+    return url;
+  });
+  assert.equal(renewed, 'wss://forge.example/' + credential);
+  assert.deepEqual(attempts, ['wss://forge.example/' + stale, renewed]);
+  assert.equal(await call(), renewed);
+  assert.equal(requests.length, 4);
+  for (const error of [new Error('connect ECONNREFUSED'), new Error('Unexpected server response: 503'), Object.assign(new Error(), { code: 'ERR_RPC_AUTH_REQUIRED' })]) {
+    await assert.rejects(call(() => { throw error; }), (e) => e === error);
+  }
+  assert.equal(await call(), renewed);
+  assert.equal(requests.length, 4);
+  await assert.rejects(call(() => { throw rejected; }), (error) => error instanceof ForgeError && /newly issued credential/.test(error.message) && !error.message.includes(credential));
+  assert.equal(requests.length, 6);
   const [file] = await readdir(home);
   if (process.getuid) assert.equal((await stat(join(home, file))).mode & 0o777, 0o600);
 });
