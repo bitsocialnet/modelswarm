@@ -30,7 +30,7 @@ const PROOFS: Proof[] = [
   },
   {
     title: 'Works with the Hugging Face SDK',
-    body: 'Point `HF_ENDPOINT` at the local endpoint to download with the Hugging Face SDK. Each file is verified before its first byte is returned. Compatibility with `transformers` and llama.cpp is still untested.',
+    body: 'Point `HF_ENDPOINT` at the local endpoint to download with the Hugging Face SDK. Each file is verified before its first byte is returned. The signed Qwen GGUF ran offline in llama.cpp. Downloads through this endpoint are still untested with `transformers` and llama.cpp.',
     more: { label: 'The local endpoint', href: doc('cli/ENDPOINT.md') },
     visual: <SdkTerminal />,
   },

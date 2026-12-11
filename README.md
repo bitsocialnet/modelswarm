@@ -22,7 +22,7 @@ The name comes from BitTorrent swarms: people downloading a model can share its 
 
 1. Open the [catalogue](https://modelswarm.org/catalogue.html) and search for a model. Choose **Open in torrent client** or **Download .torrent**, then open it in a BitTorrent client such as qBittorrent or Transmission. The [signed Qwen demo](https://modelswarm.org/release.html) is a BitTorrent v2 torrent, which Transmission cannot open: use qBittorrent with libtorrent 2.x, or its direct HTTPS download.
 2. Leave the client seeding when the download finishes. If you already seed a model from Pirate Face, keep it running: the same infohash puts you in the same swarm.
-3. Load the file in the tool you run models with. GGUF files work with llama.cpp, LM Studio and Ollama; see each tool's documentation for importing a local file.
+3. Load the file in the tool you run models with. For Qwen, follow the [tested offline llama.cpp command and run report](https://modelswarm.org/release.html#run). For LM Studio or Ollama, see their instructions for importing a local GGUF.
 
 ### Verify a Signed Release From the Command Line
 
