@@ -331,3 +331,58 @@ test('discussion scan skips invalid records but aborts on post or reply fetch fa
   await assert.rejects(scanDiscussionFeed(posts, read('valid-post')), failure);
   await assert.rejects(scanDiscussionFeed(posts, read('valid-reply')), failure);
 });
+
+test('Forge credential proof is bound to the origin and remains private on reuse', async (t) => {
+  const { forgeEndpoint } = await import('./forge-hosting.mjs');
+  const { createPublicKey, verify } = await import('node:crypto');
+  const { mkdtemp, readdir, rm, stat } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const home = await mkdtemp(join(tmpdir(), 'modelswarm-forge-account-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const credential = 'fk_' + 'A'.repeat(43);
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push(url);
+    assert.equal(options.redirect, 'error');
+    if (url.endsWith('/auth/key-challenge')) return Response.json({ challenge: 'example' });
+    const { publicKey, signature, challenge } = JSON.parse(options.body);
+    assert.equal(publicKey.replace(/=+$/, ''), signer.publicKey);
+    assert.equal(challenge, 'example');
+    assert.ok(!options.body.includes(signer.privateKey));
+    const key = createPublicKey({ format: 'jwk', key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(publicKey, 'base64').toString('base64url') } });
+    const message = 'forge-rpc-credential-v1\nservice: https://forge.example\nchallenge: example';
+    assert.ok(verify(null, Buffer.from(message), key, Buffer.from(signature, 'base64')));
+    return Response.json({ authKey: credential });
+  });
+  const call = () => forgeEndpoint('wss://forge.example', signer.privateKey, join(home, 'account.key'));
+  assert.equal(await call(), 'wss://forge.example/' + credential);
+  assert.equal(await call(), 'wss://forge.example/' + credential);
+  assert.deepEqual(requests, ['https://forge.example/auth/key-challenge', 'https://forge.example/auth/key-credential']);
+  const [file] = await readdir(home);
+  if (process.getuid) assert.equal((await stat(join(home, file))).mode & 0o777, 0o600);
+});
+
+test('Forge setup reuses an anchored hub and adds chronological pages on retry', async () => {
+  const { hostOnForge } = await import('./forge-hosting.mjs');
+  const minter = await pkc.createSigner();
+  let starts = 0;
+  let edits = 0;
+  const hub = {
+    address: other.address, signer: { address: minter.address }, anchor: { publicKey: other.address },
+    anchorRecordSequence: '0',
+    settings: { pages: { posts: [{ name: 'hot' }], replies: [{ name: 'new', options: { pinnedFirst: 'false' } }] } },
+    on() {}, async start() { starts++; }, async publishAnchorRecord() { assert.fail('Delegation already accepted'); },
+    async edit({ settings }) { edits++; this.settings.pages = settings.pages; },
+  };
+  const client = { async createCommunity(options) {
+    assert.deepEqual(options, { address: other.address });
+    return hub;
+  } };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assert.deepEqual(await hostOnForge(client, signer, other, 'Discussion'), { community: other.address, minter: minter.address, started: true });
+  }
+  assert.equal(starts, 2);
+  assert.equal(edits, 1);
+  assert.deepEqual(hub.settings.pages, { posts: [{ name: 'hot' }, { name: 'new', preloaded: true }], replies: [{ name: 'new', options: { pinnedFirst: 'false' }, preloaded: true }] });
+});

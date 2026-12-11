@@ -10,10 +10,13 @@ import { Footer } from './sections/footer';
 import { SplitDownload } from './components/split-download/split-download';
 import { ArrowRightIcon, CheckIcon, FileIcon, KeyIcon } from './components/icons/icons';
 import { formatBytes } from './data/catalogue';
-import { DiscussionPlanned } from './components/side-box/side-box';
+import { SideBox } from './components/side-box/side-box';
+import { ReleaseDiscussion } from './components/discussion/discussion';
 import release from './data/demo-release.json';
 import run from './data/qwen-llama-run.json';
 import styles from './model-page.module.css';
+
+const reportFile = { path: release.weights.path, sha256: release.weights.sha256, pieces_root: demoModel.piecesRoot, quantization: demoModel.quantization };
 
 const pullCommand = `cli/.venv/bin/modelswarm pull '${release.release_uri}' \\
   --peer ${release.peer} --no-discovery`;
@@ -169,6 +172,7 @@ function Release() {
                 Want to try the CLI without a reader node? <a href={doc('README.md#getting-started')}>Use the HTTP quickstart</a>.
               </p>
             </section>
+            <ReleaseDiscussion publisher={release.publisher} releaseCid={release.release_cid} reportFile={reportFile} />
           </div>
 
           <div className={styles.side}>
@@ -227,7 +231,10 @@ function Release() {
                 </a>
               </div>
             </aside>
-            <DiscussionPlanned id='discussion-title' />
+            <SideBox id='reports-title' title='Run reports'>
+              <p>Read or publish signed reports for this Q4_K_M GGUF through a hub that has shared this release. Each report identifies the file by both hashes.</p>
+              <a href='#run-reports'>View run reports and connection status</a>
+            </SideBox>
           </div>
         </div>
       </main>

@@ -1,0 +1,255 @@
+.discussion {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.discussion h2 {
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+
+.discussion h3 {
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.discussion p {
+  max-width: var(--measure);
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+
+.connection,
+.composer,
+.thread,
+.replyForm {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.connection,
+.composer {
+  padding-block: 1.25rem;
+  border-block-start: 1px solid var(--rule-strong);
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.field label {
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+
+.field input,
+.field textarea,
+.field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field input::placeholder {
+  color: var(--dim);
+}
+
+.field :user-invalid {
+  border-color: var(--fault);
+}
+
+.discussion button {
+  min-height: 3rem;
+  background: var(--panel);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  justify-self: start;
+}
+
+.discussion button:disabled,
+.field :disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.connection p,
+.field p,
+.thread > p,
+.composer > p {
+  font-size: 0.8125rem;
+}
+
+.status:empty {
+  display: none;
+}
+
+.discussion .status {
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+
+.discussion .error {
+  color: var(--fault);
+  font-size: 0.8125rem;
+}
+
+.identifiers {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  font-size: 0.75rem;
+}
+
+.identifiers dt {
+  color: var(--dim);
+}
+
+.identifiers dd,
+.identity {
+  overflow-wrap: anywhere;
+}
+
+.replies {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--rule-strong);
+}
+
+.replies li {
+  padding-block: 1.25rem;
+  border-block-end: 1px solid var(--rule);
+}
+
+.replies article {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.replies header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  font-size: 0.75rem;
+  color: var(--dim);
+}
+
+.discussion .replyText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.replies details {
+  font-size: 0.75rem;
+}
+
+.replies summary {
+  min-height: 2rem;
+  width: fit-content;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.replies details[open] summary {
+  margin-block-end: 0.5rem;
+}
+
+.challenge {
+  display: grid;
+  gap: 1rem;
+  padding-block: 1.25rem;
+  border-block: 1px solid var(--rule-strong);
+}
+
+@media (max-width: 40rem) {
+  .actions > button {
+    width: 100%;
+  }
+}
+
+.identityImport summary {
+  min-height: 2.75rem;
+  color: var(--dim);
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+
+.identityImport[open] summary {
+  margin-block-end: 0.75rem;
+}
+
+.connectionSettings > summary {
+  min-height: 3rem;
+  padding-block: 0.5rem;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.reportSummary,
+.runReport,
+.reportForm form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.reportSummary p,
+.reportForm p {
+  font-size: 0.8125rem;
+}
+
+.reportFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem 1.5rem;
+  font-size: 0.8125rem;
+}
+
+.reportFacts dt {
+  color: var(--dim);
+}
+
+.reportFacts dd {
+  overflow-wrap: anywhere;
+}
+
+.discussion .reportLabel {
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.reportForm > summary,
+.measurements > summary {
+  min-height: 3rem;
+  padding-block: 0.5rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.reportForm[open] > summary,
+.measurements[open] > summary {
+  margin-block-end: 0.75rem;
+}

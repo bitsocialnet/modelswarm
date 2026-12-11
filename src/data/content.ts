@@ -19,12 +19,12 @@ export const FAQ: Question[] = [
   },
   {
     q: 'Can I use it today?',
-    a: 'Partly. You can browse a catalogue of model torrents, download them in any BitTorrent client and verify the signed Qwen demo with the CLI. Downloading any Hugging Face model, the mirror hub, run reports and publishing without a node come next.',
+    a: 'Partly. You can browse a catalogue of model torrents, download them in any BitTorrent client and verify the signed Qwen demo with the CLI. On the signed demo page, connect to a hub thread to reply or share a hardware run report. The mirror hub and support for other models come next.',
     more: { label: 'roadmap.md', href: doc('roadmap.md') },
   },
   {
     q: 'Do I need an account?',
-    a: 'No. Downloading needs only a BitTorrent client. Publishing and posting use a key that the CLI creates on your machine. There is no sign-up and no email.',
+    a: 'No. Downloading needs only a BitTorrent client. Publishing uses a local CLI key. The Qwen discussion also supports signing replies in your browser.',
   },
   {
     q: 'Is it free? Is there a token?',
@@ -162,7 +162,7 @@ export const STEPS: Step[] = [
   },
   {
     title: 'Run reports and discussion',
-    body: 'Post how a model ran on your hardware, tied to the exact files, and read and reply to discussions in the browser.',
+    body: 'Bring the Qwen demo’s discussions and file-matched run reports to other releases. Find reports from hardware like yours.',
     estimate: '2–3 weeks',
   },
   {

@@ -54,10 +54,13 @@ Estimate: 3 to 4 weeks. Blocked by: the community-size measurement.
 
 ### 4. Run reports and discussion
 
-- [ ] A run report format: hardware, runtime, files by `pieces_root` and `sha256`, quantization, context, tokens per second, peak memory and verdict. See [run reports](how-it-could-work.md#discussion-and-run-reports).
+- [x] Experimental single-file browser report for the signed Qwen demo. It identifies the GGUF by `pieces_root` and `sha256` and records the hardware, runtime, quantization and verdict with optional measurements. See [run reports](how-it-could-work.md#discussion-and-run-reports).
 - [ ] `modelswarm report`: fill in hardware, runtime and file identity from the machine and the verified cache, and post to a hub.
 - [ ] Model pages that group reports by hardware class and show the ones closest to the reader's machine first, matched in the reader's client.
-- [ ] Read and post replies, votes and run reports from the browser.
+- [x] Read a hub’s crosspost of the signed Qwen demo and post a signed text reply from the browser through a reader-selected PKC node. A bundled hub snapshot supplies replies offline when available.
+- [x] Host a discussion hub on Forge with a locally held anchor, enable chronological post and reply pages, and preselect its verified crosspost on the Qwen release page.
+- [x] Publish signed hardware reports in Qwen threads and display reports for the exact weights.
+- [ ] Extend discussion and reports to other releases and multi-file models, and add voting.
 - [ ] Manage followed hubs in the browser.
 
 Estimate: 2 to 3 weeks. Blocked by: 3.
@@ -80,7 +83,7 @@ Estimate: 2 to 3 weeks. Blocked by: hosted profile support on Forge RPC.
 | `pull owner/repo` | Hugging Face metadata and file hashes | The endpoint's verified upstream fallback already reads them |
 | Runtime hand-off | How Ollama, LM Studio and llama.cpp import local files | [Manual offline inference with the signed Qwen GGUF](https://modelswarm.org/release.html#run) tested in llama.cpp. Automatic hand-off and the other runtimes remain untested |
 | Mirror hub | Communities ([BSIP-3](https://bsips.bitsocial.net/bsip-3)) at the size of thousands of listings | Implemented in pkc-js; measured only to 2,000 posts |
-| Live catalogue | A Bitsocial connection in the browser. Full-text search can also use an indexer that parses manifests and listings; without one, the page filters the followed hubs' listings locally | pkc-js runs in the browser, as 5chan and Seedit use it. `bitsocial-indexer` exists without manifest parsing. The site fetches nothing at runtime yet; reading hubs directly with a bundled fallback was decided on 2026-12-11 |
+| Live catalogue | A Bitsocial connection in the browser. Full-text search can also use an indexer that parses manifests and listings; without one, the page filters the followed hubs' listings locally | pkc-js runs in the browser, as 5chan and Seedit use it. `bitsocial-indexer` exists without manifest parsing. The catalogue uses bundled data. The Qwen discussion can connect to a reader-selected PKC node |
 | Website releases | A build-and-release pipeline like 5chan's | Not built. Release v0.1.0 has no attached files, and the site is deployed only to Vercel from `master` |
 | Run reports and browser posting | A Bitsocial connection in the browser | pkc-js runs in the browser, as 5chan and Seedit use it, or through a compatible RPC |
 | Publishing without a node | Hosted author communities ([BSIP-14](https://bsips.bitsocial.net/bsip-14)) on a public RPC | Implemented in pkc-js; no hosted provider offers them yet |

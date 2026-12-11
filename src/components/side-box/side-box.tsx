@@ -36,7 +36,7 @@ export function DiscussionPlanned({ id }: { id: string }) {
     <SideBox id={id} title='Discussion'>
       <p>Threads about this model will show here from the hubs that list it: benchmarks, fine-tune requests, license questions and whether it runs on your machine.</p>
       <p className={styles.planned}>
-        Reading and posting from the browser is planned. Today the CLI can reply in a hub.{' '}
+        Browser discussion for imported models is planned. The CLI can reply to a signed release shared in a hub.{' '}
         <a href={doc('catalogue/README.md#publish-and-discuss-in-a-community')}>How to reply</a>
       </p>
     </SideBox>

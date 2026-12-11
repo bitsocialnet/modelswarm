@@ -5,6 +5,8 @@ import { CID } from 'multiformats/cid';
 import { of as ipfsHash } from 'typestub-ipfs-only-hash';
 import { encodeRelease, parsePublisher, readDiscussionRecord, scanDiscussionFeed, verifyRelease } from './protocol.mjs';
 
+import { discussionPages, forgeEndpoint, ForgeError, hostOnForge } from './forge-hosting.mjs';
+
 class RequestError extends Error {}
 const fail = (message) => { throw new RequestError(message); };
 const MAX_INPUT = 128 * 1024;
@@ -153,12 +155,18 @@ async function main(request) {
     const key=await signer(request.privateKey);
     return {publisher:key.address};
   }
+  if (request.op === 'community-forge-init') {
+    if (request.privateKey === request.anchorKey) fail('Choose a hub anchor key separate from the account key.');
+    const url = await forgeEndpoint(rpcUrl(request.rpc), request.privateKey, request.keyFile);
+    await client(url);
+    return hostOnForge(pkc, await signer(request.privateKey), await signer(request.anchorKey), request.title);
+  }
   await client(rpcUrl(request.rpc));
   if (request.op === 'community-init') {
     const owner = await signer(request.privateKey);
     const hub = await pkc.createCommunity({
       title: request.title, roles: { [owner.address]: { role: 'owner' } },
-      settings: { challenges: [], pages: { posts: [{ name: 'new', preloaded: true }], replies: [{ name: 'new', preloaded: true }] } },
+      settings: { challenges: [], pages: discussionPages() },
     });
     hub.on('error', () => {});
     await event(hub, 'update', () => hub.start(), () => typeof hub.updatedAt === 'number');
@@ -290,7 +298,7 @@ try {
   process.stdout.write(JSON.stringify({ok:true,...result})+'\n');
 } catch(error) {
   const code=typeof error?.code==='string'&&/^ERR_[A-Z0-9_]+$/.test(error.code)?error.code:undefined;
-  const message=error instanceof RequestError?error.message:code?`PKC operation failed (${code})`:'PKC operation or signature verification failed';
+  const message=error instanceof RequestError||error instanceof ForgeError?error.message:code?`PKC operation failed (${code})`:'PKC operation or signature verification failed';
   process.stdout.write(JSON.stringify({ok:false,error:message})+'\n');
   process.exitCode=1;
 } finally {

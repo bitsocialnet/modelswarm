@@ -1,0 +1,92 @@
+export type RunReportFile = { path: string; sha256: string; pieces_root: string; quantization: string };
+export type RunReportInput = {
+  hardware: string;
+  runtime: string;
+  verdict: 'works' | 'slow' | 'out-of-memory' | 'crashes';
+  context_tokens?: number;
+  prompt_tokens_per_second?: number;
+  generation_tokens_per_second?: number;
+  peak_memory_gib?: number;
+  note?: string;
+};
+
+const schema = 'modelswarm.run-report.v0';
+const metrics = ['context_tokens', 'prompt_tokens_per_second', 'generation_tokens_per_second', 'peak_memory_gib'] as const;
+const fields = new Set(['schema', 'files', 'quantization', 'hardware', 'runtime', 'verdict', 'note', ...metrics]);
+const verdicts = new Set<unknown>(['works', 'slow', 'out-of-memory', 'crashes']);
+const digest = /^[a-f0-9]{64}$/;
+const byteLength = (text: string) => new TextEncoder().encode(text).length;
+const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function requiredText(value: unknown, label: string, limit: number): string {
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > limit || /[\uD800-\uDFFF]/u.test(value)) {
+    throw new Error(`Enter ${label} (1–${limit} characters).`);
+  }
+  return value.trim();
+}
+
+function readMeasurements(value: Record<string, unknown>): RunReportInput {
+  const hardware = requiredText(value.hardware, 'your hardware', 200);
+  const runtime = requiredText(value.runtime, 'the runtime and version', 200);
+  if (!verdicts.has(value.verdict)) throw new Error('Select a run verdict.');
+  const report: RunReportInput = { hardware, runtime, verdict: value.verdict as RunReportInput['verdict'] };
+  for (const key of metrics) {
+    const measurement = value[key];
+    if (measurement === undefined) continue;
+    if (typeof measurement !== 'number' || !Number.isFinite(measurement) || measurement < 0) {
+      throw new Error('Measurements must be finite, nonnegative numbers.');
+    }
+    if (key === 'context_tokens' && (!Number.isSafeInteger(measurement) || measurement < 1)) {
+      throw new Error('Context length must be a positive whole number of tokens.');
+    }
+    report[key] = measurement;
+  }
+  if (value.note !== undefined && value.note !== '') report.note = requiredText(value.note, 'a note', 500);
+  return report;
+}
+
+export function encodeRunReport(input: RunReportInput, file: RunReportFile): string {
+  if (!digest.test(file.sha256) || !digest.test(file.pieces_root)) throw new Error('The release is missing its file hashes.');
+  const path = requiredText(file.path, 'a file path', 512);
+  const quantization = requiredText(file.quantization, 'the quantization', 64);
+  const text = JSON.stringify({
+    schema,
+    files: [{ path, pieces_root: file.pieces_root, sha256: file.sha256 }],
+    quantization,
+    ...readMeasurements(input),
+  });
+  if (byteLength(text) > 4096) throw new Error('The signed reply can hold 4,096 UTF-8 bytes. Shorten the report.');
+  return text;
+}
+
+// A normal comment or an unrecognised report stays readable as the author's original text.
+// Both digests identify the weights even if another mirror gives the same file a different name.
+export function readRunReport(text: string, expected: RunReportFile): RunReportInput | null {
+  if (typeof text !== 'string' || text.length > 4096 || !text.trimStart().startsWith('{') || byteLength(text) > 4096) return null;
+  try {
+    const value: unknown = JSON.parse(text);
+    if (
+      !isObject(value) ||
+      value.schema !== schema ||
+      Object.keys(value).some((key) => !fields.has(key)) ||
+      value.quantization !== expected.quantization ||
+      !Array.isArray(value.files) ||
+      value.files.length !== 1
+    )
+      return null;
+    const file: unknown = value.files[0];
+    if (
+      !isObject(file) ||
+      Object.keys(file).length !== 3 ||
+      !digest.test(expected.sha256) ||
+      !digest.test(expected.pieces_root) ||
+      file.sha256 !== expected.sha256 ||
+      file.pieces_root !== expected.pieces_root
+    )
+      return null;
+    requiredText(file.path, 'a file path', 512);
+    return readMeasurements(value);
+  } catch {
+    return null;
+  }
+}

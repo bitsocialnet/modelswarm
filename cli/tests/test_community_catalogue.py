@@ -30,6 +30,26 @@ class CommunityExportTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "inside the site's public directory"):
                 exporter.torrent_url_prefix(Path(directory))
 
+    def test_wire_qwen_pins_only_the_requested_verified_release(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            (data / "demo-release.json").write_text(json.dumps({"release_cid": "release", "publisher": "publisher"}))
+            args = SimpleNamespace(community="hub", post_cid="post", max_posts=None, rpc_timeout=30)
+            entry = {"postCid": "post", "releaseCid": "release", "publisher": "publisher", "replies": []}
+            feed = {"entries": [entry], "community": "hub", "truncated": False}
+            with patch.object(exporter, "SITE_DATA", data), patch.object(exporter, "bridge", return_value=feed):
+                result = exporter.wire_qwen(args, "ws://localhost/private")
+                output = Path(result["output"])
+                original = output.read_bytes()
+                pinned = json.loads(original)
+                self.assertEqual(set(pinned), {"publisher", "releaseCid", "community", "postCid", "observedAt", "replies"})
+                self.assertEqual(pinned["postCid"], "post")
+                for change in ({"publisher": "other"}, {"releaseCid": "other"}, {"postCid": "other"}):
+                    feed["entries"] = [{**entry, **change}]
+                    with self.subTest(change=change), self.assertRaises(ValueError):
+                        exporter.wire_qwen(args, "ws://localhost/private")
+                    self.assertEqual(output.read_bytes(), original)
+
     def test_incomplete_scan_preserves_existing_snapshot(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "community-index.json"

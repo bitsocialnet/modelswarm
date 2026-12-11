@@ -68,6 +68,40 @@ export async function loadCatalogue() {
   return { models, observedAt: imported?.observedAt, indexBuild: imported?.indexBuild, coverage: imported?.coverage };
 }
 
+export type ReleaseDiscussionSnapshot = {
+  preferred?: boolean;
+  community: string;
+  postCid: string;
+  replies: CommunityModel['replies'];
+  observedAt?: string;
+};
+
+type PinnedDiscussion = ReleaseDiscussionSnapshot & { publisher: string; releaseCid: string };
+const localThread = import.meta.glob<PinnedDiscussion>('./qwen-thread.local.json', { import: 'default' })['./qwen-thread.local.json'];
+
+// Release discussion needs only the exported hub files, not the imported torrent catalogue.
+export async function loadReleaseDiscussions(publisher: string, releaseCid: string): Promise<ReleaseDiscussionSnapshot[]> {
+  const [pin, loaded] = await Promise.all([localThread?.(), Promise.all(Object.values(communities).map((load) => load()))]);
+  const threads = new Map<string, ReleaseDiscussionSnapshot>();
+  if (pin?.publisher === publisher && pin.releaseCid === releaseCid) {
+    threads.set(`${pin.community}:${pin.postCid}`, { ...pin, preferred: true });
+  }
+  for (const { default: snapshot } of loaded) {
+    for (const entry of snapshot.entries) {
+      if (entry.publisher !== publisher || entry.releaseCid !== releaseCid) continue;
+      const key = `${snapshot.community}:${entry.postCid}`;
+      if (threads.has(key)) continue;
+      threads.set(key, {
+        community: snapshot.community,
+        postCid: entry.postCid,
+        replies: entry.replies,
+        observedAt: snapshot.observedAt,
+      });
+    }
+  }
+  return Array.from(threads.values());
+}
+
 const sizeNumber = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
 const countNumber = new Intl.NumberFormat('en');
 

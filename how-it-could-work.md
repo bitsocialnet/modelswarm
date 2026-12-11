@@ -185,6 +185,8 @@ Community members can add sources in replies, for example a new HTTP mirror. The
 
 Discussion is a core feature, not an extra. Every release, crosspost and mirror listing has a thread in each hub that carries it: model cards, benchmarks, fine-tune requests, license debates and "does this run on my machine". Replies are ordinary Bitsocial comments, signed by their authors and posted under the hub's own rules and anti-spam challenge.
 
+On the signed Qwen release page, a reader can open a hub’s crosspost and sign a plain-text reply in the browser using a compatible PKC node. A catalogue copy can preselect the verified Qwen crosspost and bundle its last exported replies for offline reading.
+
 A **run report** is a structured reply that says how a model ran on one machine. It is the headline social feature: the question people ask most about a model is whether it runs on what they have.
 
 | Field | Example |
@@ -197,6 +199,8 @@ A **run report** is a structured reply that says how a model ran on one machine.
 | Speed | prompt processing and generation, in tokens per second |
 | Peak memory | 6.1 GB |
 | Verdict | works, works slowly, does not fit or crashes, with a note |
+
+The Qwen browser form publishes a JSON comment with schema `modelswarm.run-report.v0`. Its single `files` entry records `path`, `pieces_root` and `sha256`. The page displays a report when both hashes and the quantization match the bundled GGUF. Hardware, runtime (including version and backend) and verdict are self-reported. The optional numeric fields are `context_tokens`, `prompt_tokens_per_second`, `generation_tokens_per_second` and `peak_memory_gib`. A failed run can omit all four. Other clients can read these replies as ordinary text.
 
 - **Tied to the bytes.** A report names the `pieces_root` and `sha256` of each file it ran. The same file has the same roots in every release, mirror record and hub, so a report follows the file wherever it is listed, and a report on one quantization never mixes with another. The CLI computes both hashes for files it has downloaded, so reports on models that are only listed by the mirror hub carry pieces roots too.
 - **Signed by its author.** A report is a comment, signed like any other. A reader can see every report one key has written.
@@ -297,7 +301,7 @@ Bare-name lookup, migration and key revocation remain future work.
 
 ## RPC Provider Choice
 
-The planned client defaults to Forge RPC for its Bitsocial connection, but users can select another compatible RPC provider or self-host a node. The current prototype requires an explicit `--rpc` or `MODELSWARM_RPC`; no hosted Forge endpoint has been validated. Publishers retain their signing keys. Forge is a convenience provider, not a required network operator; model files still move through torrents and HTTP mirrors, independently of RPC choice.
+The planned client defaults to Forge RPC for its Bitsocial connection, but users can select another compatible RPC provider or self-host a node. The CLI takes an explicit `--rpc` or `MODELSWARM_RPC`. The Qwen discussion page takes a WebSocket endpoint supplied by the reader. Forge can host the Qwen discussion hub. The operator keeps the hub anchor key and readers use their chosen PKC node for signed posts and run reports. Publishers retain their signing keys. Forge is a convenience provider, not a required network operator; model files still move through torrents and HTTP mirrors, independently of RPC choice.
 
 Optional paid RPC services, including hosted publisher profiles when supported, are a speculative revenue opportunity. RPC carries metadata and discussion rather than model weights; there is no validated willingness to pay for this hosting, so it is not a strong monetization pitch. Reliable weight seeding, managed distribution and enterprise support would be additional services beyond RPC, not commitments in this design. Provider selection and self-hosting must be available in the client; hosted profiles remain a dependency to implement, not a currently available feature.
 

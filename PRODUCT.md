@@ -30,11 +30,11 @@ Pirate Face and similar sites move model files over torrents but run the list an
 
 ## Capabilities and Constraints
 
-- Today: a catalogue of 104 imported public torrents plus one signed Qwen release, torrent and HTTPS downloads, a CLI that verifies pieces, a local Hugging Face endpoint, and CLI replies in hubs.
-- Planned, in order: one-line install; `pull owner/repo` for any Hugging Face model with a hand-off to Ollama, LM Studio and llama.cpp; a mirror hub where a bot lists popular Hugging Face models, and a live catalogue; run reports and browser discussion; publishing without a node, with sponsor links.
+- Today: a catalogue of 104 imported public torrents plus one signed Qwen release, torrent and HTTPS downloads, a CLI that verifies pieces, a local Hugging Face endpoint, CLI replies in hubs, and signed browser replies and hardware run reports on a hub’s crosspost of the signed Qwen release.
+- Planned, in order: one-line install; `pull owner/repo` for any Hugging Face model with a hand-off to Ollama, LM Studio and llama.cpp; a mirror hub where a bot lists popular Hugging Face models, and a live catalogue; run reports and browser discussion across the catalogue, with hardware matching; publishing without a node, with sponsor links.
 - Discussion is a core feature: model cards, benchmarks, fine-tune requests, license debates and "does this run on my machine". Run reports (hardware, runtime, quantization, tokens per second, memory, verdict; signed and tied to pieces roots) are the headline social feature, shown hardware-matched on model pages.
 - Tip totals are never used for ranking.
-- The site is a static app that anyone can host, and modelswarm.org is one copy. It will read hubs directly with pkc-js or an RPC provider the reader picks, use indexers only for search, and fall back to a bundled snapshot (decided 2026-12-11; see open-questions.md, Live Catalogue). Today it shows only the bundled data.
+- The site is a static app that anyone can host, and modelswarm.org is one copy. It will read hubs directly with pkc-js or an RPC provider the reader picks, use indexers only for search, and fall back to a bundled snapshot (decided 2026-12-11; see open-questions.md, Live Catalogue). The catalogue starts from bundled data. Qwen discussion can connect to a node on request.
 
 ## Brand Commitments
 
