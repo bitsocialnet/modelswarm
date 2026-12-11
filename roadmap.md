@@ -79,7 +79,7 @@ Estimate: 2 to 3 weeks. Blocked by: hosted profile support on Forge RPC.
 | `pull owner/repo` | Hugging Face metadata and file hashes | The endpoint's verified upstream fallback already reads them |
 | Runtime hand-off | How Ollama, LM Studio and llama.cpp import local files | Untested |
 | Mirror hub | Communities ([BSIP-3](https://bsips.bitsocial.net/bsip-3)) at the size of thousands of listings | Implemented in pkc-js; measured only to 2,000 posts |
-| Live catalogue | A Bitsocial connection in the browser, and an indexer that parses manifests and listings for search | pkc-js runs in the browser, as 5chan and Seedit use it. `bitsocial-indexer` exists without manifest parsing. The site fetches nothing at runtime yet; reading hubs directly with a bundled fallback was decided on 2026-12-11 |
+| Live catalogue | A Bitsocial connection in the browser. Full-text search can also use an indexer that parses manifests and listings; without one, the page filters the followed hubs' listings locally | pkc-js runs in the browser, as 5chan and Seedit use it. `bitsocial-indexer` exists without manifest parsing. The site fetches nothing at runtime yet; reading hubs directly with a bundled fallback was decided on 2026-12-11 |
 | Website releases | A build-and-release pipeline like 5chan's | Not built. Release v0.1.0 has no attached files, and the site is deployed only to Vercel from `master` |
 | Run reports and browser posting | A Bitsocial connection in the browser | pkc-js runs in the browser, as 5chan and Seedit use it, or through a compatible RPC |
 | Publishing without a node | Hosted author communities ([BSIP-14](https://bsips.bitsocial.net/bsip-14)) on a public RPC | Implemented in pkc-js; no hosted provider offers them yet |
