@@ -34,7 +34,6 @@ export function Hero() {
             No account needed. Downloads open in your BitTorrent client.
           </p>
         </div>
-        <Featured />
         <ModelSearch id='hero-search' size='large' placeholder='Search models' className={styles.search} />
         <nav className={styles.quick} aria-label='Quick searches'>
           {QUICK.map((link) => (
@@ -43,6 +42,8 @@ export function Hero() {
             </a>
           ))}
         </nav>
+        {/* After the search in the DOM so focus follows the stacked order; the grid areas place it beside the copy on wide screens. */}
+        <Featured />
       </div>
     </section>
   );

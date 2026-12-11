@@ -27,9 +27,9 @@ const POINTS: Point[] = [
     today: false,
   },
   {
-    title: 'Easy to publish',
-    body: 'The CLI signs and publishes from your machine today, with a Bitsocial node. Publishing without a node, and sponsor links on every release, come next.',
-    today: false,
+    title: 'Publish from your machine',
+    body: 'The CLI signs a release with your key and publishes it to your profile. For now it needs a Bitsocial node running on your machine.',
+    today: true,
   },
 ];
 
