@@ -6,7 +6,14 @@ import { peerIdFromPublicKey } from '@libp2p/peer-id';
 import { encode } from 'cborg';
 import { CID } from 'multiformats/cid';
 import { of as ipfsHash } from 'typestub-ipfs-only-hash';
-import { validateReply, validateTarget, verifyDiscussionReply, verifyDiscussionThread, type DiscussionTarget } from '../../src/lib/discussion-client-protocol.ts';
+import {
+  DiscussionError,
+  validateReply,
+  validateTarget,
+  verifyDiscussionReply,
+  verifyDiscussionThread,
+  type DiscussionTarget,
+} from '../../src/lib/discussion-client-protocol.ts';
 
 // Sign fixtures independently with Node's native Ed25519 implementation. This uses PKC's
 // CBOR-listed-properties wire format without requiring its optional SQLite Node runtime.
@@ -59,11 +66,12 @@ test('browser verifies native PKC crosspost and derives reply identity from its 
   const { thread, target } = await fixture();
   validateTarget(target);
   await verifyDiscussionThread(thread.raw, target);
-  const reply = await record(reader, { content: 'Native signed reply', parentCid: target.postCid, postCid: target.postCid }, 1);
+  const text = '\uFEFFNative signed reply';
+  const reply = await record(reader, { content: text, parentCid: target.postCid, postCid: target.postCid }, 1);
   assert.deepEqual(await verifyDiscussionReply(reply.raw, reply.cid, target), {
     cid: reply.cid,
     author: reader.address,
-    text: 'Native signed reply',
+    text,
     timestamp: reply.comment.timestamp,
   });
 });
@@ -94,8 +102,10 @@ test('a valid community signature cannot substitute the selected release or publ
 test('wrong-thread signed replies, altered bytes and untrusted runtime author labels fail closed', async () => {
   const { target } = await fixture();
   const foreign = await ipfsHash('another thread');
-  const wrong = await record(reader, { content: 'Foreign reply', parentCid: foreign, postCid: foreign }, 1);
-  await assert.rejects(verifyDiscussionReply(wrong.raw, wrong.cid, target), /different thread/);
+  for (const parentCid of [foreign, 'invalid-cid']) {
+    const wrong = await record(reader, { content: 'Foreign reply', parentCid, postCid: target.postCid }, 1);
+    await assert.rejects(verifyDiscussionReply(wrong.raw, wrong.cid, target), (error) => error instanceof DiscussionError && /different thread/.test(error.message));
+  }
   const reply = await record(reader, { content: 'Signed reply', parentCid: target.postCid, postCid: target.postCid }, 1);
   await assert.rejects(verifyDiscussionReply(`${reply.raw}\n`, reply.cid, target), /bytes do not match/);
   const forged = { ...reply.comment, author: { address: publisher.address } };

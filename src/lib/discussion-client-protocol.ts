@@ -40,7 +40,7 @@ const publicationFields = new Set([
 const communityFields = new Set(['depth', 'thumbnailUrl', 'thumbnailUrlWidth', 'thumbnailUrlHeight', 'previousCid', 'pseudonymityMode']);
 const runtimeAuthorFields = new Set(['address', 'publicKey', 'shortAddress', 'community', 'nameResolved']);
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 const bytes = (value: string) => encoder.encode(value).byteLength;
 const wellFormed = (value: string) => decoder.decode(encoder.encode(value)) === value;
 
@@ -74,7 +74,11 @@ export function validateCid(value: string): string {
 }
 
 export function sameCid(left: string, right: string): boolean {
-  return CID.parse(left).toV1().equals(CID.parse(right).toV1());
+  try {
+    return CID.parse(left).toV1().equals(CID.parse(right).toV1());
+  } catch {
+    return false;
+  }
 }
 
 export function validateTarget(target: DiscussionTarget): void {
