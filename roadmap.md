@@ -45,8 +45,9 @@ After this milestone the tool is useful to one person with no publishers and no 
 - [ ] Seeding after `pull` exits, with a ratio cap. Today the CLI uploads only while it runs.
 - [ ] Mirror records v0: publish one when seeding a listed model, link it to the listing, and check records on completed downloads.
 - [ ] Manifest and listing parsing in `bitsocial-indexer`, with filters for base model, format, quantization, license and size.
-- [ ] A live catalogue on modelswarm.org: search, popular and trending models, and model pages with files, download options and the discussion thread.
-- [ ] Live data on modelswarm.org: query a configurable list of indexers at runtime and render from a snapshot bundled at build time when none answers. Relax the static-site rule in `AGENTS.md` in the same change. See [open-questions.md](open-questions.md#live-catalogue).
+- [ ] A live catalogue in the website: search, popular and trending models, and model pages with files, download options and the discussion thread.
+- [ ] Live data in the website: read the followed hubs with pkc-js in the browser or through an RPC provider the reader picks, query indexers only for full-text search, and render from a snapshot bundled at build time when nothing answers. Relax the static-site rule in `AGENTS.md` in the same change. See [open-questions.md](open-questions.md#live-catalogue).
+- [ ] Release the website as 5chan and Seedit do: attach the built site as `modelswarm-<version>-html.zip` to each GitHub release with a signed release manifest, pin it to IPFS and point a `.eth` or `.bso` name at it. Move the Content-Security-Policy from `vercel.json` into a `<meta>` tag on each page so that copies on other hosts keep it; headers a `<meta>` tag cannot set, such as `frame-ancestors`, stay with each host.
 
 Estimate: 3 to 4 weeks. Blocked by: the community-size measurement.
 
@@ -78,7 +79,8 @@ Estimate: 2 to 3 weeks. Blocked by: hosted profile support on Forge RPC.
 | `pull owner/repo` | Hugging Face metadata and file hashes | The endpoint's verified upstream fallback already reads them |
 | Runtime hand-off | How Ollama, LM Studio and llama.cpp import local files | Untested |
 | Mirror hub | Communities ([BSIP-3](https://bsips.bitsocial.net/bsip-3)) at the size of thousands of listings | Implemented in pkc-js; measured only to 2,000 posts |
-| Live catalogue | An indexer that parses manifests and listings, and a site that can fetch at runtime | `bitsocial-indexer` exists without manifest parsing. The site fetches nothing at runtime yet; live queries with a bundled fallback were decided on 2026-12-07 |
+| Live catalogue | A Bitsocial connection in the browser, and an indexer that parses manifests and listings for search | pkc-js runs in the browser, as 5chan and Seedit use it. `bitsocial-indexer` exists without manifest parsing. The site fetches nothing at runtime yet; reading hubs directly with a bundled fallback was decided on 2026-12-11 |
+| Website releases | A build-and-release pipeline like 5chan's | Not built. Release v0.1.0 has no attached files, and the site is deployed only to Vercel from `master` |
 | Run reports and browser posting | A Bitsocial connection in the browser | pkc-js runs in the browser, as 5chan and Seedit use it, or through a compatible RPC |
 | Publishing without a node | Hosted author communities ([BSIP-14](https://bsips.bitsocial.net/bsip-14)) on a public RPC | Implemented in pkc-js; no hosted provider offers them yet |
 | Names, tips | `.bso` names ([BSIP-13](https://bsips.bitsocial.net/bsip-13)), Bitsocial Chain | Deferred. Publishers work as bare keys until then |

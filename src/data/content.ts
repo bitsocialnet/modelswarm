@@ -157,7 +157,7 @@ export const STEPS: Step[] = [
   },
   {
     title: 'Mirror hub and live catalogue',
-    body: 'A bot lists popular Hugging Face models so the catalogue starts full. Seeders add mirror records. Search and model pages go live.',
+    body: 'A bot lists popular Hugging Face models so the catalogue starts full. Seeders add mirror records. Search and model pages go live, read straight from the hubs, and each release ships the site for anyone to host.',
     estimate: '3–4 weeks',
   },
   {
