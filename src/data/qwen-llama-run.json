@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-11",
+  "releaseCid": "QmcPamZL9ay3ExRPuCEjermJajQvVLji7pt99ACfYzRUG8",
+  "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "hardware": "Apple M3 Max · 48 GiB unified memory",
+  "os": "macOS 27.0.1",
+  "build": "b13171",
+  "command": "llama-completion --offline -m qwen2.5-0.5b-instruct-q4_k_m.gguf -c 2048 -n 64 --temp 0 --single-turn -p \"Which planet is the largest in our solar system? Answer in one sentence.\"",
+  "response": "The planet that is the largest in our solar system is Jupiter.",
+  "generationSteps": 13,
+  "generationMs": 55.27,
+  "generationTokensPerSecond": 235.21,
+  "maxResidentBytes": 676052992
+}

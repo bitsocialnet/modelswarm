@@ -77,7 +77,7 @@ Estimate: 2 to 3 weeks. Blocked by: hosted profile support on Forge RPC.
 |---|---|---|
 | One-line install | A PyPI name and libtorrent wheels | The package is `modelswarm-cli`, free on PyPI; `modelswarm` is taken. libtorrent 2.1.1 has wheels for CPython 3.9–3.13 on all three platforms, none for 3.14 |
 | `pull owner/repo` | Hugging Face metadata and file hashes | The endpoint's verified upstream fallback already reads them |
-| Runtime hand-off | How Ollama, LM Studio and llama.cpp import local files | Untested |
+| Runtime hand-off | How Ollama, LM Studio and llama.cpp import local files | [Manual offline inference with the signed Qwen GGUF](https://modelswarm.org/release.html#run) tested in llama.cpp. Automatic hand-off and the other runtimes remain untested |
 | Mirror hub | Communities ([BSIP-3](https://bsips.bitsocial.net/bsip-3)) at the size of thousands of listings | Implemented in pkc-js; measured only to 2,000 posts |
 | Live catalogue | A Bitsocial connection in the browser. Full-text search can also use an indexer that parses manifests and listings; without one, the page filters the followed hubs' listings locally | pkc-js runs in the browser, as 5chan and Seedit use it. `bitsocial-indexer` exists without manifest parsing. The site fetches nothing at runtime yet; reading hubs directly with a bundled fallback was decided on 2026-12-11 |
 | Website releases | A build-and-release pipeline like 5chan's | Not built. Release v0.1.0 has no attached files, and the site is deployed only to Vercel from `master` |

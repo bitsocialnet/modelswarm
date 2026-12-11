@@ -10,14 +10,15 @@ import { Footer } from './sections/footer';
 import { SplitDownload } from './components/split-download/split-download';
 import { ArrowRightIcon, CheckIcon, FileIcon, KeyIcon } from './components/icons/icons';
 import { formatBytes } from './data/catalogue';
-import { DiscussionPlanned, RunReportsPlanned } from './components/side-box/side-box';
+import { DiscussionPlanned } from './components/side-box/side-box';
 import release from './data/demo-release.json';
+import run from './data/qwen-llama-run.json';
 import styles from './model-page.module.css';
 
-const command = `cli/.venv/bin/modelswarm pull '${release.release_uri}' \\
+const pullCommand = `cli/.venv/bin/modelswarm pull '${release.release_uri}' \\
   --peer ${release.peer} --no-discovery`;
 
-function Release() {
+function CommandBlock({ command, label, copyLabel }: { command: string; label: string; copyLabel: string }) {
   const [copyStatus, setCopyStatus] = useState('');
 
   async function copyCommand() {
@@ -29,6 +30,29 @@ function Release() {
     }
   }
 
+  return (
+    <>
+      <div className={styles.terminal}>
+        <div className={styles.termBar}>
+          <span>{label}</span>
+          <button type='button' className='button button-small' onClick={() => void copyCommand()}>
+            {copyLabel}
+          </button>
+        </div>
+        <pre aria-label={label}>
+          <code>{command}</code>
+        </pre>
+      </div>
+      <p className={styles.copyStatus} role='status'>
+        {copyStatus}
+      </p>
+    </>
+  );
+}
+
+const hasMeasuredRun = release.release_cid === run.releaseCid && release.weights.sha256 === run.sha256;
+
+function Release() {
   return (
     <>
       <a className='skip' href='#main'>
@@ -64,6 +88,12 @@ function Release() {
           </div>
           <p className={styles.downloadHelp}>
             Open the .torrent in a BitTorrent v2 client such as qBittorrent with libtorrent 2.x. <a href={demoModel.modelCard}>Upstream model card</a>
+            {hasMeasuredRun && (
+              <>
+                {' '}
+                · <a href='#run'>Run with llama.cpp</a>
+              </>
+            )}
           </p>
         </header>
 
@@ -84,26 +114,54 @@ function Release() {
               </ul>
             </section>
 
+            {hasMeasuredRun && (
+              <section className={styles.section} aria-labelledby='run'>
+                <h2 id='run'>Run with llama.cpp</h2>
+                <p>
+                  Install <a href={`https://github.com/ggml-org/llama.cpp/releases/tag/${run.build}`}>llama.cpp {run.build}</a> and put <code>llama-completion</code> on
+                  your PATH. Open a terminal in the folder containing the downloaded GGUF, or in the <code>snapshot</code> directory printed by ModelSwarm. You can now
+                  disconnect from the network.
+                </p>
+                <CommandBlock command={run.command} label='Offline inference command' copyLabel='Copy run command' />
+                <h3 id='run-report'>Offline run report</h3>
+                <p>
+                  On <time dateTime={run.date}>{run.date}</time>, the public BitTorrent peer supplied this GGUF. We checked its SHA-256 against the publisher’s signed
+                  manifest. macOS blocked all network access for llama.cpp during inference.
+                </p>
+                <blockquote aria-label="Qwen’s answer">{run.response}</blockquote>
+                <dl className={styles.facts}>
+                  <div>
+                    <dt>Hardware</dt>
+                    <dd>{run.hardware}</dd>
+                  </div>
+                  <div>
+                    <dt>Runtime</dt>
+                    <dd>
+                      llama.cpp {run.build} · {run.os}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Generation speed</dt>
+                    <dd>
+                      {run.generationTokensPerSecond} tokens/s ({run.generationSteps} decode steps in {run.generationMs} ms)
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Peak resident memory</dt>
+                    <dd>{Math.round(run.maxResidentBytes / 1024 ** 2)} MiB</dd>
+                  </div>
+                </dl>
+              </section>
+            )}
+
             <section className={styles.section} aria-labelledby='download'>
               <h2 id='download'>Verify and download with the CLI</h2>
               <p>
-                Set up the CLI, Node bridge and your own reader node using the <a href={doc('cli/demo/README.md#pull-from-the-public-seeder')}>signed demo instructions</a>.
-                Then run this command using that node's RPC connection. The CLI verifies the signed announcement and prints the local snapshot path.
+                Set up the CLI, Node bridge and your own reader node using the{' '}
+                <a href={doc('cli/demo/README.md#pull-from-the-public-seeder')}>signed demo instructions</a>. Then run this command using that node's RPC connection. The
+                CLI verifies the signed announcement and prints the local snapshot path.
               </p>
-              <div className={styles.terminal}>
-                <div className={styles.termBar}>
-                  <span>~/modelswarm</span>
-                  <button type='button' className='button button-small' onClick={() => void copyCommand()}>
-                    Copy command
-                  </button>
-                </div>
-                <pre aria-label='Signed release pull command'>
-                  <code>{command}</code>
-                </pre>
-              </div>
-              <p className={styles.copyStatus} role='status'>
-                {copyStatus}
-              </p>
+              <CommandBlock command={pullCommand} label='Signed release pull command' copyLabel='Copy pull command' />
               <p>
                 On a slower connection, add <code>--timeout 900</code>. Rerun the pull to resume from the saved checkpoint.
               </p>
@@ -169,7 +227,6 @@ function Release() {
                 </a>
               </div>
             </aside>
-            <RunReportsPlanned id='reports-title' lead="How this release ran on people's machines, signed by whoever ran it and tied to the GGUF's pieces root:" />
             <DiscussionPlanned id='discussion-title' />
           </div>
         </div>

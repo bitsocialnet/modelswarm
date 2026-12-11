@@ -92,7 +92,7 @@ directory = snapshot_download(
 )
 ```
 
-Consumers can also use the returned snapshot directory directly; a GGUF consumer uses the file path inside it. Offline `snapshot_download` and `hf_hub_download` were tested with huggingface_hub 2.4.0. Transformers and llama.cpp inference were not executed. For online SDK downloads through `HF_ENDPOINT`, see [serve setup and limitations](ENDPOINT.md).
+Consumers can also use the returned snapshot directory directly; a GGUF consumer uses the file path inside it. Offline `snapshot_download` and `hf_hub_download` were tested with huggingface_hub 2.4.0. The [Qwen run report](https://modelswarm.org/release.html#run) shows offline inference with llama.cpp from the verified GGUF. Transformers inference remains untested. For online SDK downloads through `HF_ENDPOINT`, see [serve setup and limitations](ENDPOINT.md).
 
 The selected cache root's parent path is resolved, so system aliases such as `/tmp` and `/var` can contain a cache. The cache root itself and its internal directories must be real directories; symlinks there, foreign snapshot entries and corrupt existing blobs are rejected. The cache assumes local directories are controlled by the current user, not concurrently writable by an attacker. Staging and cache publication may temporarily require roughly twice the payload size; staging is currently retained for recovery and reuse.
 
