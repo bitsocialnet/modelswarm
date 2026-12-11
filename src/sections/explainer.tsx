@@ -17,11 +17,6 @@ const POINTS = [
     body: 'This catalogue is one of many possible. Anyone can host one from the same torrents and hubs, and the swarms are the same ones Pirate Face uses.',
     link: { label: 'Run your own catalogue', href: doc('catalogue/README.md') },
   },
-  {
-    title: 'Publish yours',
-    body: 'Sign a release from your own profile with the CLI: no Hugging Face account, nobody to ask. Publishing without running a node comes later.',
-    link: { label: 'Publishing guide', href: doc('cli/RELEASES.md#create-and-publish') },
-  },
 ];
 
 export function Explainer() {

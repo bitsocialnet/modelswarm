@@ -2,7 +2,7 @@
 
 These rules apply to `src/**`, the site for modelswarm.org. Follow the repo-root `AGENTS.md` first.
 
-- The home page leads with the catalogue: a model search, the most seeded models and a short explanation, then the roadmap and FAQ. Engineering sections live on `how.html`. Every imported torrent has a page at `model.html?m=owner/repo`; the signed demo keeps `release.html`.
+- The home page leads with the catalogue: a model search beside the featured signed release, then the most seeded models, a section for model authors, a short explanation and the FAQ. Engineering sections, the roadmap and the open questions live on `how.html`. Every imported torrent has a page at `model.html?m=owner/repo`; the signed demo keeps `release.html`.
 - Show only data the bundle holds. Run reports, discussion and other planned features appear as planned, never with example values, until real data exists.
 - The site summarises the root design docs. Its words live in `data/content.ts` and in the section components under `sections/`; when a doc changes a claim the page repeats, change the page in the same commit, and never state anything the docs do not.
 - Colours and fonts come from the tokens at the top of `index.css`: an acid lime accent on graphite, Oxanium for headings and the wordmark, Red Hat Mono for everything else. The accent marks a verified piece everywhere, so do not use it for decoration. Derive tints with `color-mix()` from the tokens instead of adding literal colours.

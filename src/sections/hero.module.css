@@ -3,8 +3,26 @@
   padding-bottom: 2.75rem;
 }
 
+/* Copy beside the featured release, then the search across the full width. Narrow screens put the
+   search before the release, since searching is what most visitors came to do. */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem);
+  grid-template-areas:
+    'copy featured'
+    'search search'
+    'quick quick';
+  column-gap: 3.5rem;
+  align-items: end;
+}
+
+.copy {
+  grid-area: copy;
+  min-width: 0;
+}
+
 .title {
-  max-width: 30ch;
+  max-width: 22ch;
   font-size: clamp(2.1rem, 4.2vw, 3.25rem);
   font-weight: 700;
   line-height: 1.06;
@@ -17,16 +35,91 @@
 
 .lede {
   margin-top: 1.25rem;
-  max-width: 62ch;
+  max-width: 54ch;
   color: var(--dim);
   font-size: 1rem;
+  line-height: 1.7;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  font-size: 0.875rem;
+}
+
+.note svg {
+  flex: none;
+  color: var(--dim);
+}
+
+.featured {
+  grid-area: featured;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.publisher {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.publisher > div {
+  min-width: 0;
+}
+
+.publisher h2 {
+  font-size: 1.2rem;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.publisher h2 a {
+  text-decoration: none;
+}
+
+.publisher h2 a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+}
+
+.publisher p {
+  margin-top: 0.15rem;
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.featuredNote {
+  color: var(--dim);
+  font-size: 0.8125rem;
+  line-height: 1.6;
 }
 
 .search {
-  margin-top: 2.25rem;
+  grid-area: search;
+  margin-top: 2.5rem;
 }
 
 .quick {
+  grid-area: quick;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -53,6 +146,22 @@
   color: var(--text);
 }
 
+@media (max-width: 60rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'copy'
+      'search'
+      'quick'
+      'featured';
+  }
+
+  .featured {
+    margin-top: 2rem;
+    max-width: 30rem;
+  }
+}
+
 @media (max-width: 40rem) {
   .hero {
     padding-top: 2.5rem;
@@ -65,5 +174,9 @@
 
   .search {
     margin-top: 1.75rem;
+  }
+
+  .featured {
+    padding: 1rem;
   }
 }
