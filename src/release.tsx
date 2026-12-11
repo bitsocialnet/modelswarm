@@ -158,8 +158,8 @@ function Release() {
               <h2 id='download'>Verify and download with the CLI</h2>
               <p>
                 Set up the CLI, Node bridge and your own reader node using the{' '}
-                <a href={doc('cli/demo/README.md#pull-from-the-public-seeder')}>signed demo instructions</a>. Then run this command using that node's RPC connection. The
-                CLI verifies the signed announcement and prints the local snapshot path.
+                <a href={doc('cli/demo/README.md#pull-from-the-public-seeder')}>signed demo instructions</a>. From the ModelSwarm repository root, run this command using
+                that node's RPC connection. The CLI verifies the signed announcement and prints the local snapshot path.
               </p>
               <CommandBlock command={pullCommand} label='Signed release pull command' copyLabel='Copy pull command' />
               <p>
