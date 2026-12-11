@@ -1,6 +1,7 @@
 import PKC from '@pkcprotocol/pkc-js';
 import { Buffer } from 'buffer';
 import { CID } from 'multiformats/cid';
+import { maxDiscussionReplies, type DiscussionSnapshot } from './discussion-snapshot';
 import {
   DiscussionError,
   validateTarget,
@@ -12,7 +13,7 @@ import {
 } from './discussion-client-protocol';
 
 export type { DiscussionReply, DiscussionTarget } from './discussion-client-protocol';
-export type DiscussionSnapshot = { replies: DiscussionReply[]; truncated: boolean };
+export type { DiscussionSnapshot } from './discussion-snapshot';
 export type DiscussionChallenge = { prompts: string[] };
 export type DiscussionOptions = { signal?: AbortSignal };
 export type DiscussionReplyOptions = DiscussionOptions & {
@@ -285,14 +286,14 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
         let next = thread.replies.pageCids.new;
         let truncated = false;
         for (let count = 0; page || next; count++) {
-          if (count >= 4 || seen.size >= 100 || replies.length >= 32) {
+          if (count >= 4 || seen.size >= 100 || replies.length >= maxDiscussionReplies) {
             truncated = true;
             break;
           }
           page ??= await bounded(thread.replies.getPage({ cid: next }), signal, readTimeout);
           for (const candidate of page.comments) {
             if (seen.has(candidate.cid)) continue;
-            if (seen.size >= 100 || replies.length >= 32) {
+            if (seen.size >= 100 || replies.length >= maxDiscussionReplies) {
               truncated = true;
               break;
             }

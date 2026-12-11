@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { loadReleaseDiscussions } from '../../data/catalogue';
 import type { ReleaseDiscussionSnapshot } from '../../data/catalogue';
-import type { DiscussionClient, DiscussionSnapshot, DiscussionTarget } from '../../lib/discussion-client';
+import type { DiscussionClient, DiscussionTarget } from '../../lib/discussion-client';
+import { prependPublishedReply, type DiscussionSnapshot } from '../../lib/discussion-snapshot';
 import { DiscussionThread } from './discussion-thread';
 import { DiscussionConnection } from './discussion-connection';
 import type { DiscussionPhase } from './discussion-connection';
@@ -336,7 +337,7 @@ function DiscussionWorkspace({
           }),
       });
       if (generation.current !== current) return false;
-      setLive((previous) => (previous ? { ...previous, replies: [...previous.replies.filter((item) => item.cid !== reply.cid), reply] } : previous));
+      setLive((previous) => (previous ? prependPublishedReply(previous, reply) : previous));
       setStatus(kind === 'report' ? 'Run report published and read back with its signature verified.' : 'Reply published and read back with its signature verified.');
       return true;
     } catch (cause) {
