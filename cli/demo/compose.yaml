@@ -1,7 +1,7 @@
 name: modelswarm-demo
 services:
   kubo:
-    image: ipfs/kubo:v0.43.1
+    image: ipfs/kubo:v0.43.2
     restart: unless-stopped
     environment:
       IPFS_PROFILE: server
