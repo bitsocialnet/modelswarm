@@ -14,7 +14,7 @@ The order follows what users need first: an install that works, then any model t
 - [x] [Local Hugging Face endpoint](cli/ENDPOINT.md): `serve`/`HF_ENDPOINT`, registered manifests, verified public upstream fallback and real SDK end-to-end downloads with `huggingface_hub` 2.4.0 (2026-11-13). See [evidence and remaining scope](cli/ENDPOINT-EVALUATION.md).
 - [x] [Signed publisher releases](cli/RELEASES.md): `keygen`, `profile-init`, `profile-start`, `profile-renew` and `publish` on an operator-controlled PKC node; `pull pkc://…` and `serve --release` verify signatures before downloading. Profiles survive restarts and hard kills, and a reader on a second machine pulled a signed 491 MB model from the first. See the [release evaluation](cli/RELEASES-EVALUATION.md) and [persistence evaluation](cli/PERSISTENCE-EVALUATION.md).
 - [x] A [public demo publisher and release](https://modelswarm.org/release.html) serving Qwen2.5-0.5B-Instruct GGUF under Apache-2.0, with a BitTorrent v2 download discovered by DHT and a pinned HTTPS fallback. A separate reader verified the signed release and downloaded both files from a public BitTorrent peer.
-- [x] A [self-hostable static catalogue](catalogue/README.md) with the signed demo, starter picks, grouped variants, and search by name, format and size. The bundled 104-model preview keeps the original public torrent infohashes.
+- [x] A [self-hostable static catalogue](catalogue/README.md) with the signed demo, starter picks, grouped variants, and search by name, format and size. The bundled 104-model preview keeps the original public torrent infohashes. A self-hosted mirror can also verify individual torrent variants against the weekly export.
 - [x] Crossposts and replies from the community CLI. An operator can export signed releases and replies from selected Bitsocial communities and rebuild a static catalogue.
 
 The CLI is a working prototype, not a product: it installs only from source and was tested on macOS arm64 and Linux x86-64.
@@ -40,6 +40,7 @@ After this milestone the tool is useful to one person with no publishers and no 
 
 ### 3. Mirror hub and live catalogue
 
+- [ ] Finish classifying the weekly export and bundle the full public snapshot.
 - [ ] **Measure community size first.** Extend the seeded-board benchmark in `pkc-js-benchmarks` beyond its current 2,000 posts to the size of the mirror hub: thousands of listings with replies. Record load time for a reader and CPU, disk and memory for the operator. The result sets how many models the bot lists. Answers [open-questions.md](open-questions.md#scale).
 - [ ] A mirror-hub bot that lists popular public, ungated Hugging Face models with a pinned revision, license, files, sizes and Hugging Face's hashes, and updates listings on new revisions. Its code is public so that others can run their own. See [the mirror hub](how-it-could-work.md#the-mirror-hub).
 - [ ] Seeding after `pull` exits, with a ratio cap. Today the CLI uploads only while it runs.
