@@ -29,7 +29,6 @@ def main():
         "dht_announce_interval": 120,
         "listen_interfaces": f"0.0.0.0:{args.port}",
         "upload_rate_limit": 8 * 1024 * 1024,
-        "connections_limit": 32,
     })
     if session.listen_port() != args.port:
         raise RuntimeError("Seeder could not bind the requested port")
