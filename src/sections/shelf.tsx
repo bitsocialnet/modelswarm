@@ -28,11 +28,10 @@ export function Shelf() {
           <LoadedList />
         </Suspense>
       </section>
-      <aside className={styles.side} aria-label='Models that need seeders'>
-        <Suspense fallback={null}>
-          <NeedsSeeders />
-        </Suspense>
-      </aside>
+      {/* Holds the side column while the index loads; NeedsSeeders renders the aside only when it has models to list. */}
+      <Suspense fallback={<div className={styles.side} aria-hidden='true' />}>
+        <NeedsSeeders />
+      </Suspense>
     </div>
   );
 }
@@ -131,16 +130,18 @@ function NeedsSeeders() {
     : [];
   if (!low.length) return null;
   return (
-    <SideBox id='needs-title' title='Needs seeders'>
-      <p>Already have these files? Open the magnet in your torrent client and keep seeding.</p>
-      <ul className={styles.needs}>
-        {low.map((model) => (
-          <li key={model.id}>
-            <a href={modelPage(model) ?? undefined}>{model.name}</a>
-            <span data-none={model.seeders === 0}>{formatSeeders(model.seeders)}</span>
-          </li>
-        ))}
-      </ul>
-    </SideBox>
+    <aside className={styles.side} aria-label='Models that need seeders'>
+      <SideBox id='needs-title' title='Needs seeders'>
+        <p>Already have these files? Open the magnet in your torrent client and keep seeding.</p>
+        <ul className={styles.needs}>
+          {low.map((model) => (
+            <li key={model.id}>
+              <a href={modelPage(model) ?? undefined}>{model.name}</a>
+              <span data-none={model.seeders === 0}>{formatSeeders(model.seeders)}</span>
+            </li>
+          ))}
+        </ul>
+      </SideBox>
+    </aside>
   );
 }

@@ -147,6 +147,11 @@
   margin-top: 1.4rem;
 }
 
+/* No side column when there is nothing to list in it: the index failed to load or no model is short of seeders. */
+.shelf:not(:has(> .side)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .side {
   display: flex;
   flex-direction: column;
