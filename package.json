@@ -31,6 +31,7 @@
     "@noble/hashes": "2.5.0",
     "@pkcprotocol/pkc-js": "0.0.174",
     "@wllama/wllama": "4.0.0",
+    "@wllama/wllama-compat": "4.0.0",
     "assert": "2.1.0",
     "buffer": "6.0.3",
     "cborg": "4.5.8",

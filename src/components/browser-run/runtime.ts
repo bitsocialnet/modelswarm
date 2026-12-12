@@ -1,12 +1,13 @@
 import { Wllama, type ResultTimings } from '@wllama/wllama';
 import wasmUrl from '@wllama/wllama/esm/wasm/wllama.wasm?url';
+import compatibilityUrl from '@wllama/wllama-compat/wasm/wllama.wasm?url';
 import { browserReport } from '../../lib/browser-run';
 
 export async function loadQwen(weights: Blob, signal: AbortSignal) {
   signal.throwIfAborted();
   const model = new Wllama({ default: wasmUrl }, { suppressNativeLog: true });
-  // The compatibility fallback fetches a second runtime from a public CDN.
-  model.setCompat(null);
+  // Safari needs a different WASM build. Both versions stay on this host.
+  model.setCompat({ wasm: compatibilityUrl });
   const unload = () => void model.exit().catch(() => {});
   signal.addEventListener('abort', unload, { once: true });
   try {
