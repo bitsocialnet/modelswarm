@@ -21,6 +21,7 @@ export class Runner {
   private closing?: Promise<void>;
   private task?: ChildProcess;
   private seeder?: ChildProcess;
+  private seedError?: string;
   private readonly native: string;
   private readonly cache: string;
   private readonly update: (state: DesktopState) => void;
@@ -37,7 +38,11 @@ export class Runner {
   }
 
   subscribe() {
-    if (!this.closing) this.update(this.state);
+    if (this.closing) return;
+    // Seeding outlives navigation. Surface its failure only on Qwen and
+    // never replace an error from the foreground model operation.
+    const { id, error } = this.state;
+    this.update(id === 'demo' && this.seedError && !error ? { ...this.state, error: this.seedError } : this.state);
   }
 
   dispatch(request: DesktopAction) {
@@ -88,7 +93,8 @@ export class Runner {
           this.change({ seed: 'stopping' });
           this.seeder.kill();
         } else if (request.enabled && !this.seeder && this.state.id === 'demo' && this.state.phase === 'ready') {
-          this.change({ seed: 'starting', uploaded: 0, error: undefined });
+          this.seedError = undefined;
+          this.change({ seed: 'starting', uploaded: 0 });
           this.start('seed');
         }
     }
@@ -128,7 +134,7 @@ export class Runner {
 
   private change(next: Partial<DesktopState>) {
     this.state = { ...this.state, ...next };
-    this.update(this.state);
+    this.subscribe();
   }
 
   private start(operation: Operation, prompt = '') {
@@ -189,7 +195,8 @@ export class Runner {
       if (operation === 'seed') {
         this.seeder = undefined;
         const stopped = this.state.seed === 'stopping';
-        this.change(stopped ? { seed: 'off' } : { seed: 'off', error: 'Could not seed Qwen. Check the connection and try again.' });
+        this.seedError = stopped ? undefined : 'Could not seed Qwen. Check the connection and try again.';
+        this.change({ seed: 'off' });
         if (!stopped && !this.task && this.state.id === 'demo' && this.state.phase === 'ready') {
           this.change({ phase: 'checking' });
           this.start('status');

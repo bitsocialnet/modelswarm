@@ -6,7 +6,7 @@ const { join } = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
 const { Runner } = require('../build/app/runner.js');
 
-test('closing a seed waits for exit and never starts another worker', async () => {
+async function withSeed(check) {
   const dir = mkdtempSync(join(tmpdir(), 'modelswarm-shutdown-'));
   const bin = join(dir, 'python/bin');
   mkdirSync(bin, { recursive: true });
@@ -18,7 +18,7 @@ const log=msg=>require('node:fs').appendFileSync('operations',msg+'\\n');
 log(op);
 if(op==='status') console.log(JSON.stringify({event:'status',phase:'ready'}));
 if(op==='seed'){
-  setInterval(()=>{},1000);
+  setInterval(()=>{if(require('node:fs').existsSync('fail-seed'))process.exit(1)},10);
   process.once('SIGTERM',()=>setTimeout(()=>{log('stopped');process.exit(0)},50));
   console.log(JSON.stringify({event:'seed',uploaded:0}));
 }`,
@@ -40,11 +40,31 @@ if(op==='seed'){
     await until(() => state.phase === 'ready');
     runner.dispatch({ action: 'seed', enabled: true });
     await until(() => state.seed === 'on');
-    await runner.close();
-    await wait(100);
-    assert.equal(readFileSync(join(dir, 'operations'), 'utf8'), 'status\nseed\nstopped\n');
+    await check({ runner, dir, until, current: () => state });
   } finally {
     await runner.close();
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}
+
+test('closing a seed waits for exit and never starts another worker', () =>
+  withSeed(async ({ runner, dir }) => {
+    await runner.close();
+    await wait(100);
+    assert.equal(readFileSync(join(dir, 'operations'), 'utf8'), 'status\nseed\nstopped\n');
+  }));
+
+test('a background Qwen seeder failure preserves another model’s error', () =>
+  withSeed(async ({ runner, dir, until, current }) => {
+    const id = 'b'.repeat(64);
+    runner.dispatch({ action: 'select', id });
+    await until(() => current().id === id && current().error);
+    const error = current().error;
+    assert.equal(current().seed, 'on');
+    writeFileSync(join(dir, 'fail-seed'), '');
+    await until(() => current().seed === 'off');
+    assert.equal(current().error, error);
+    runner.dispatch({ action: 'select', id: 'demo' });
+    await until(() => current().phase === 'ready');
+    assert.match(current().error, /seed Qwen/);
+  }));
