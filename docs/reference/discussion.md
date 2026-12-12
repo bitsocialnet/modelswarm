@@ -1,0 +1,41 @@
+# Bitsocial discussion and run reports
+
+Open **Run reports** on the signed Qwen release at `#/release#run-reports`. The [bundled discussion](../../src/data/qwen-thread.json) gives every mirror an initial copy. The app waits for you to choose **Check live replies** before requesting updates. Public peers can see your IP address when you connect. Anyone serving the same release and hub crosspost can show the same conversation.
+
+## Share a result
+
+1. Run Qwen in the browser or desktop app and choose to review the result. You can also choose **Report a run** and enter observations from another runtime.
+2. Check the hardware, runtime and outcome. Add any context length, speeds, peak memory or notes you want to share. Leave unknown values blank. A failure report needs no benchmark numbers.
+3. **Save on this device** keeps one report for this file in local storage. You can save offline.
+4. To share the report, choose **Check live replies**. If you have a saved identity, check the full public address shown above the form. **Publish run report** signs the report locally and sends it to the public thread. The runner leaves your prompt and answer out of the report.
+
+Choosing Publish creates a signing key if this site has none. If another tab changes the key, publishing stops. Reopen the form to check the address before trying again. The key and saved run are specific to the app or browser profile and site origin. Opening another mirror can show the same public replies while using a different local identity. Clearing site data can remove the only copy of your key. Forgetting a key or deleting a saved run leaves public posts in place.
+
+### IPFS and IPNS mirrors
+
+A path such as `gateway.example/ipfs/CID/` or `gateway.example/ipns/name/` can share browser storage with other sites on that gateway. You can run Qwen, review results and check live replies there. The app keeps drafts in memory until you leave the page and disables signing, key access and key imports. To publish, use a trusted dedicated origin, the desktop app or a gateway with an isolated subdomain such as `CID.ipfs.gateway.example`.
+
+## What gets checked
+
+The hub hosts a crosspost of the publisher's signed release. The [client](../../src/lib/discussion-client.ts) checks that it contains the selected release CID and publisher. It verifies the bytes, CID, Ed25519 signature, author and parent of each live reply. A run report must also match the file’s SHA-256, BitTorrent v2 pieces root and quantization. Unrecognized text stays a regular reply. A signature identifies the author’s key. Measurements and hardware claims remain self-reported.
+
+The client scans up to 32 direct replies. A partial scan is labelled. **Refresh** checks again. A hub can moderate posts and a node can return an incomplete view. A saved copy reflects the last export. If a publication times out after sending, refresh before retrying to avoid a duplicate.
+
+## Mirror or host a thread
+
+Follow the [catalogue instructions](../../catalogue/README.md#open-the-qwen-discussion-in-the-browser) to export a public thread or preview a private one. The exporter verifies the release and crosspost and refuses an incomplete public scan. It writes the public selectors, observation time and verified replies. It never needs an RPC URL or signing key in the static site.
+
+The default connection uses PKC’s browser libp2p client. It requests public peer addresses through `delegated-ipfs.dev` and retrieves records over IPFS. Router and gateway operators can see requests. Direct peers can see the connecting IP address. A gateway read from `ipfs.filebase.io` can verify signatures if direct connections fail. Publishing requires a peer connection or a compatible PKC node selected in **Discussion settings**. A custom node replaces public discovery for that connection.
+
+For direct browser posting, keep a peer online that serves the release crosspost and replies, participates in the hub’s pubsub topic and publishes IPNS updates over pubsub. Advertise browser-compatible WebTransport or secure WebSocket addresses through the public router. The web client checks current certificate hashes from the peer addresses. When you change WebTransport hosts or ports, update the [dial filter](../../src/lib/discussion-client.ts), the host’s [content security policy](../../vercel.json) and the [transport test](../../scripts/__tests__/discussion-identity.node-test.ts) together. Keep Kubo administration and write credentials private.
+
+## Check a mirror without posting
+
+Open the release in a fresh browser profile over HTTPS or localhost. Verify that the saved reports load without peer or gateway requests. Choose **Check live replies**. A successful live connection shows **Signatures checked** with **Reply** and **Refresh**. A read-only gateway result identifies the gateway mode and offers another attempt. To test the bundled copy, block external connections while serving the build from localhost. Save a local report, reload the site from the same origin and confirm that **Review saved run** restores it. Neither reading nor saving a local run creates a signing key.
+
+Run the focused checks from the repository root with the [CLI environment](../../cli/README.md) installed.
+
+```sh
+node --test --test-concurrency=1 scripts/__tests__/discussion*.node-test.ts scripts/__tests__/run-report.node-test.ts
+PYTHONPATH=.:cli/src:cli/tests cli/.venv/bin/python -m unittest test_community_catalogue.CommunityExportTests
+```

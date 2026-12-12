@@ -2,31 +2,25 @@
 
 # ModelSwarm
 
-**Find, discuss and download open-weight AI models, peer to peer.** Publish a model without a Hugging Face account and without anyone's permission. No company owns ModelSwarm or can shut it down.
-
-The name comes from BitTorrent swarms: people downloading a model can share its pieces with each other, and a model stays available for as long as someone seeds it.
-
-> **Status.** Early and experimental. Today you can browse a [catalogue](https://modelswarm.org/catalogue.html) of model torrents, download them in any BitTorrent client, and verify a signed demo release with the [command-line tool](cli/README.md). Much of what follows is planned, and each item says so. See the [roadmap](roadmap.md).
-
-## What You Can Do
-
-- **Find models.** Search by name, format and size. The bundled preview includes 104 public model torrents and one signed release. You can [build a local catalogue](catalogue/README.md#refresh-the-pirate-face-mirror) from a Pirate Face export and browse it offline. *Planned:* a mirror hub where a bot lists popular Hugging Face models, so the catalogue starts full, and a live catalogue that shows new releases as they are posted.
-- **Download them from the swarm.** Open a magnet or a `.torrent` in any BitTorrent client, or use `modelswarm pull`, which checks every piece against the publisher's signed release as it arrives. Torrents keep the same infohashes as [Pirate Face](https://pirateface.co/), so you share seeders with its users. *Planned:* `modelswarm pull owner/repo` for any public model on Hugging Face, and a hand-off to Ollama, LM Studio and llama.cpp.
-- **Talk about them.** Every model gets a discussion: model cards, benchmarks, fine-tune requests, license debates and "does this run on my machine". Discussion happens in hubs, communities that anyone can start, each with its own rules. On the signed Qwen demo page, connect to your Bitsocial node to read a hub’s thread and post a signed reply. Other releases support replies through the [community CLI](catalogue/README.md#publish-and-discuss-in-a-community).
-- **Share run reports.** In a hub thread for the signed Qwen demo, report your hardware, runtime and verdict. You can include context length, speed and peak memory. Your key signs the report, and the page matches it to the exact GGUF by both file hashes. Hardware matching and reports on other model pages are planned.
-- **Publish a model.** Sign releases with a key you hold, from your own profile. You need no Hugging Face account and nobody's approval. A hub can choose not to feature your release, but nobody can delete it from your profile. Today publishing needs your own Bitsocial node. *Planned:* hosted profiles, and `modelswarm publish --from-hf owner/repo` to publish a model you already uploaded to Hugging Face.
-- **Get paid for your models.** *Planned.* Releases carry sponsor links, such as GitHub Sponsors or Open Collective, from the first stable release format. Tips come later. Tip totals are never used to rank models.
-- **Keep models alive.** Seed what you download. A model with seeders stays available even if every website that listed it goes away.
+**Find open-weight AI models, run them locally and share what worked.** ModelSwarm takes its name from BitTorrent swarms. People who have a model can share its pieces with one another. Publishers can sign releases using a key they control, and different websites can show the same conversation.
 
 ## Getting Started
 
-1. Open the [catalogue](https://modelswarm.org/catalogue.html) and search for a model. Choose **Open in torrent client** or **Download .torrent**, then open it in a BitTorrent client such as qBittorrent or Transmission. The [signed Qwen demo](https://modelswarm.org/release.html) is a BitTorrent v2 torrent, which Transmission cannot open: use qBittorrent with libtorrent 2.x, or its direct HTTPS download.
-2. Leave the client seeding when the download finishes. If you already seed a model from Pirate Face, keep it running: the same infohash puts you in the same swarm.
-3. Load the file in the tool you run models with. For Qwen, follow the [tested offline llama.cpp command and run report](https://modelswarm.org/release.html#run). For LM Studio or Ollama, see their instructions for importing a local GGUF.
+1. [Try Qwen](https://modelswarm.org/#/release). Choose **Download & run** for the 491 MB GGUF, or select an existing copy. The browser verifies its SHA-256 and runs it locally on the CPU. A recent desktop browser with free memory works best. Your prompt and answer stay on your device.
+2. [Compare run reports](https://modelswarm.org/#/release#run-reports). Start with the saved results. Choose **Check live replies** for the public Bitsocial thread. Peers and network services may see your IP address. You can review your measurements and choose whether to publish. Only Qwen has this full flow today.
+3. [Find another model](https://modelswarm.org/#/models). Filter by download size and format. Choose one GGUF file or open a torrent with a compatible client. Check the license before sharing. The signed Qwen torrent requires BitTorrent v2 support, such as qBittorrent with libtorrent 2.x.
 
-### Verify a Signed Release From the Command Line
+## What You Can Do
 
-The CLI is not on PyPI yet; a one-line install is the next item on the [roadmap](roadmap.md). Until then, install it from source. This downloads and verifies Qwen2.5-0.5B-Instruct in Q4_K_M GGUF format (491 MB, Apache-2.0) from a pinned Hugging Face mirror, and needs Git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and at least 2 GB of free disk space. It needs no account or RPC connection.
+- **Select a file.** The bundled catalogue contains one signed Qwen release, twenty curated repositories with 53 single-file options, and 104 imported torrent records. Some entries share a model family. [Source matching](docs/reference/model-sources.md) preserves upstream authorship, revision and distinct swarms.
+- **Compare the same bytes.** A report names the file's SHA-256, BitTorrent pieces root and quantization. A verified signature identifies the key that made a claim. Check its hardware and settings before relying on the numbers. The two initial reports are project measurements. See [discussion](docs/reference/discussion.md).
+- **Keep a local copy.** The [Apple Silicon desktop alpha](desktop/README.md) bundles the site, libtorrent and llama.cpp. It supports resume, local inference and opt-in seeding of signed Qwen. The additional curated GGUF files use HTTPS. This is a source build. Public installers are pending.
+- **Sign a release.** The [CLI](cli/RELEASES.md) currently requires a publisher-operated Bitsocial node. A hub can crosspost the signed release and moderate its own thread. Readers and other hubs can choose different listings.
+- **Host a mirror.** Download the [static site archive](https://modelswarm.org/modelswarm.zip) and [checksum](https://modelswarm.org/modelswarm.zip.sha256). See [hosting and IPFS](docs/reference/mirrors.md). A copy includes saved reports. New replies require a reachable community and new downloads need peers or an HTTP source.
+
+## Verify a Signed Release From the Command Line
+
+Install the experimental CLI from source. This downloads and verifies Qwen2.5-0.5B-Instruct in Q4_K_M GGUF format (491 MB, Apache-2.0) from a pinned Hugging Face mirror, and needs Git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and at least 2 GB of free disk space. It needs no account or RPC connection.
 
 ```sh
 git clone https://github.com/bitsocialnet/modelswarm.git
@@ -43,15 +37,15 @@ On a terminal the CLI draws each piece as it is verified and ends with the verif
 
 Source installation has been verified on Apple Silicon macOS. See the [CLI guide](cli/README.md) for cache controls and [signed releases](cli/RELEASES.md) for publisher verification. [Upstream Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67).
 
-### Run Your Own Catalogue
+## Run Your Own Catalogue
 
-The website is a static app with no server, and modelswarm.org is only one copy of it. You can serve it from your own domain, from localhost or from an IPFS gateway, with the Bitsocial communities you choose. See the [self-hosting guide](catalogue/README.md). *Planned:* every release ships the built site as a zip, also published on IPFS under a `.eth` or `.bso` name.
+Serve the same files from any static host. To change the communities or catalogue data, follow the [self-hosting guide](catalogue/README.md) before rebuilding.
 
 ## FAQ
 
 ### Do I need an account?
 
-No. Downloading needs only a BitTorrent client. Publishing uses a local CLI key. The Qwen discussion also supports signing replies in your browser.
+No account is needed to browse, download or run Qwen. Posting uses a local signing key. Browser storage is separate for every origin, including mirrors.
 
 ### Is it free? Is there a token?
 
@@ -85,11 +79,11 @@ Use it: ModelSwarm can download from it. But one company holds the files, the li
 
 ### How is it different from Pirate Face?
 
-Pirate Face mirrors Hugging Face models as torrents, and it runs the list and the discussion on its own website. ModelSwarm keeps the same infohashes, so both share seeders, but nobody runs the list: publishers post releases in their own profiles, and discussion lives in communities that anyone can start. See the [comparison](how-it-could-work.md#compared-with-other-projects).
+Pirate Face supplies model torrents. ModelSwarm can reuse their magnets. Our experiment links an exact file to signed reports that different hosts can read. [OpenFace](https://github.com/openface-ai/openface) adds an archive and seeder network. See [how we compare](docs/pmf-plan.md#what-the-alternatives-do-well).
 
 ### Is a signed model safe to run?
 
-A signature proves who published a file and that it arrived unchanged, not that it is harmless. Safetensors and GGUF download normally. Pickle-based files and repositories that ship code are flagged and need an explicit confirmation. See [safety](how-it-could-work.md#safety).
+A signature connects a release to a key. A checksum tells you whether bytes match. Neither guarantees safety, and a third-party listing may carry no publisher signature. Verify the publisher, license and runtime. The [CLI](cli/README.md) restricts file types by default.
 
 ### Does it work with my tools?
 
@@ -97,13 +91,15 @@ Today the CLI runs a local endpoint for the Hugging Face Python library: set `HF
 
 ### Does it run models for me?
 
-No. ModelSwarm finds and delivers the files, and you run them with your own tools. There is no hosted inference.
+Qwen runs in the browser. The Mac alpha also runs supported GGUF files locally. There is no hosted inference.
 
 ### Is it a blockchain?
 
 No. Releases and discussion are signed [Bitsocial](https://bitsocial.net) posts, and the files are torrents.
 
 ## Learn More
+
+- [Product and adoption plan](docs/pmf-plan.md)
 
 - [how-it-could-work.md](how-it-could-work.md): why ModelSwarm exists, how it compares with other projects, how downloads are verified, safety defaults, hubs, the mirror hub, run reports, sponsor links and the local Hugging Face endpoint
 - [roadmap.md](roadmap.md): what gets built next, in order

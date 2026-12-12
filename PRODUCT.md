@@ -2,11 +2,11 @@
 
 <!-- impeccable:product-schema 1 -->
 
-Recorded 2026-12-07 from Tom's brief that refocused ModelSwarm on users, and from the README, how-it-could-work.md and roadmap.md written that day.
+Reviewed 12 December 2026. See the [product plan](docs/pmf-plan.md) for the audience, evidence and adoption targets.
 
 ## Platform
 
-web
+web and Apple Silicon desktop alpha
 
 ## Users
 
@@ -16,25 +16,22 @@ A second group is publishers: fine-tuners, quantizers and labs who release model
 
 ## Product Purpose
 
-Find, discuss and download open-weight AI models, peer to peer. Publish without a Hugging Face account and without anyone's permission. No company owns ModelSwarm or can shut it down. Success is a visitor finding a model, seeing from real run reports whether it fits their hardware, and downloading it from the swarm into the tool they already use.
+Help people choose a specific model file using real observations from similar machines. Make it easy to run locally and send a useful result to the publisher. Success means a person returns for another file or report and publishers link their own signed releases.
 
 ## Positioning
 
-Pirate Face and similar sites move model files over torrents but run the list and the discussion themselves. In ModelSwarm, releases are signed posts in each publisher's own profile, hubs are communities anyone can start, and every piece is checked against the publisher's signature as it arrives. It shares swarms with Pirate Face through the same infohashes.
+Use existing sources, including OpenFace, Pirate Face and Hugging Face. A file can occur in several distinct torrents. Check identities before associating a result. A publisher signs a release under their own key and communities can carry the same conversation across independently hosted clients.
 
 ## Operating Context
 
-- Downloads happen in a BitTorrent client or the `modelswarm` CLI; the browser finds, reads and discusses.
-- Models are large (hundreds of MB to hundreds of GB), in GGUF and safetensors, often in many quantizations of one base model.
-- The question people ask most is whether a model runs on their hardware, and how fast.
+People have limited disk, RAM, bandwidth and time. Start with a small working GGUF, an honest size, source options and a known run. Failed runs are useful. Large transfers need pause, recovery and clear upload consent. A portable site opens without the main origin. A new file still needs a source.
 
 ## Capabilities and Constraints
 
-- Today: a catalogue of 104 imported public torrents plus one signed Qwen release, torrent and HTTPS downloads, a CLI that verifies pieces, a local Hugging Face endpoint, CLI replies in hubs, and signed browser replies and hardware run reports on a hub’s crosspost of the signed Qwen release.
-- Planned, in order: one-line install; `pull owner/repo` for any Hugging Face model with a hand-off to Ollama, LM Studio and llama.cpp; a mirror hub where a bot lists popular Hugging Face models, and a live catalogue; run reports and browser discussion across the catalogue, with hardware matching; publishing without a node, with sponsor links.
-- Discussion is a core feature: model cards, benchmarks, fine-tune requests, license debates and "does this run on my machine". Run reports (hardware, runtime, quantization, tokens per second, memory, verdict; signed and tied to pieces roots) are the headline social feature, shown hardware-matched on model pages.
-- Tip totals are never used for ranking.
-- The site is a static app that anyone can host, and modelswarm.org is one copy. It will read hubs directly with pkc-js or an RPC provider the reader picks, use indexers only for search, and fall back to a bundled snapshot (decided 2026-12-11; see open-questions.md, Live Catalogue). The catalogue starts from bundled data. Qwen discussion can connect to a node on request.
+- A static React and Vite app uses strict TypeScript and hash routes. It bundles catalogue data and Qwen reports. Check live replies through browser peers, with a read-only gateway fallback and optional compatible RPC settings. Local keys and drafts belong to the current origin.
+- The browser runs the signed Qwen GGUF through WebAssembly. The Mac alpha bundles llama.cpp, verified HTTPS delivery, resume and opt-in Qwen torrents. Other curated files can be tried on the Mac. General archive magnets require an external client.
+- Separate signed releases from imports, self-reported numbers from verified file identity, and a local build from a distributable app. Never infer demand from the number of files or project tests. See the [roadmap](roadmap.md).
+- Money never affects ranking. Forge RPC is an optional default for hosted workflows. Preserve compatible provider choice and self-hosting.
 
 ## Brand Commitments
 
@@ -47,7 +44,7 @@ Pirate Face and similar sites move model files over torrents but run the list an
 
 - The signed Qwen2.5-0.5B-Instruct demo release, its publisher key, files and seeder (`src/data/demo-release.json`, `public/demo/`).
 - The 104-model Pirate Face preview with seeder counts at its snapshot date (`src/data/pirateface-preview.json`).
-- No run reports, users, publishers, download counts or testimonials exist yet. Mock-ups may show illustrative ones, labelled as such; shipped pages must not present them as real.
+- [Curated single-file choices](src/data/openface.json) and [project measurements for Qwen](src/data/qwen-thread.json). No external user counts or testimonials are established by these fixtures.
 
 ## Product Principles
 
