@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,4 +22,18 @@ test('portable site preserves assets, strips host analytics, excludes itself and
   const zip = unzipSync(readFileSync(join(site, 'modelswarm.zip')));
   assert.deepEqual(Object.keys(zip), ['assets/a.js', 'index.html']);
   assert.equal(new TextDecoder().decode(zip['index.html']), script);
+});
+
+test('release CLI produces the portable download and license notices from a static build', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'ms-portable-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  mkdirSync(join(cwd, 'build'));
+  mkdirSync(join(cwd, 'node_modules/@wllama/wllama'), { recursive: true });
+  writeFileSync(join(cwd, 'build/index.html'), '<title>Portable</title>');
+  writeFileSync(join(cwd, 'LICENSE'), 'app');
+  writeFileSync(join(cwd, 'node_modules/@wllama/wllama/LICENCE'), 'runtime');
+  execFileSync(process.execPath, [fileURLToPath(new URL('../site-archive.ts', import.meta.url))], { cwd });
+  const zip = unzipSync(readFileSync(join(cwd, 'build/modelswarm.zip')));
+  assert.equal(new TextDecoder().decode(zip['LICENSE.txt']), 'app');
+  assert.equal(new TextDecoder().decode(zip['wllama-license.txt']), 'runtime');
 });

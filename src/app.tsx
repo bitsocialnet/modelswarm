@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { Topbar } from './components/topbar/topbar';
 import { Hero } from './sections/hero';
@@ -32,83 +32,121 @@ const titles: Record<string, string> = {
   '/profile': 'ModelSwarm demo publisher',
 };
 
+function moveToPage(hash: string) {
+  const section = hash ? document.getElementById(hash.slice(1)) : document.getElementById('main');
+  if (!section) return false;
+  section.tabIndex = -1;
+  section.focus({ preventScroll: true });
+  if (hash) section.scrollIntoView({ behavior: 'instant' });
+  else window.scrollTo({ top: 0, behavior: 'instant' });
+  return true;
+}
+
 function PagePosition() {
   const { pathname, hash, search } = useLocation();
   const model = pathname === '/model' ? search : '';
   useEffect(() => {
     if (pathname !== '/model') document.title = (titles[pathname] ?? 'Page unavailable') + ' · ModelSwarm';
-    const target = hash ? document.getElementById(hash.slice(1)) : null;
-    if (hash && !target) {
-      // Sections in the discussion arrive with a separate, locally bundled snapshot.
-      const observer = new MutationObserver(() => {
-        const section = document.getElementById(hash.slice(1));
-        if (!section) return;
-        observer.disconnect();
-        section.tabIndex = -1;
-        section.focus({ preventScroll: true });
-        section.scrollIntoView({ behavior: 'instant' });
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
-      const timeout = setTimeout(() => observer.disconnect(), 5000);
-      return () => {
-        observer.disconnect();
-        clearTimeout(timeout);
-      };
-    }
-    const focus = target ?? document.getElementById('main');
-    if (!focus) return;
-    if (focus.tabIndex < 0) focus.tabIndex = -1;
-    focus.focus({ preventScroll: true });
-    if (target) target.scrollIntoView({ behavior: 'instant' });
-    else window.scrollTo({ top: 0, behavior: 'instant' });
+    if (moveToPage(hash) || !hash) return;
+    // The discussion heading arrives after its bundled snapshot.
+    const observer = new MutationObserver(() => {
+      if (moveToPage(hash)) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const timeout = setTimeout(() => observer.disconnect(), 5000);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timeout);
+    };
   }, [pathname, hash, model]);
+
+  useEffect(() => {
+    // Clicking a second time won't trigger a hashchange. The browser doesn't
+    // know that the part after the second # names a section on this page.
+    function revisit(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      const link = event.target instanceof Element ? event.target.closest('a[href^="#/"]') : null;
+      if (!link || link.getAttribute('href') !== window.location.hash || link.hasAttribute('target')) return;
+      if (moveToPage(hash)) event.preventDefault();
+    }
+    document.addEventListener('click', revisit);
+    return () => document.removeEventListener('click', revisit);
+  }, [hash]);
   return null;
 }
 
+// A tab kept open through a deployment may still refer to a removed chunk.
+// A fresh document fetches the current route code and retries the same URL.
+class RouteBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <>
+        <Topbar search={false} />
+        <main id='main' className='wrap route-error' role='alert'>
+          <h1>This page couldn't open</h1>
+          <p>Check your connection or reload to get the latest copy.</p>
+          <button type='button' className='button button-primary' onClick={() => window.location.reload()}>
+            Reload page
+          </button>
+          <a href='#/'>Back to search</a>
+        </main>
+      </>
+    );
+  }
+}
+
 export function App() {
+  const { pathname } = useLocation();
   return (
-    <Suspense
-      fallback={
-        <p role='status' className='wrap'>
-          Opening ModelSwarm…
-        </p>
-      }
-    >
-      <a
-        className='skip'
-        href='#main'
-        onClick={(event) => {
-          event.preventDefault();
-          const main = document.getElementById('main');
-          if (main) {
-            main.tabIndex = -1;
-            main.focus();
-          }
-        }}
+    <RouteBoundary key={pathname}>
+      <Suspense
+        fallback={
+          <p role='status' className='wrap'>
+            Opening ModelSwarm…
+          </p>
+        }
       >
-        Skip to content
-      </a>
-      <Routes>
-        <Route path='/' element={<Home />} />
-        <Route path='/models' element={<Catalogue />} />
-        <Route path='/model' element={<ModelPage />} />
-        <Route path='/release' element={<Release />} />
-        <Route path='/profile' element={<Profile />} />
-        <Route path='/how' element={<How />} />
-        <Route
-          path='*'
-          element={
-            <>
-              <Topbar />
-              <main className='wrap' id='main'>
-                <h1>Page unavailable</h1>
-                <a href='#/models'>Browse models</a>
-              </main>
-            </>
-          }
-        />
-      </Routes>
-      <PagePosition />
-    </Suspense>
+        <a
+          className='skip'
+          href='#main'
+          onClick={(event) => {
+            event.preventDefault();
+            const main = document.getElementById('main');
+            if (main) {
+              main.tabIndex = -1;
+              main.focus();
+            }
+          }}
+        >
+          Skip to content
+        </a>
+        <Routes>
+          <Route path='/' element={<Home />} />
+          <Route path='/models' element={<Catalogue />} />
+          <Route path='/model' element={<ModelPage />} />
+          <Route path='/release' element={<Release />} />
+          <Route path='/profile' element={<Profile />} />
+          <Route path='/how' element={<How />} />
+          <Route
+            path='*'
+            element={
+              <>
+                <Topbar />
+                <main className='wrap' id='main'>
+                  <h1>Page unavailable</h1>
+                  <a href='#/models'>Browse models</a>
+                </main>
+              </>
+            }
+          />
+        </Routes>
+        <PagePosition />
+      </Suspense>
+    </RouteBoundary>
   );
 }

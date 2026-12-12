@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { zipSync } from 'fflate';
 
 const archive = 'modelswarm.zip';
@@ -30,7 +31,7 @@ export function packageSite(root: string) {
   return digest;
 }
 
-if (import.meta.main) {
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   writeFileSync('build/LICENSE.txt', readFileSync('LICENSE'));
   writeFileSync('build/wllama-license.txt', readFileSync('node_modules/@wllama/wllama/LICENCE'));
   console.log('Built portable build/' + archive + ' with SHA-256 ' + packageSite('build'));

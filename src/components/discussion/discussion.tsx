@@ -119,7 +119,6 @@ function DiscussionWorkspace({ publisher, releaseCid, snapshots, reportFile }: R
     setPrivateKey('');
     setReportDraft(runReportDraft(report));
     setMode('report');
-    if (window.location.hash.endsWith('#discussion-title')) document.getElementById('discussion-title')?.scrollIntoView({ behavior: 'instant' });
     setStatus('Review these local measurements before sharing. Nothing has been published.');
   });
 

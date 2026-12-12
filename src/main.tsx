@@ -11,13 +11,14 @@ if (import.meta.env.DEV) void import('./lib/dev-tools');
 
 // A saved .html URL still works on any static mirror, including nested IPFS paths.
 const redirect = legacyRoute(window.location);
-if (redirect) window.location.replace(redirect);
-else
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      {/* Catalogue filters are controlled by the URL. Deferring updates drops rapid keystrokes. */}
-      <HashRouter useTransitions={false}>
-        <App />
-      </HashRouter>
-    </StrictMode>,
-  );
+// A fragment-only replacement never reloads this document. Always mount the
+// app after rewriting, including on old /#faq links.
+if (redirect) window.history.replaceState(window.history.state, '', redirect);
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    {/* Catalogue filters are controlled by the URL. Deferring updates drops rapid keystrokes. */}
+    <HashRouter useTransitions={false}>
+      <App />
+    </HashRouter>
+  </StrictMode>,
+);
