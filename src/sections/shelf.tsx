@@ -1,3 +1,4 @@
+import { isDesktop } from '../lib/desktop';
 import { Suspense, use, useState } from 'react';
 import { catalogueSnapshot, formatBytes, formatCount, formatLicense, formatSeeders, modelPage, type Model } from '../data/catalogue';
 import { ArrowRightIcon, DownloadIcon } from '../components/icons/icons';
@@ -8,8 +9,8 @@ import styles from './shelf.module.css';
 const SHOWN = 8;
 
 const VIEWS: { label: string; pick: (model: Model) => boolean }[] = [
-  { label: 'All', pick: () => true },
-  { label: 'Under 1 GB', pick: (model) => model.bytes !== null && model.bytes <= 1_000_000_000 },
+  { label: 'Featured', pick: (model) => Boolean(model.file) },
+  { label: 'Under 1 GB', pick: (model) => (model.file?.bytes ?? model.bytes ?? Infinity) <= 1_000_000_000 },
   { label: 'GGUF', pick: (model) => model.format === 'GGUF' },
   { label: 'Safetensors', pick: (model) => model.format === 'Safetensors' },
 ];
@@ -45,13 +46,14 @@ type ListProps = { models: Model[]; total?: number; observedAt?: string; loading
 
 function List({ models, total, observedAt, loading, failed }: ListProps) {
   const [view, setView] = useState(0);
-  const shown = models.filter(VIEWS[view].pick).sort(bySeeders).slice(0, SHOWN);
-  const observed = observedAt && new Date(observedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const options = models.filter(VIEWS[view].pick);
+  const shown = (view ? options.sort(bySeeders) : options).slice(0, SHOWN);
+  const curated = models.find((model) => model.file)?.sourceObservedAt;
 
   return (
     <>
       <div className={styles.head}>
-        <h2 id='shelf-title'>Most seeded</h2>
+        <h2 id='shelf-title'>Explore models</h2>
         <div className={styles.views} role='group' aria-label='Show'>
           {VIEWS.map((option, i) => (
             <button key={option.label} type='button' aria-pressed={view === i} disabled={loading} onClick={() => setView(i)}>
@@ -65,7 +67,9 @@ function List({ models, total, observedAt, loading, failed }: ListProps) {
           ? 'Loading the index…'
           : failed
             ? 'The index could not load. Reload to try again.'
-            : `Seeder counts from the Pirate Face index${observed ? ` on ${observed}` : ''}.`}
+            : !view
+              ? 'Pick a quantization and download just the file you need.'
+              : `Seeder snapshots · OpenFace ${curated ?? ''} · Pirate Face ${observedAt?.slice(0, 10) ?? ''}`}
       </p>
       <ol className={styles.rows}>
         {shown.map((model, i) => (
@@ -76,12 +80,26 @@ function List({ models, total, observedAt, loading, failed }: ListProps) {
                 <RepoName name={model.name} />
               </a>
               <p>
-                {model.format} · {formatBytes(model.bytes)} · {formatLicense(model.license)}
+                {model.format} · {formatBytes(model.file?.bytes ?? model.bytes)} · {formatLicense(model.license)}
               </p>
             </div>
-            <Seeders count={model.seeders} />
+            {model.file ? (
+              <span className={styles.seeders}>
+                Direct download
+                <small>
+                  {1 + (model.otherFiles?.length ?? 0)} {model.otherFiles?.length ? 'files' : 'file'} · {model.pirateFace ? '2 torrents' : '1 torrent'}
+                </small>
+              </span>
+            ) : (
+              <Seeders count={model.seeders} />
+            )}
             {model.download && (
-              <a className={styles.download} href={model.download} aria-label={`Open ${model.name} in a torrent client`} title='Open in a torrent client'>
+              <a
+                className={styles.download}
+                href={model.file || isDesktop() ? (modelPage(model) ?? undefined) : model.download}
+                aria-label={`Download options for ${model.name}`}
+                title={model.file || isDesktop() ? 'Choose a file' : 'Open magnet'}
+              >
                 <DownloadIcon size={16} />
               </a>
             )}
@@ -89,7 +107,7 @@ function List({ models, total, observedAt, loading, failed }: ListProps) {
         ))}
       </ol>
       {!loading && (
-        <a className={`link-arrow ${styles.all}`} href='./catalogue.html'>
+        <a className={`link-arrow ${styles.all}`} href='#/models'>
           {total ? `Browse all ${formatCount(total)} models` : 'Browse all models'}
           <ArrowRightIcon size={14} />
         </a>
@@ -131,8 +149,8 @@ function NeedsSeeders() {
   if (!low.length) return null;
   return (
     <aside className={styles.side} aria-label='Models that need seeders'>
-      <SideBox id='needs-title' title='Needs seeders'>
-        <p>Already have these files? Open the magnet in your torrent client and keep seeding.</p>
+      <SideBox id='needs-title' title='Help keep models online'>
+        <p>These torrents had few or no seeders at the last check. Have a copy? Open a listing to help.</p>
         <ul className={styles.needs}>
           {low.map((model) => (
             <li key={model.id}>

@@ -1,15 +1,13 @@
-import { StrictMode, useState } from 'react';
-import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/oxanium/index.css';
-import '@fontsource-variable/red-hat-mono/index.css';
-import './index.css';
+import { useState } from 'react';
 import { Topbar } from './components/topbar/topbar';
-import { doc } from './data/content';
 import { demoModel } from './data/demo-model';
 import { Footer } from './sections/footer';
-import { SplitDownload } from './components/split-download/split-download';
-import { ArrowRightIcon, CheckIcon, FileIcon, KeyIcon } from './components/icons/icons';
-import { formatBytes } from './data/catalogue';
+import { ModelSources } from './components/model-sources/model-sources';
+import { isDesktop } from './lib/desktop';
+import { BrowserRun } from './components/browser-run/browser-run';
+import { DesktopRun } from './components/desktop/desktop-run';
+import { ArrowRightIcon, CheckIcon, FileIcon, KeyIcon, DownloadIcon } from './components/icons/icons';
+import { demoEntry, formatBytes } from './data/catalogue';
 import { SideBox } from './components/side-box/side-box';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import release from './data/demo-release.json';
@@ -17,9 +15,6 @@ import run from './data/qwen-llama-run.json';
 import styles from './model-page.module.css';
 
 const reportFile = { path: release.weights.path, sha256: release.weights.sha256, pieces_root: demoModel.piecesRoot, quantization: demoModel.quantization };
-
-const pullCommand = `cli/.venv/bin/modelswarm pull '${release.release_uri}' \\
-  --peer ${release.peer} --no-discovery`;
 
 function CommandBlock({ command, label, copyLabel }: { command: string; label: string; copyLabel: string }) {
   const [copyStatus, setCopyStatus] = useState('');
@@ -55,19 +50,16 @@ function CommandBlock({ command, label, copyLabel }: { command: string; label: s
 
 const hasMeasuredRun = release.release_cid === run.releaseCid && release.weights.sha256 === run.sha256;
 
-function Release() {
+export default function Release() {
   return (
     <>
-      <a className='skip' href='#main'>
-        Skip to content
-      </a>
-      <Topbar />
+      <Topbar current='release' />
       <main className={`wrap ${styles.main}`} id='main'>
         <header className={styles.intro}>
           <p className={styles.crumbs}>
-            <a href='./catalogue.html'>Models</a>
+            <a href='#/models'>Models</a>
             <span aria-hidden='true'>/</span>
-            <a href='./profile.html'>{demoModel.publisher}</a>
+            <a href='#/profile'>{demoModel.publisher}</a>
           </p>
           <h1>{demoModel.title}</h1>
           <p className={styles.description}>{demoModel.description}</p>
@@ -83,168 +75,135 @@ function Release() {
             <li className='chip'>{demoModel.license}</li>
             <li className='chip'>{release.version}</li>
           </ul>
-          <div className={styles.actions}>
-            <SplitDownload />
-            <a className='button' href={demoModel.https}>
-              Download over HTTPS
+
+          <div id='download' className={styles.actions}>
+            {!isDesktop() && (
+              <a className='button button-primary' href='#/release#try'>
+                Try in browser <ArrowRightIcon size={14} />
+              </a>
+            )}
+            {!isDesktop() && (
+              <a className='button' href={demoModel.https}>
+                <DownloadIcon size={16} />
+                Download GGUF · {demoModel.size}
+              </a>
+            )}
+            {!isDesktop() && (
+              <a className='button' href={demoModel.torrent} download>
+                Download .torrent
+              </a>
+            )}
+            <a className='link-arrow' href='#/release#run-reports'>
+              Run reports <ArrowRightIcon size={14} />
             </a>
           </div>
-          <p className={styles.downloadHelp}>
-            Open the .torrent in a BitTorrent v2 client such as qBittorrent with libtorrent 2.x. <a href={demoModel.modelCard}>Upstream model card</a>
-            {hasMeasuredRun && (
-              <>
-                {' '}
-                · <a href='#run'>Run with llama.cpp</a>
-              </>
-            )}
-          </p>
+          {!isDesktop() && (
+            <p className={styles.downloadHelp}>
+              Direct download from Hugging Face. The torrent needs a BitTorrent v2 client such as qBittorrent. <a href='#/release#run'>How to run it</a>
+            </p>
+          )}
         </header>
-
         <div className={styles.layout}>
           <div className={styles.primary}>
+            {isDesktop() ? (
+              <DesktopRun />
+            ) : (
+              <div id='try'>
+                <BrowserRun />
+              </div>
+            )}
+            <ReleaseDiscussion publisher={release.publisher} releaseCid={release.release_cid} reportFile={reportFile} />
+            {!isDesktop() && (
+              <section className={styles.section} id='run'>
+                <h2>Run offline</h2>
+                <p>
+                  Open the downloaded GGUF in a local app such as LM Studio. If you use <a href='https://github.com/ggml-org/llama.cpp'>llama.cpp</a>, open a terminal in
+                  the download folder and run this command.
+                </p>
+                <CommandBlock command={run.command} label='llama.cpp' copyLabel='Copy command' />
+                {hasMeasuredRun && (
+                  <p>
+                    On {run.date}, llama.cpp {run.build} answered with the network blocked. “{run.response}”
+                  </p>
+                )}
+              </section>
+            )}
             <section className={styles.section} aria-labelledby='files'>
-              <h2 id='files'>Files</h2>
+              <h2 id='files'>Release files</h2>
               <ul className={styles.files}>
                 {release.files.map((file) => (
                   <li key={file.path}>
                     <span className={styles.fileName}>
-                      <FileIcon size={14} />
-                      {file.path}
+                      <FileIcon size={16} />
+                      <a href={file.path === release.weights.path ? demoModel.https : demoModel.licenseUrl}>{file.path}</a>
                     </span>
                     <span>{formatBytes(file.size)}</span>
                   </li>
                 ))}
               </ul>
+              {!isDesktop() && <ModelSources model={demoEntry} />}
             </section>
-
-            {hasMeasuredRun && (
-              <section className={styles.section} aria-labelledby='run'>
-                <h2 id='run'>Run with llama.cpp</h2>
-                <p>
-                  Install <a href={`https://github.com/ggml-org/llama.cpp/releases/tag/${run.build}`}>llama.cpp {run.build}</a> and put <code>llama-completion</code> on
-                  your PATH. Open a terminal in the folder containing the downloaded GGUF, or in the <code>snapshot</code> directory printed by ModelSwarm. You can now
-                  disconnect from the network.
-                </p>
-                <CommandBlock command={run.command} label='Offline inference command' copyLabel='Copy run command' />
-                <h3 id='run-report'>Offline run report</h3>
-                <p>
-                  On <time dateTime={run.date}>{run.date}</time>, the public BitTorrent peer supplied this GGUF. We checked its SHA-256 against the publisher’s signed
-                  manifest. macOS blocked all network access for llama.cpp during inference.
-                </p>
-                <blockquote aria-label="Qwen’s answer">{run.response}</blockquote>
-                <dl className={styles.facts}>
+          </div>
+          <aside className={styles.side}>
+            <SideBox id='publisher' title='Published by'>
+              <a className='link-arrow' href='#/profile'>
+                <KeyIcon size={13} /> {demoModel.publisher}
+              </a>
+              <p>
+                The ModelSwarm project signed a copy of the original Qwen files. <a href={demoModel.modelCard}>View the source</a>
+              </p>
+              <details className={styles.verification}>
+                <summary>Check file and publisher</summary>
+                <dl className={styles.identifiers}>
                   <div>
-                    <dt>Hardware</dt>
-                    <dd>{run.hardware}</dd>
-                  </div>
-                  <div>
-                    <dt>Runtime</dt>
+                    <dt>Signing key</dt>
                     <dd>
-                      llama.cpp {run.build} · {run.os}
+                      <code>{release.publisher}</code>
                     </dd>
                   </div>
                   <div>
-                    <dt>Generation speed</dt>
+                    <dt>Release CID</dt>
                     <dd>
-                      {run.generationTokensPerSecond} tokens/s ({run.generationSteps} decode steps in {run.generationMs} ms)
+                      <code>{release.release_cid}</code>
                     </dd>
                   </div>
                   <div>
-                    <dt>Peak resident memory</dt>
-                    <dd>{Math.round(run.maxResidentBytes / 1024 ** 2)} MiB</dd>
+                    <dt>BitTorrent v2 infohash</dt>
+                    <dd>
+                      <code>{release.weights.infohash_v2}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>GGUF SHA-256</dt>
+                    <dd>
+                      <code>{release.weights.sha256}</code>
+                    </dd>
                   </div>
                 </dl>
-              </section>
-            )}
-
-            <section className={styles.section} aria-labelledby='download'>
-              <h2 id='download'>Verify and download with the CLI</h2>
-              <p>
-                Set up the CLI, Node bridge and your own reader node using the{' '}
-                <a href={doc('cli/demo/README.md#pull-from-the-public-seeder')}>signed demo instructions</a>. From the ModelSwarm repository root, run this command using
-                that node's RPC connection. The CLI verifies the signed announcement and prints the local snapshot path.
-              </p>
-              <CommandBlock command={pullCommand} label='Signed release pull command' copyLabel='Copy pull command' />
-              <p>
-                On a slower connection, add <code>--timeout 900</code>. Rerun the pull to resume from the saved checkpoint.
-              </p>
-              <p>
-                Want to try the CLI without a reader node? <a href={doc('README.md#getting-started')}>Use the HTTP quickstart</a>.
-              </p>
-            </section>
-            <ReleaseDiscussion publisher={release.publisher} releaseCid={release.release_cid} reportFile={reportFile} />
-          </div>
-
-          <div className={styles.side}>
-            <aside className={styles.publisher} aria-labelledby='publisher'>
-              <h2 id='publisher'>
-                <KeyIcon size={15} />
-                Publisher
-              </h2>
-              <p>The {demoModel.publisher} signed this release of Qwen’s original files.</p>
-              <dl className={styles.identifiers}>
-                <div>
-                  <dt>Signing key</dt>
-                  <dd>
-                    <code>{release.publisher}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Release CID</dt>
-                  <dd>
-                    <code>{release.release_cid}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Version</dt>
-                  <dd>
-                    <code>{release.version}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>BitTorrent v2 infohash</dt>
-                  <dd>
-                    <code>{release.weights.infohash_v2}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>GGUF SHA-256</dt>
-                  <dd>
-                    <code>{release.weights.sha256}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>License</dt>
-                  <dd>
-                    <a href={demoModel.licenseUrl}>{demoModel.license}</a>
-                  </dd>
-                </div>
-              </dl>
-              <div className={styles.publisherLinks}>
-                <a className='link-arrow' href='./profile.html'>
-                  Publisher profile
-                  <ArrowRightIcon size={14} />
-                </a>
-                <a className='link-arrow' href='./demo/qwen-signed-manifest.json'>
-                  View release manifest
-                  <ArrowRightIcon size={14} />
-                </a>
-              </div>
-            </aside>
-            <SideBox id='reports-title' title='Run reports'>
-              <p>Read or publish signed reports for this Q4_K_M GGUF through a hub that has shared this release. Each report identifies the file by both hashes.</p>
-              <a href='#run-reports'>View run reports and connection status</a>
+                {!isDesktop() && (
+                  <a href='./demo/qwen-signed-manifest.json' download>
+                    File manifest
+                  </a>
+                )}
+              </details>
             </SideBox>
-          </div>
+            <SideBox id='sharing' title='Keep this model available'>
+              <p>Leave the torrent seeding to share verified pieces. Other peers can see your IP address.</p>
+              {!isDesktop() && (
+                <p>
+                  <a href={demoModel.torrent} download>
+                    Get the torrent
+                  </a>
+                </p>
+              )}
+              <p>
+                <a href={demoModel.licenseUrl}>Read the license</a>
+              </p>
+            </SideBox>
+          </aside>
         </div>
       </main>
       <Footer />
     </>
   );
 }
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Release />
-  </StrictMode>,
-);

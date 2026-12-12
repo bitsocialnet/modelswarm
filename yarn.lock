@@ -429,27 +429,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@helia/delegated-routing-v1-http-api-client@npm:9.0.2":
-  version: 9.0.2
-  resolution: "@helia/delegated-routing-v1-http-api-client@npm:9.0.2"
-  dependencies:
-    "@libp2p/interface": "npm:^3.2.2"
-    "@libp2p/peer-id": "npm:^6.0.9"
-    "@libp2p/utils": "npm:^7.2.2"
-    "@multiformats/multiaddr": "npm:^13.0.3"
-    any-signal: "npm:^4.2.0"
-    browser-readablestream-to-it: "npm:^2.0.12"
-    it-first: "npm:^3.0.11"
-    it-map: "npm:^3.1.6"
-    it-ndjson: "npm:^2.0.0"
-    multiformats: "npm:^14.0.0"
-    race-signal: "npm:^2.0.2"
-    uint8arrays: "npm:^6.1.1"
-  checksum: 10c0/0c70d5089660f38a4a18104ff210ab5101a821b6155e2820bf18a2067f118f5122d78e8a979c0e2a097c6eace37deb8f5022ea48ff9ede6cd6fd5c254753981c
-  languageName: node
-  linkType: hard
-
-"@helia/delegated-routing-v1-http-api-client@npm:^9.0.0":
+"@helia/delegated-routing-v1-http-api-client@npm:9.0.3, @helia/delegated-routing-v1-http-api-client@npm:^9.0.0":
   version: 9.0.3
   resolution: "@helia/delegated-routing-v1-http-api-client@npm:9.0.3"
   dependencies:
@@ -3738,6 +3718,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@wllama/wllama@npm:4.0.0":
+  version: 4.0.0
+  resolution: "@wllama/wllama@npm:4.0.0"
+  checksum: 10c0/330875ab99683ee71f2e076b50fda4ed5b33a52d463c30582e02ce84cbc8eca173cd3e33a866486d3a4b83277cd1de3232258db74b870845d6dcabb280de7ddf
+  languageName: node
+  linkType: hard
+
 "abbrev@npm:^5.0.0":
   version: 5.0.0
   resolution: "abbrev@npm:5.0.0"
@@ -4403,7 +4390,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cookie@npm:^1.1.1":
+"cookie@npm:^1.0.1, cookie@npm:^1.1.1":
   version: 1.1.1
   resolution: "cookie@npm:1.1.1"
   checksum: 10c0/79c4ddc0fcad9c4f045f826f42edf54bcc921a29586a4558b0898277fa89fb47be95bc384c2253f493af7b29500c830da28341274527328f18eba9f58afa112c
@@ -5006,6 +4993,13 @@ __metadata:
     picomatch:
       optional: true
   checksum: 10c0/e345083c4306b3aed6cb8ec551e26c36bab5c511e99ea4576a16750ddc8d3240e63826cc624f5ae17ad4dc82e68a253213b60d556c11bfad064b7607847ed07f
+  languageName: node
+  linkType: hard
+
+"fflate@npm:0.8.2":
+  version: 0.8.2
+  resolution: "fflate@npm:0.8.2"
+  checksum: 10c0/03448d630c0a583abea594835a9fdb2aaf7d67787055a761515bf4ed862913cfd693b4c4ffd5c3f3b355a70cf1e19033e9ae5aedcca103188aaff91b8bd6e293
   languageName: node
   linkType: hard
 
@@ -6819,6 +6813,7 @@ __metadata:
     "@libp2p/crypto": "npm:5.2.0"
     "@libp2p/peer-id": "npm:6.0.18"
     "@noble/curves": "npm:2.4.0"
+    "@noble/hashes": "npm:2.5.0"
     "@pkcprotocol/pkc-js": "npm:0.0.174"
     "@playwright/cli": "npm:0.1.22"
     "@types/cross-spawn": "npm:6.0.6"
@@ -6826,6 +6821,7 @@ __metadata:
     "@types/react": "npm:19.3.0"
     "@types/react-dom": "npm:19.3.0"
     "@vitejs/plugin-react": "npm:6.1.2"
+    "@wllama/wllama": "npm:4.0.0"
     agentation: "npm:3.1.2"
     assert: "npm:2.1.0"
     buffer: "npm:6.0.3"
@@ -6833,6 +6829,7 @@ __metadata:
     cross-spawn: "npm:7.0.6"
     element-source: "npm:0.0.5"
     events: "npm:3.3.0"
+    fflate: "npm:0.8.2"
     js-yaml: "npm:5.5.0"
     knip: "npm:6.42.1"
     modern-web-guidance: "npm:1.0.0"
@@ -6843,6 +6840,7 @@ __metadata:
     react: "npm:19.3.1"
     react-doctor: "npm:0.9.18"
     react-dom: "npm:19.3.1"
+    react-router-dom: "npm:7.18.4"
     smol-toml: "npm:1.9.1"
     typescript: "npm:7.0.2"
     typestub-ipfs-only-hash: "npm:4.0.0"
@@ -8274,6 +8272,34 @@ __metadata:
   languageName: node
   linkType: hard
 
+"react-router-dom@npm:7.18.4":
+  version: 7.18.4
+  resolution: "react-router-dom@npm:7.18.4"
+  dependencies:
+    react-router: "npm:7.18.4"
+  peerDependencies:
+    react: ">=18"
+    react-dom: ">=18"
+  checksum: 10c0/b337acffb669fd977423e3ef2a0551a5d68c2447c718942b232cae367fd599723525e412b4ad0d08607189f962571dfc7ef0373d47fcf0ae301a860510e5e1f1
+  languageName: node
+  linkType: hard
+
+"react-router@npm:7.18.4":
+  version: 7.18.4
+  resolution: "react-router@npm:7.18.4"
+  dependencies:
+    cookie: "npm:^1.0.1"
+    set-cookie-parser: "npm:^2.6.0"
+  peerDependencies:
+    react: ">=18"
+    react-dom: ">=18"
+  peerDependenciesMeta:
+    react-dom:
+      optional: true
+  checksum: 10c0/352d103f9d738c7bf56cbb135c0d3d44e6325d15e360f58b6e844c1f5f8cbcd4ccb2de347f14e53984683fc237505a045633e9cb92c5457a1162dae054e08a32
+  languageName: node
+  linkType: hard
+
 "react@npm:19.3.1":
   version: 19.3.1
   resolution: "react@npm:19.3.1"
@@ -8593,6 +8619,13 @@ __metadata:
   bin:
     semver: bin/semver.js
   checksum: 10c0/bf0a4d16eb067e5391323649e46b4a268644d7f8ee88e37c7668d35e861ec145b6e7df576d898007fc0d9a2cedcbc33f71460aa3bbea18eedfa5af58c064d7fe
+  languageName: node
+  linkType: hard
+
+"set-cookie-parser@npm:^2.6.0":
+  version: 2.7.3
+  resolution: "set-cookie-parser@npm:2.7.3"
+  checksum: 10c0/cf15a6124afd833b09d0d7b60148ba8b2a09cb8e7a4c4d5826a1fcbcd6c11bda338f6d728511ceb79fa977aca7b8025e1f6bec5d27faab4875aa5a707e5735b8
   languageName: node
   linkType: hard
 

@@ -20,7 +20,7 @@ test('bundled preview imports get exact hash identities without changing tracked
     assert.equal(model.peerOnly, entry.trackedMagnet ? entry.magnet : undefined);
     assert.equal(model.trackedMagnet, undefined);
     assert.equal(isTrackerlessMagnet(model.download), !entry.trackedMagnet);
-    const link = new URL(importedModelPage(model), 'https://example.com/');
+    const link = new URL(importedModelPage(model).slice(1), 'https://example.com/');
     assert.equal(link.searchParams.get('hash'), expectedHash);
     assert.equal(findImport([model], entry.name, expectedHash), model);
     assert.equal(findImport([model], entry.name), model);
@@ -39,7 +39,7 @@ test('old-format torrents sharing a repository get distinct IDs and exact links 
   assert.notEqual(first.id, second.id);
   assert.notEqual(importedModelPage(first), importedModelPage(second));
   for (const model of [first, second]) {
-    const link = new URL(importedModelPage(model), 'https://example.com/');
+    const link = new URL(importedModelPage(model).slice(1), 'https://example.com/');
     assert.equal(findImport([second, first], entry.name, link.searchParams.get('hash')), model);
   }
 });
@@ -64,7 +64,7 @@ test('legacy entries without a usable v1 hash keep name-only links and download 
     assert.equal(model.infohash, undefined);
     assert.equal(model.id, `import-${entry.name}`);
     assert.equal(model.download, entry.trackedMagnet);
-    assert.equal(importedModelPage(model), `./model.html?m=${encodeURIComponent(entry.name)}`);
+    assert.equal(importedModelPage(model), `#/model?m=${encodeURIComponent(entry.name)}`);
     assert.equal(findImport([model], entry.name), model);
     assert.equal(findImport([model], entry.name, 'a'.repeat(40)), undefined);
   }

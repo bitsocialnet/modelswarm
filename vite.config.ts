@@ -4,6 +4,12 @@ import { createRequire } from 'node:module';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+import vercel from './vercel.json' with { type: 'json' };
+
+const csp = vercel.headers.flatMap((rule) => rule.headers).find((header) => header.key === 'Content-Security-Policy')?.value;
+if (!csp) throw new Error('Missing production content security policy');
+const portablePolicy = csp.replace("frame-ancestors 'none'; ", '');
+
 const require = createRequire(import.meta.url);
 
 // The commit the footer links to: Vercel's for its builds, the checkout's locally, empty outside Git.
@@ -21,6 +27,11 @@ export default defineConfig({
   base: './',
   plugins: [
     react(),
+    {
+      name: 'portable-csp',
+      apply: 'build',
+      transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: portablePolicy }, injectTo: 'head-prepend' }],
+    },
     // Only Vercel deployments serve this endpoint. Local and IPFS builds omit the script.
     process.env.VERCEL === '1' && {
       name: 'vercel-web-analytics',

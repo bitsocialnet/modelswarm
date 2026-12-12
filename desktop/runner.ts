@@ -1,0 +1,221 @@
+import { spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import type { DesktopAction, DesktopState, RunMetrics } from './api';
+
+type Operation = 'status' | 'run' | 'pull' | 'swarm' | 'seed' | 'download';
+type Update =
+  | { event: 'file'; digest: string; name: string }
+  | { event: 'status'; phase: 'idle' | 'paused' | 'ready' }
+  | { event: 'progress'; completed: number; total: number }
+  | { event: 'running' }
+  | { event: 'result'; answer: string; metrics: RunMetrics }
+  | { event: 'seed'; uploaded: number };
+
+export class Runner {
+  private state: DesktopState = { id: '', phase: 'checking', completed: 0, total: 0, seed: 'off', uploaded: 0 };
+  private file?: string;
+  private completedRuns = 0;
+  private closing?: Promise<void>;
+  private task?: ChildProcess;
+  private seeder?: ChildProcess;
+  private readonly native: string;
+  private readonly cache: string;
+  private readonly update: (state: DesktopState) => void;
+
+  constructor(
+    native: string,
+    cache: string,
+    update: (state: DesktopState) => void,
+    private readonly reveal?: (file: string) => void,
+  ) {
+    this.native = native;
+    this.cache = cache;
+    this.update = update;
+  }
+
+  subscribe() {
+    if (!this.closing) this.update(this.state);
+  }
+
+  dispatch(request: DesktopAction) {
+    if (this.closing) return;
+    switch (request.action) {
+      case 'reveal':
+        if (request.id !== this.state.id || this.state.phase !== 'ready' || !this.file) return;
+        try {
+          const stat = statSync(this.file);
+          if (realpathSync(this.file) !== this.file || !stat.isFile() || stat.nlink !== 1) throw new Error('File changed');
+          this.reveal?.(this.file);
+        } catch {
+          this.invalidate();
+        }
+        break;
+      case 'select':
+        if (this.task || (request.id === this.state.id && this.state.phase !== 'unavailable')) return;
+        this.file = undefined;
+        if (request.id !== 'demo' && !existsSync(join(this.native, 'weights', request.id + '.json'))) {
+          this.change({ id: request.id, phase: 'unavailable', result: undefined, error: 'This file is missing from your desktop build.' });
+          return;
+        }
+        this.change({ id: request.id, phase: 'checking', completed: 0, total: 0, result: undefined, error: undefined });
+        this.start('status');
+        break;
+      case 'download':
+        if (this.task || request.id !== this.state.id || !['idle', 'paused'].includes(this.state.phase)) return;
+        this.change({ phase: 'downloading', error: undefined });
+        this.start('download');
+        break;
+      case 'run': {
+        if (this.task || request.id !== this.state.id || !['idle', 'paused', 'ready'].includes(this.state.phase)) return;
+        if (request.id !== 'demo' && this.state.phase !== 'ready') return;
+        const local = this.state.phase === 'ready';
+        // Only the worker may acknowledge that the file was reverified for this run.
+        this.change({ phase: local ? 'checking' : 'downloading', error: undefined, result: undefined });
+        this.start(local ? 'run' : request.peers ? 'swarm' : 'pull', request.prompt.trim());
+        break;
+      }
+      case 'pause':
+        if (this.task && this.state.phase === 'downloading') {
+          this.change({ phase: 'pausing' });
+          this.task.kill();
+        }
+        break;
+      case 'seed':
+        if (!request.enabled && this.seeder) {
+          this.change({ seed: 'stopping' });
+          this.seeder.kill();
+        } else if (request.enabled && !this.seeder && this.state.id === 'demo' && this.state.phase === 'ready') {
+          this.change({ seed: 'starting', uploaded: 0, error: undefined });
+          this.start('seed');
+        }
+    }
+  }
+
+  close() {
+    if (this.closing) return this.closing;
+    const pending = [this.task, this.seeder].filter((worker): worker is ChildProcess => !!worker);
+    // Mark the runner closed before signalling either child. In particular,
+    // the seeder's exit must not start a verification worker during shutdown.
+    this.closing = Promise.resolve().then(async () => {
+      await Promise.all(
+        pending.map(
+          (worker) =>
+            new Promise<void>((resolve) => {
+              const deadline = setTimeout(() => {
+                worker.kill('SIGKILL');
+                resolve();
+              }, 5000);
+              worker.once('close', () => {
+                clearTimeout(deadline);
+                resolve();
+              });
+              worker.kill();
+            }),
+        ),
+      );
+    });
+    return this.closing;
+  }
+
+  private invalidate() {
+    this.file = undefined;
+    if (this.seeder && this.state.id === 'demo') this.dispatch({ action: 'seed', enabled: false });
+    this.change({ phase: 'unavailable', result: undefined, error: 'Could not verify the local file. Check its location and permissions, then try again.' });
+  }
+
+  private change(next: Partial<DesktopState>) {
+    this.state = { ...this.state, ...next };
+    this.update(this.state);
+  }
+
+  private start(operation: Operation, prompt = '') {
+    const child = spawn(join(this.native, 'python/bin/python3.11'), ['-IBS', join(this.native, 'worker.py'), operation, this.cache, this.state.id], {
+      cwd: this.native,
+      env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8' },
+      stdio: ['pipe', 'pipe', 'ignore'],
+    });
+    if (operation === 'seed') this.seeder = child;
+    else this.task = child;
+
+    let result: DesktopState['result'];
+    let status: DesktopState['phase'] | undefined;
+    child.stdin.on('error', () => {
+      /* The close handler reports workers that exit before consuming stdin. */
+    });
+    child.stdin.end(prompt);
+    child.on('error', () => {
+      /* spawn errors are followed by close. */
+    });
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      if (this.closing) return;
+      let update: Update;
+      try {
+        update = JSON.parse(line);
+      } catch {
+        child.kill();
+        return;
+      }
+      switch (update.event) {
+        case 'file':
+          if (
+            /^[a-f0-9]{64}$/.test(update.digest) &&
+            /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.gguf$/.test(update.name) &&
+            (this.state.id === 'demo' || this.state.id === update.digest)
+          ) {
+            this.file = join(this.cache, update.digest, 'payload', update.name);
+          }
+          break;
+        case 'progress':
+          this.change({ completed: update.completed, total: update.total });
+          break;
+        case 'status':
+          status = update.phase;
+          break;
+        case 'running':
+          if (this.state.phase !== 'pausing') this.change({ phase: 'running' });
+          break;
+        case 'result':
+          result = { run: ++this.completedRuns, answer: update.answer, metrics: update.metrics };
+          break;
+        case 'seed':
+          if (this.state.seed !== 'stopping') this.change({ seed: 'on', uploaded: update.uploaded });
+      }
+    });
+    child.once('close', (code) => {
+      if (this.closing) return;
+      if (operation === 'seed') {
+        this.seeder = undefined;
+        const stopped = this.state.seed === 'stopping';
+        this.change(stopped ? { seed: 'off' } : { seed: 'off', error: 'Could not seed Qwen. Check the connection and try again.' });
+        if (!stopped && !this.task && this.state.id === 'demo' && this.state.phase === 'ready') {
+          this.change({ phase: 'checking' });
+          this.start('status');
+        }
+        return;
+      }
+      this.task = undefined;
+      if (this.state.phase === 'pausing') {
+        this.change({ phase: 'paused' });
+      } else if (code === 0 && result) {
+        this.change({ phase: 'ready', result });
+      } else if (code === 0 && status) {
+        if (status !== 'ready' && this.state.id === 'demo' && this.seeder) this.dispatch({ action: 'seed', enabled: false });
+        this.change({ phase: status, error: operation === 'run' ? 'The local file changed. Download again to repair it.' : undefined });
+      } else if (this.state.phase === 'checking') {
+        this.invalidate();
+      } else if (code === 28) {
+        this.change({ phase: 'paused', error: 'Not enough disk space. Free up some space on this Mac and resume.' });
+      } else if (this.state.phase === 'running') {
+        this.change({ phase: 'ready', error: 'The model couldn’t run. Check available memory or try another file. Some models require a newer runtime.' });
+      } else {
+        this.change({
+          phase: 'paused',
+          error: 'Transfer interrupted. Check your network and available disk space, then resume.',
+        });
+      }
+    });
+  }
+}

@@ -47,7 +47,7 @@ for (const method of ['load', 'reply'] as const) {
       });
       const client = await connectMockDiscussion(pkc, target);
       if (method === 'reply') await client.importIdentity(Buffer.alloc(32, 1).toString('base64'));
-      const options = { signal: controller.signal };
+      const options = { signal: controller.signal, expectedAuthor: reader.address };
       const result = method === 'load' ? client.load(options) : client.reply(text, options);
       await Promise.race([cleanupStarted, result.then(() => assert.fail('operation succeeded before cleanup'))]);
       const closing = cancel === 'client' ? client.close() : controller.abort();

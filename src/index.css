@@ -124,6 +124,10 @@ code {
 }
 
 .button {
+  background-color: transparent;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -141,7 +145,12 @@ code {
     color 0.15s ease;
 }
 
-.button:hover {
+.button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.button:where(:enabled, a):hover {
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -235,5 +244,14 @@ code {
   *::before,
   *::after {
     transition: none !important;
+  }
+}
+main:focus,
+[tabindex='-1']:focus {
+  outline: none;
+}
+@media (max-width: 30rem) {
+  html {
+    scroll-padding-top: 6.4rem;
   }
 }

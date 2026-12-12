@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { encodeRunReport, readRunReport, type RunReportInput } from '../../src/lib/run-report.ts';
+import { encodeRunReport, readLocalRun, readRunReport, type RunReportInput } from '../../src/lib/run-report.ts';
 
 const manifest = JSON.parse(readFileSync(new URL('../../public/demo/qwen-signed-manifest.json', import.meta.url), 'utf8'));
 const weights = manifest.files.find((file: { format: string }) => file.format === 'gguf');
@@ -52,4 +52,16 @@ test('unrecognised or malformed reports stay ordinary replies', () => {
   assert.throws(() => encodeRunReport({ ...result, hardware: String.fromCharCode(0xd800) }, file));
   assert.throws(() => encodeRunReport({ ...result, peak_memory_gib: Infinity }, file));
   assert.throws(() => encodeRunReport({ ...result, note: 'a'.repeat(501) }, file));
+});
+
+test('a local runner can only prefill reports for matching weights, with no prompt or extra fields', () => {
+  const detail = { file, report: { ...result, prompt: 'private', completion: 'also private' } };
+  assert.deepEqual(readLocalRun(detail, file), result);
+  assert.deepEqual(readLocalRun({ ...detail, file: { ...file, path: 'local.gguf' } }, file), result);
+  for (const override of [{ sha256: 'a'.repeat(64) }, { pieces_root: 'b'.repeat(64) }, { quantization: 'Q8_0' }, { path: undefined }]) {
+    assert.equal(readLocalRun({ ...detail, file: { ...file, ...override } }, file), null);
+  }
+  assert.equal(readLocalRun({ ...detail, report: { ...result, peak_memory_gib: NaN } }, file), null);
+  assert.equal(readLocalRun({ ...detail, report: { ...result, verdict: 'private' } }, file), null);
+  assert.equal(readLocalRun(undefined, file), null);
 });

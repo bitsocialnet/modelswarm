@@ -1,7 +1,7 @@
 type ImportRow = { kind: string; name: string; infohash?: string };
 
 export function importedModelPage(model: Pick<ImportRow, 'name' | 'infohash'>) {
-  const page = `./model.html?m=${encodeURIComponent(model.name)}`;
+  const page = `#/model?m=${encodeURIComponent(model.name)}`;
   return model.infohash ? `${page}&hash=${encodeURIComponent(model.infohash)}` : page;
 }
 

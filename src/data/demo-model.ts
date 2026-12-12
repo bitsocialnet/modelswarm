@@ -10,13 +10,13 @@ const PIECE_LENGTH = 1_048_576;
 
 export const demoModel = {
   title: 'Qwen2.5-0.5B-Instruct',
-  description: "Qwen's 0.5B-parameter instruction-tuned language model, quantized to Q4_K_M for local inference.",
+  description: 'A small chat model for short questions and simple instructions. Run it on your own device. Your prompt stays local.',
   format: 'GGUF',
   quantization: 'Q4_K_M',
   size: `${Math.round(release.weights.size / 1_000_000)} MB`,
   license: 'Apache-2.0',
   publisher: 'ModelSwarm demo publisher',
-  page: './release.html',
+  page: '#/release',
   torrent: `./demo/${release.weights.path}.torrent`,
   https: `${upstreamFiles}/${release.weights.path}`,
   licenseUrl: `${upstreamFiles}/LICENSE`,

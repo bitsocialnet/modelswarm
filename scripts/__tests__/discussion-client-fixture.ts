@@ -56,8 +56,8 @@ export async function makeDiscussionFixture() {
 
 export const signedReply = (content: string, target: DiscussionTarget) => record(reader, { content, parentCid: target.postCid, postCid: target.postCid }, 1);
 
-export function browserStorage(t: TestContext) {
-  const win = new EventTarget();
+export function browserStorage(t: TestContext, pathname = '/') {
+  const win = Object.assign(new EventTarget(), { location: { pathname } });
   const values = new Map<string, string>();
   const storage = {
     getItem: (key: string) => values.get(key) ?? null,
@@ -77,14 +77,30 @@ export function browserStorage(t: TestContext) {
 
 const clientURL = new URL('../../src/lib/discussion-client.ts', import.meta.url).href;
 let nextPkc: object | undefined;
+export let lastPkcOptions: Record<string, unknown> | undefined;
 
 // The browser SDK factory is the only mock. The client and signature checks run as shipped.
-export default async function mockPkc() {
+export default async function mockPkc(options: Record<string, unknown>) {
+  lastPkcOptions = options;
   if (!nextPkc) throw new Error('Missing mock PKC instance');
   return nextPkc;
 }
 
-export async function connectMockDiscussion(pkc: object, target: DiscussionTarget, onIdentityInvalidated?: () => void) {
+export function connectMockDiscussion(
+  pkc: object,
+  target: DiscussionTarget,
+  onIdentityInvalidated?: () => void,
+  endpoint: string | null = 'ws://127.0.0.1',
+  signal?: AbortSignal,
+) {
+  return invokeMockClient(pkc, 'connectDiscussion', endpoint, target, onIdentityInvalidated, signal);
+}
+
+export function readMockGateway(pkc: object, target: DiscussionTarget, signal: AbortSignal) {
+  return invokeMockClient(pkc, 'readPublicGateway', target, signal);
+}
+
+async function invokeMockClient(pkc: object, method: 'connectDiscussion' | 'readPublicGateway', ...args: unknown[]) {
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
       if (context.parentURL === clientURL) {
@@ -95,9 +111,10 @@ export async function connectMockDiscussion(pkc: object, target: DiscussionTarge
     },
   });
   try {
-    const { connectDiscussion } = await import(clientURL);
+    const client = await import(clientURL);
     nextPkc = pkc;
-    return connectDiscussion('ws://127.0.0.1', target, onIdentityInvalidated);
+    lastPkcOptions = undefined;
+    return client[method](...args);
   } finally {
     nextPkc = undefined;
     hooks.deregister();

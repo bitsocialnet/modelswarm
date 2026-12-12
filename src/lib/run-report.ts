@@ -90,3 +90,17 @@ export function readRunReport(text: string, expected: RunReportFile): RunReportI
     return null;
   }
 }
+
+// Local runners send measurements only after the user asks to review them. Treat an event as untrusted input and
+// check its file identity before prefilling anything. The review step never signs or publishes a report.
+export function readLocalRun(detail: unknown, expected: RunReportFile): RunReportInput | null {
+  if (!isObject(detail) || !isObject(detail.report) || !isObject(detail.file)) return null;
+  try {
+    const { sha256, pieces_root, quantization } = detail.file;
+    if (sha256 !== expected.sha256 || pieces_root !== expected.pieces_root || quantization !== expected.quantization) return null;
+    requiredText(detail.file.path, 'a file path', 512);
+    return readRunReport(encodeRunReport(readMeasurements(detail.report), expected), expected);
+  } catch {
+    return null;
+  }
+}

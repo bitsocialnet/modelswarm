@@ -1,0 +1,21 @@
+{
+  "publisher": "12D3KooWLDSJmW2hUDJE5sp4y8U2tDCRMrEPDWDY1FWi6smWnwuD",
+  "releaseCid": "QmcPamZL9ay3ExRPuCEjermJajQvVLji7pt99ACfYzRUG8",
+  "postCid": "QmfCM7dZKEoNfsPzrANDKnzvNQ1BPrtMEH7bzeVJnwnY46",
+  "replies": [
+    {
+      "author": "12D3KooWPScxBcVT3CadVmLrbCKnWg3Ciputo9MYWAz2dU9BEvmJ",
+      "cid": "QmPviQ82Sh58cw1gn3b5Szy3UzhZ3amFc2ukNALBi9jFLx",
+      "text": "{\"schema\":\"modelswarm.run-report.v0\",\"files\":[{\"path\":\"qwen2.5-0.5b-instruct-q4_k_m.gguf\",\"pieces_root\":\"462868d271e23102b4955c6d8b6a051a7aefa4ca89c968d06a1a8028d9dea985\",\"sha256\":\"74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db\"}],\"quantization\":\"Q4_K_M\",\"hardware\":\"Apple M3 Max · CPU (1 thread)\",\"runtime\":\"wllama / llama.cpp b12637-0b51bb2\",\"verdict\":\"works\",\"context_tokens\":1024,\"prompt_tokens_per_second\":47.3,\"generation_tokens_per_second\":34.48,\"note\":\"ModelSwarm project test in Chrome, 12 December 2026. Verified a local copy of the signed GGUF. Qwen answered Jupiter using WebAssembly. Short answer, so speed will vary for longer prompts.\"}",
+      "timestamp": 1797077528
+    },
+    {
+      "author": "12D3KooWAnQ5KXPm4KsJznawGTHHSoB2p8rUb1wGR8N3uQa8jyHG",
+      "cid": "QmTZiaraqtMd8BRPdVTPw62A4dFnmKYE6RBWcVz6Yk8g9x",
+      "text": "{\"schema\":\"modelswarm.run-report.v0\",\"files\":[{\"path\":\"qwen2.5-0.5b-instruct-q4_k_m.gguf\",\"sha256\":\"74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db\",\"pieces_root\":\"462868d271e23102b4955c6d8b6a051a7aefa4ca89c968d06a1a8028d9dea985\"}],\"quantization\":\"Q4_K_M\",\"hardware\":\"Apple M3 Max · 48 GiB unified memory\",\"runtime\":\"llama.cpp b13171 · macOS 27.0.1\",\"verdict\":\"works\",\"context_tokens\":2048,\"generation_tokens_per_second\":235.21,\"peak_memory_gib\":0.63,\"note\":\"ModelSwarm project test, 11 December 2026. Downloaded from the public peer and checked against the signed manifest. Offline inference answered Jupiter. Short sample of 13 decode steps in 55.27 ms.\"}",
+      "timestamp": 1797076473
+    }
+  ],
+  "community": "12D3KooWGWxwdnwk8vagkyqg1Kz7cC2Cddci1Gu8txDhautYaHaJ",
+  "observedAt": "2026-12-12T12:14:05+00:00"
+}
