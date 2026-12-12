@@ -1,0 +1,49 @@
+# Finding repeat users for ModelSwarm
+
+Reviewed 12 December 2026. Use the first thirty days to test the following goals, then review on 11 January 2027. These are targets. The catalogue size, project tests and pull request activity are not evidence of adoption.
+
+## The decision we want to improve
+
+A person with a laptop wants to know which file will run well before spending bandwidth on several gigabytes. A quantizer wants to publish a new build once, receive reproducible feedback and take their audience with them. Start with people who run GGUF files in llama.cpp or LM Studio and the people who produce those files. A small enough download, a specific hardware result and a useful answer to a question can make the same page valuable to both.
+
+Our bet is that a reader chooses a file because of someone else's result, then contributes a result or comes back for another model. A publisher returns because that feedback changes a release decision. Bitsocial makes the signatures and conversation portable across hosts. It cannot supply the people, data quality or trust by itself.
+
+## What the alternatives do well
+
+- [OpenFace](https://github.com/openface-ai/openface) is ahead in archival distribution. Its CLI, Hugging Face endpoint, cache seeding, storage budgets, hybrid torrents, web seeds and replication policy solve real problems. Its [Show HN thread](https://news.ycombinator.com/item?id=50850418) attracted over 950 points. That measures attention. We have no comparable retention data for either product.
+- The 12 December [statistics](https://openface.co/api/v1/stats) and [model listings](https://openface.co/api/v1/repos?type=model&limit=500&slim=1) showed 495 models and 77 datasets, with zero seeders recorded for 335 models. These are changing counters. HTTP may still work and swarm counts can miss peers. Check [mirror health](https://openface.co/api/v1/mirrors) before drawing availability conclusions.
+- [Pirate Face](https://pirateface.co/) puts search and downloads first. Preserve its exact magnets where possible. Hugging Face is a useful upstream source and an existing audience for publishers. Let them keep that audience and link out to a complementary page.
+- Six repository revisions in the original Pirate Face preview overlapped with the OpenFace sample. All six used different torrent identities. One concrete match was the SmolLM2-135M safetensors pieces root. The Qwen GGUF also occurs in more than one swarm. Compare file hashes, preserve upstream credit, and keep the swarms distinct. See [source checks](reference/model-sources.md).
+- A speed table alone is easy to reproduce. Compare [existing local inference results](https://huggingface.co/datasets/llmspeed/llm-speed-benchmarks/blob/main/README.md). A more useful result names the exact bytes, settings, memory, failure or success, and someone who can answer follow-up questions.
+
+## First month
+
+| When | Work | Evidence to collect |
+| --- | --- | --- |
+| Days 1–3 | Observe five local-model users starting at the homepage with no instructions. Ask them to pick a file, run it and find the matching thread. | Record where they get stuck, time to first output and whether they can explain why the report applies. Fix the most common blocker first. |
+| Days 4–10 | Identify independent quantizers from active GGUF releases. Offer help setting up one signed profile and one real release. Ask permission to observe the first submission. | Look for publishers who link a page from their own model card, release notes or community. Record refusals and reasons. |
+| Days 11–20 | Cover twenty useful models with variants chosen from actual requests. Ask for missing hardware, slow runs and failures. Check one report on a second mirror and repeat a run with the same settings. | Record how often reports change file choice. Separate Apple unified memory, discrete GPU, CPU and browser runs. Avoid averaging incompatible benchmarks. |
+| Days 21–30 | Revisit the first two groups. Ask what model they chose next and what changed as a result of feedback. Remove the main site from one test and retry the core flow. | Count completed second actions and publishers who voluntarily return. Decide where to invest next. |
+
+Start with opt-in conversations in existing local AI and quantization communities. Ask about the last file they chose, a download they gave up on, and what they had to check elsewhere. Observe behavior before explaining the product. A useful publisher invitation is “Can I help you publish one signed GGUF release and collect reports on the exact files you already distribute?” Respect community rules and individual consent. No automated outreach or manufactured votes.
+
+## Scorecard
+
+| 30-day target | Counting rule |
+| --- | --- |
+| 5 independent publishers | Five unaffiliated publishers control their keys and each signs at least one real release. Curated imports and project keys do not count. |
+| 20 useful models | A person can select an appropriate variant and obtain the exact file. Confirm demand and successful delivery. Listing twenty repositories only supplies candidates. |
+| 100 genuine reports | Count unique, file-bound observations with a runtime, hardware and verdict, including failures. Exclude staff tests, copied records and duplicates across mirrors. |
+| 50 people who ran a model | Count distinct consenting participants who confirm a successful local answer. Separate installations, keys, devices and people. |
+
+Measure return use separately. Among people who have had at least seven days to return, record how many return on another day to try another file, publish a result, follow a publisher when supported, or release again. Record the denominator and the elapsed time. Keep the research log private and minimal, with a consented participant code, first outcome, next action and date. Track the public report CID only with permission. Avoid fingerprinting, collecting prompts, silently joining keys across sites or treating a page view as a run.
+
+**Continue** if the groups are returning for a second action and feedback is changing release or file choices. A working threshold for another month is ten independent returners among fifty successful users and two publishers who return to release or respond. Show the raw counts alongside the four targets. These are planning thresholds, not proof of product-market fit.
+
+**Narrow the product** if downloads work but discussion stays empty. Test whether a single cross-host hardware report link is worth sharing, and whether supporting existing distribution clients is enough. If most runs fail, fix the transfer or runtime before drawing a retention conclusion. If too few people try it, the experiment is inconclusive.
+
+**Stop or fold the work into another client** if two properly recruited cohorts complete first runs yet almost nobody returns, publishers decline links after seeing real results, and interviews show the same need is already met. A competing archive gaining adoption alone is no reason to stop.
+
+## Launch gates
+
+Follow the [Show HN guidelines](https://news.ycombinator.com/showhn.html). Wait until a stranger can reach a real result without an account, a tutorial or copying RPC settings. Have several independent signed releases and useful reports, an honest description of the supported platforms, a working fallback mirror and evidence of recovery from a failed download. Show a repeatable action and report limitations. Wait for a signed, clean-machine-tested installer and repeat use before a Product Hunt launch. The [roadmap](../roadmap.md) tracks engineering priorities.

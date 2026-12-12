@@ -2,13 +2,13 @@
   "name": "modelswarm",
   "version": "0.0.1",
   "private": true,
-  "description": "An idea for a hub of open-weight AI models that nobody owns",
+  "description": "Find, run and discuss open-weight AI models shared by a swarm of peers",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "packageManager": "yarn@4.17.1",
   "scripts": {
     "start": "node scripts/start-dev.ts",
-    "build": "corepack yarn type-check && vite build",
+    "build": "corepack yarn type-check && vite build && node scripts/site-archive.ts",
     "preview": "vite preview",
     "type-check": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "lint": "oxlint --deny-warnings src scripts vite.config.ts",
@@ -23,13 +23,15 @@
     "ai-workflow:test": "node --test --test-concurrency=1 scripts/__tests__/*.node-test.ts"
   },
   "dependencies": {
-    "@adraffy/ens-normalize": "1.11.1",
     "@fontsource-variable/oxanium": "5.3.0",
     "@fontsource-variable/red-hat-mono": "5.3.0",
     "@libp2p/crypto": "5.2.0",
     "@libp2p/peer-id": "6.0.18",
     "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.5.0",
     "@pkcprotocol/pkc-js": "0.0.174",
+    "@wllama/wllama": "4.0.0",
+    "@wllama/wllama-compat": "4.0.0",
     "assert": "2.1.0",
     "buffer": "6.0.3",
     "cborg": "4.5.8",
@@ -37,9 +39,11 @@
     "multiformats": "14.0.7",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-router-dom": "7.18.4",
     "typestub-ipfs-only-hash": "4.0.0"
   },
   "devDependencies": {
+    "@adraffy/ens-normalize": "1.11.1",
     "@playwright/cli": "0.1.22",
     "@types/cross-spawn": "6.0.6",
     "@types/node": "22.20.5",
@@ -49,6 +53,7 @@
     "agentation": "3.1.2",
     "cross-spawn": "7.0.6",
     "element-source": "0.0.5",
+    "fflate": "0.8.2",
     "js-yaml": "5.5.0",
     "knip": "6.42.1",
     "modern-web-guidance": "1.0.0",
@@ -59,6 +64,9 @@
     "smol-toml": "1.9.1",
     "typescript": "7.0.2",
     "vite": "8.3.5"
+  },
+  "resolutions": {
+    "@pkcprotocol/pkc-js/@helia/delegated-routing-v1-http-api-client@npm:9.0.2": "npm:9.0.3"
   },
   "engines": {
     "node": "^22.18.0 || >=24.0.0"

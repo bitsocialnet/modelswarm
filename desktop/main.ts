@@ -1,0 +1,88 @@
+import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron';
+import type { IpcMainEvent } from 'electron';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { assetPath, documentUrl, isAppPage, validAction, webLink } from './policy';
+import { Runner } from './runner';
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+async function openClient() {
+  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
+  protocol.handle('app', async (request) => {
+    const asset = assetPath(request.url);
+    if (!asset || request.method !== 'GET') return new Response(null, { status: 404 });
+    const file = pathToFileURL(join(app.getAppPath(), 'site', asset));
+    const response = await net.fetch(file.href);
+    if (asset !== 'index.html') return response;
+    const headers = new Headers(response.headers);
+    headers.set('Referrer-Policy', 'no-referrer');
+    headers.set(
+      'Content-Security-Policy',
+      "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://127.0.0.1:* ws://localhost:* https://ipfs.filebase.io https://delegated-ipfs.dev https://159.195.210.230:4402",
+    );
+    return new Response(response.body, { headers, status: response.status });
+  });
+  const win = new BrowserWindow({
+    width: 1190,
+    height: 870,
+    minWidth: 480,
+    minHeight: 520,
+    backgroundColor: '#0d0e0a',
+    webPreferences: { preload: join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true },
+  });
+  const view = win.webContents;
+  const allowed = (event: IpcMainEvent) => event.sender === view && event.senderFrame === view.mainFrame && isAppPage(view.mainFrame.url);
+  const runner = new Runner(
+    join(process.resourcesPath, 'native'),
+    join(app.getPath('userData'), 'models'),
+    (state) => {
+      if (!view.isDestroyed() && isAppPage(view.mainFrame.url)) view.send('models:state', state);
+    },
+    (file) => shell.showItemInFolder(file),
+  );
+  ipcMain.on('models:subscribe', (event) => {
+    if (allowed(event)) runner.subscribe();
+  });
+  ipcMain.on('models:action', (event, value: unknown) => {
+    if (allowed(event) && validAction(value)) runner.dispatch(value);
+  });
+  view.setWindowOpenHandler(({ url }) => {
+    if (webLink(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  view.on('will-navigate', (event, url) => {
+    if (isAppPage(url)) return;
+    event.preventDefault();
+    if (webLink(url)) void shell.openExternal(url);
+  });
+  let stopping = false;
+  let finished = false;
+  function shutdown() {
+    if (stopping) return;
+    stopping = true;
+    if (!win.isDestroyed()) win.hide();
+    void runner.close().finally(() => {
+      finished = true;
+      app.quit();
+    });
+  }
+  app.on('before-quit', (event) => {
+    if (finished) return;
+    event.preventDefault();
+    shutdown();
+  });
+  app.on('window-all-closed', shutdown);
+  view.on('render-process-gone', shutdown);
+  app.on('second-instance', () => {
+    if (stopping || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  });
+  await win.loadURL(documentUrl + '#/release');
+}
+
+if (app.requestSingleInstanceLock()) {
+  void app.whenReady().then(openClient);
+} else app.quit();

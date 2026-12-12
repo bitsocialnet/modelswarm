@@ -1,13 +1,10 @@
-import { StrictMode, useRef, useState, type KeyboardEvent } from 'react';
-import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/oxanium/index.css';
-import '@fontsource-variable/red-hat-mono/index.css';
-import './index.css';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { Topbar } from './components/topbar/topbar';
 import { Footer } from './sections/footer';
 import { KeyAvatar } from './components/key-avatar/key-avatar';
 import { ArrowRightIcon, CheckIcon, DownloadIcon, KeyIcon } from './components/icons/icons';
-import { BSIP, doc } from './data/content';
+
+import { isDesktop } from './lib/desktop';
 import { demoModel } from './data/demo-model';
 import release from './data/demo-release.json';
 import styles from './profile.module.css';
@@ -19,7 +16,7 @@ const short = (value: string) => `${value.slice(0, 12)}…${value.slice(-6)}`;
 
 // The demo publisher's author community (BSIP-14), drawn from the static demo release. A live profile
 // page would load the community at the key over a Bitsocial connection; this one only shows the shape.
-function Profile() {
+export default function Profile() {
   const [tab, setTab] = useState<Tab>('Releases');
   const [copied, setCopied] = useState('');
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -45,22 +42,19 @@ function Profile() {
 
   return (
     <>
-      <a className='skip' href='#main'>
-        Skip to content
-      </a>
       <Topbar />
       <main className={`wrap ${styles.main}`} id='main'>
         <header className={styles.header}>
           <KeyAvatar value={release.publisher} size={96} className={styles.avatar} />
           <div className={styles.headText}>
             <p className={styles.crumbs}>
-              <a href='./catalogue.html'>Models</a>
+              <a href='#/models'>Models</a>
               <span aria-hidden='true'>/</span>
               <span>Publishers</span>
             </p>
             <h1>{demoModel.publisher}</h1>
             <p className={styles.handle}>
-              <span className={styles.noName}>no .bso name yet</span>
+              <span>Signing key</span>
               <span aria-hidden='true'>·</span>
               <button type='button' className={styles.key} onClick={() => void copyKey()} title='Copy the signing key'>
                 <KeyIcon size={13} />
@@ -80,10 +74,9 @@ function Profile() {
             </ul>
           </div>
           <div className={styles.headActions}>
-            <button type='button' className='button' disabled aria-describedby='follow-note'>
-              Follow
-            </button>
-            <p id='follow-note'>Following is not built yet.</p>
+            <a className='button' href='#/release#run-reports'>
+              Run reports
+            </a>
           </div>
         </header>
 
@@ -131,9 +124,9 @@ function Profile() {
                     </ul>
                     <p className={styles.cid}>release CID {short(release.release_cid)}</p>
                     <div className={styles.releaseActions}>
-                      <a className='button button-small button-primary' href={demoModel.torrent} download>
+                      <a className='button button-small button-primary' href={isDesktop() ? demoModel.page : demoModel.https}>
                         <DownloadIcon size={14} />
-                        Download .torrent
+                        {isDesktop() ? 'Run Qwen' : 'Download GGUF'}
                       </a>
                       <a className='link-arrow' href={demoModel.page}>
                         Release page
@@ -145,66 +138,22 @@ function Profile() {
               )}
 
               {tab === 'Discussion' && (
-                <div className={styles.empty}>
-                  <h2>Discussion lives in the hubs</h2>
-                  <p>Hubs crosspost releases and host the replies, each under its own rules. This page does not load them yet; the CLI can reply from your own node.</p>
-                  <a className='link-arrow' href={doc('catalogue/README.md#publish-and-discuss-in-a-community')}>
-                    Publish and discuss in a community
-                    <ArrowRightIcon size={14} />
-                  </a>
-                </div>
+                <p>
+                  See how the signed Qwen file ran on other computers. <a href='#/release#run-reports'>Open the discussion</a>
+                </p>
               )}
-
               {tab === 'Identity' && (
-                <dl className={styles.identity}>
-                  <div>
-                    <dt>Signing key</dt>
-                    <dd>
-                      <code>{release.publisher}</code>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Profile address</dt>
-                    <dd>
-                      The same key. A profile is an author community addressed by its author's key (<a href={BSIP(14)}>BSIP-14</a>).
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>.bso name</dt>
-                    <dd>
-                      None. Publishers work as bare keys until <code>.bso</code> names launch (<a href={BSIP(13)}>BSIP-13</a>).
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Linked accounts</dt>
-                    <dd>None yet. A publisher ties its key to a name the way projects publish a GPG key: on its website, its GitHub organization or a .bso name.</dd>
-                  </div>
-                </dl>
+                <p>
+                  The signing key for this profile is <code className={styles.cid}>{release.publisher}</code>. Compare it with a key the publisher shares elsewhere before
+                  relying on a release.
+                </p>
               )}
             </div>
           </div>
-
-          <aside className={styles.side} aria-label='About this profile'>
-            <div className={styles.sideCard}>
-              <h2>Profile node</h2>
-              <p>
-                Run by the ModelSwarm project with the public demo. Publishers without an always-on node can wait for hosted profiles from Forge RPC or another provider.
-              </p>
-              <a className='link-arrow' href={doc('how-it-could-work.md#publishers-and-profiles')}>
-                Publishers and profiles
-                <ArrowRightIcon size={14} />
-              </a>
-            </div>
-            <div className={styles.sideCard}>
-              <h2>A preview of profile pages</h2>
-              <p>
-                This page is built from the static demo release. A live profile page would load the author community at this key through your own node or an RPC provider.
-              </p>
-              <a className='link-arrow' href='./how.html#handles'>
-                Preview a handle
-                <ArrowRightIcon size={14} />
-              </a>
-            </div>
+          <aside className={styles.side}>
+            <h2>About this publisher</h2>
+            <p className={styles.dim}>ModelSwarm shared the original Qwen files with a signature from this profile. The Qwen team created the model.</p>
+            <a href={demoModel.modelCard}>Original Qwen files</a>
           </aside>
         </div>
       </main>
@@ -212,9 +161,3 @@ function Profile() {
     </>
   );
 }
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Profile />
-  </StrictMode>,
-);

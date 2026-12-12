@@ -1,6 +1,7 @@
 import PKC from '@pkcprotocol/pkc-js';
 import { Buffer } from 'buffer';
 import { CID } from 'multiformats/cid';
+import { isSharedGatewayPath } from './discussion-origin';
 import { readDiscussionReplies, type DiscussionSnapshot } from './discussion-snapshot';
 import {
   DiscussionError,
@@ -17,15 +18,16 @@ export type { DiscussionSnapshot } from './discussion-snapshot';
 export type DiscussionChallenge = { prompts: string[] };
 export type DiscussionOptions = { signal?: AbortSignal };
 export type DiscussionReplyOptions = DiscussionOptions & {
+  expectedAuthor: string;
   onPublishAttempt?: () => void;
   onChallenge?: (challenge: DiscussionChallenge) => Promise<string[]>;
 };
 export type DiscussionClient = {
   load(options?: DiscussionOptions): Promise<DiscussionSnapshot>;
-  identity(): Promise<string>;
+  identity(mode: 'preview' | 'create'): Promise<string>;
   importIdentity(privateKey: string): Promise<string>;
   forgetIdentity(): Promise<void>;
-  reply(text: string, options?: DiscussionReplyOptions): Promise<DiscussionReply>;
+  reply(text: string, options: DiscussionReplyOptions): Promise<DiscussionReply>;
   close(): Promise<void>;
 };
 
@@ -37,7 +39,14 @@ const readTimeout = 45_000;
 const publishTimeout = 180_000;
 const noError = () => {};
 
+function checkSigningOrigin() {
+  if (isSharedGatewayPath(window.location.pathname)) {
+    throw new DiscussionError('Signing keys are disabled on shared gateway paths. Open a trusted site or an isolated IPFS subdomain.');
+  }
+}
+
 export function forgetSavedDiscussionIdentity(): void {
+  checkSigningOrigin();
   try {
     localStorage.removeItem(identityStorageKey);
   } catch {
@@ -122,9 +131,53 @@ function bounded<T>(work: Promise<T>, signal: AbortSignal, timeout: number, publ
   });
 }
 
-export async function connectDiscussion(endpoint: string, target: DiscussionTarget, onIdentityInvalidated?: () => void): Promise<DiscussionClient> {
+// Public routers can advertise transient NAT ports. Skip WebTransport dials outside the
+// site's connect-src policy before the browser attempts them. Supplying a connection
+// gater replaces PKC's default, so preserve its WebRTC exclusions too.
+function denyDialMultiaddr(address: { toString(): string }) {
+  const path = address.toString();
+  const parts = path.split('/');
+  if (parts.includes('webrtc') || parts.includes('webrtc-direct')) return true;
+  return parts.includes('webtransport') && !path.startsWith('/ip4/159.195.210.230/udp/4402/quic-v1/webtransport/certhash/');
+}
+
+// Only the catalogue's public thread opts into direct peer discovery. A malformed or blank
+// custom RPC must fail locally and never leak its thread or credentials to public routers.
+export async function connectDiscussion(
+  endpoint: string | null,
+  target: DiscussionTarget,
+  onIdentityInvalidated?: () => void,
+  signal?: AbortSignal,
+): Promise<DiscussionClient> {
+  const network =
+    endpoint === null
+      ? {
+          libp2pJsClientsOptions: [{ key: 'libp2pjs', libp2pOptions: { connectionGater: { denyDialMultiaddr } } }],
+          httpRoutersOptions: ['https://delegated-ipfs.dev'],
+          ipfsGatewayUrls: [],
+        }
+      : { pkcRpcClientsOptions: [rpcUrl(endpoint)], httpRoutersOptions: [], ipfsGatewayUrls: [] };
+  return openClient(network, target, onIdentityInvalidated, signal);
+}
+
+// A gateway can still serve signed records on networks where direct browser transports
+// are blocked. Never expose the fallback as a publishing client or hand it a signing key.
+export async function readPublicGateway(target: DiscussionTarget, signal: AbortSignal): Promise<DiscussionSnapshot> {
+  const client = await openClient({ ipfsGatewayUrls: ['https://ipfs.filebase.io'], httpRoutersOptions: [] }, target, undefined, signal);
+  try {
+    return await client.load({ signal });
+  } finally {
+    await client.close();
+  }
+}
+
+async function openClient(
+  network: Parameters<typeof PKC>[0],
+  target: DiscussionTarget,
+  onIdentityInvalidated?: () => void,
+  signal?: AbortSignal,
+): Promise<DiscussionClient> {
   validateTarget(target);
-  const url = rpcUrl(endpoint);
   // Snapshot caller-owned selectors; a UI edit must never retarget a publish already in progress.
   target = {
     ...target,
@@ -132,25 +185,25 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
     postCid: CID.parse(target.postCid).toV0().toString(),
     releaseCid: CID.parse(target.releaseCid).toV0().toString(),
   };
+  const lifetime = new AbortController();
+  if (signal?.aborted) throw canceled();
   const initializing = PKC({
+    ...network,
     noData: true,
-    pkcRpcClientsOptions: [url],
     kuboRpcClientsOptions: [],
     pubsubKuboRpcClientsOptions: [],
-    ipfsGatewayUrls: [],
-    httpRoutersOptions: [],
+    validatePages: true,
     nameResolvers: [],
     resolveAuthorNames: false,
   });
   let pkc: NativePKC;
   try {
-    pkc = await bounded(initializing, new AbortController().signal, readTimeout);
+    pkc = await bounded(initializing, signal ?? lifetime.signal, readTimeout);
   } catch (error) {
     void initializing.then((late) => late.destroy()).catch(noError);
     throw safeError(error);
   }
   pkc.on('error', noError);
-  const lifetime = new AbortController();
   const resources = new Set<NativeComment>();
   let signer: NativeSigner | undefined;
   let sending = false;
@@ -238,6 +291,7 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
     onIdentityInvalidated?.();
   };
   const savedIdentity = () => {
+    checkSigningOrigin();
     let stored: string | null;
     try {
       stored = localStorage.getItem(identityStorageKey);
@@ -250,7 +304,7 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
   };
   const requireSavedSigner = () => {
     savedIdentity();
-    if (!signer) throw new DiscussionError('Create or load a saved browser identity before replying.');
+    if (!signer) throw new DiscussionError('Reopen the form to load a saved browser identity and review its address before posting.');
     return signer;
   };
   const onStorage = (event: StorageEvent) => {
@@ -262,12 +316,17 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
       // savedIdentity already invalidated the signer when storage became unavailable.
     }
   };
-  window.addEventListener('storage', onStorage);
-  const setIdentity = async (key?: string) => {
+  if (!isSharedGatewayPath(window.location.pathname)) window.addEventListener('storage', onStorage);
+  const setIdentity = async (mode: 'preview' | 'create' | 'import', key?: string) => {
     checkOpen();
     if (sending) throw new DiscussionError('Finish or cancel the pending reply before changing identity.');
     const stored = savedIdentity();
-    if (key === undefined && signer) return signer.address;
+    if (mode === 'preview' && stored === null) return '';
+    if (mode === 'create' && stored !== null) {
+      onIdentityInvalidated?.();
+      throw new DiscussionError('A signing key was saved in another tab. Reopen the form to review its address before publishing.');
+    }
+    if (mode === 'preview' && signer) return signer.address;
     const seed = key ?? stored;
     const next = seed === null ? await pkc.createSigner() : await pkc.createSigner({ type: 'ed25519', privateKey: privateSeed(seed) });
     checkOpen();
@@ -284,16 +343,16 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
     return next.address;
   };
   const client: DiscussionClient = {
-    async identity() {
+    async identity(mode) {
       try {
-        return await setIdentity();
+        return await setIdentity(mode);
       } catch (error) {
         throw safeError(error);
       }
     },
     async importIdentity(key) {
       try {
-        return await setIdentity(key);
+        return await setIdentity('import', key);
       } catch (error) {
         throw safeError(error);
       }
@@ -330,7 +389,7 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
       if (signal.aborted) throw canceled();
       return snapshot;
     },
-    async reply(text, options = {}) {
+    async reply(text, options) {
       const operation = new AbortController();
       const callerSignal = combinedSignal(options.signal);
       const signal = AbortSignal.any([callerSignal, operation.signal]);
@@ -344,6 +403,7 @@ export async function connectDiscussion(endpoint: string, target: DiscussionTarg
         checkOpen();
         validateReply(text);
         const author = requireSavedSigner().address;
+        if (author !== options.expectedAuthor) throw new DiscussionError('Your signing key changed. Reopen the form to review its address before publishing.');
         if (sending) throw new DiscussionError('A reply is already pending.');
         sending = true;
         ownsSend = true;

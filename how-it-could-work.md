@@ -24,6 +24,8 @@ A project that only moves files cannot add these two without first building a pe
 
 ## Compared With Other Projects
 
+The [product comparison](docs/pmf-plan.md#what-the-alternatives-do-well) covers OpenFace and the adoption experiment. Its archive, Pirate Face and Hugging Face can all be sources. An upstream revision or repository name alone does not identify a torrent. Keep each swarm separate, and associate observations with exact file identities. [Source checks](docs/reference/model-sources.md) describe the current implementation.
+
 | | Hugging Face | Pirate Face | ModelSwarm |
 |---|---|---|---|
 | Where the files are | Hugging Face's servers | Seeders, with Hugging Face as a web seed | Seeders, plus any HTTP mirror, including Hugging Face |
@@ -153,7 +155,7 @@ Putting the pieces root in the signed manifest gives three properties:
 
 **HTTP mirrors are checked the same way.** The check depends on the bytes, not on how they arrived. A mirror that serves a modified file fails at the first modified piece, and the client switches source. Hugging Face can be used as a mirror without being trusted as one.
 
-**Identical files share seeders and reports.** The pieces root of a file is the same in every torrent that contains it. Two releases that include the same tokenizer file, or the same base weights, point at the same data, and a run report on a file applies wherever that file is listed. Standard BitTorrent clients share seeders when the torrent infohash matches.
+**Match files and distinguish swarms.** A matching SHA-256 and v2 pieces root let us recognize the same file. Peers sharing one infohash can exchange pieces directly. Reusing an identical file from a different torrent needs explicit client support. Only the signed Qwen thread currently shows file-bound reports.
 
 The whole-file `sha256` is computed once the file is complete, as a second check and for tools that expect it.
 
@@ -185,7 +187,7 @@ Community members can add sources in replies, for example a new HTTP mirror. The
 
 Discussion is a core feature, not an extra. Every release, crosspost and mirror listing has a thread in each hub that carries it: model cards, benchmarks, fine-tune requests, license debates and "does this run on my machine". Replies are ordinary Bitsocial comments, signed by their authors and posted under the hub's own rules and anti-spam challenge.
 
-On the signed Qwen release page, a reader can open a hub’s crosspost and sign a plain-text reply in the browser using a compatible PKC node. A catalogue copy can preselect the verified Qwen crosspost and bundle its last exported replies for offline reading.
+The [Qwen thread](docs/reference/discussion.md) opens with two saved project measurements. A reader can request live replies via pkc-js, fall back to a verified read-only gateway or choose a compatible PKC node. The web client checks the signed file's SHA-256 before loading the bundled WebAssembly runtime. The [Mac alpha](desktop/README.md) uses libtorrent and llama.cpp. Either can prefill a report. Publishing requires an explicit user action. Save and publish are separate. The thread stays the same across [static mirrors](docs/reference/mirrors.md), while local storage and drafts are specific to each origin.
 
 A **run report** is a structured reply that says how a model ran on one machine. It is the headline social feature: the question people ask most about a model is whether it runs on what they have.
 
@@ -205,7 +207,7 @@ The Qwen browser form publishes a JSON comment with schema `modelswarm.run-repor
 - **Tied to the bytes.** A report names the `pieces_root` and `sha256` of each file it ran. The same file has the same roots in every release, mirror record and hub, so a report follows the file wherever it is listed, and a report on one quantization never mixes with another. The CLI computes both hashes for files it has downloaded, so reports on models that are only listed by the mirror hub carry pieces roots too.
 - **Signed by its author.** A report is a comment, signed like any other. A reader can see every report one key has written.
 - **Filled in by the CLI.** `modelswarm report` would read the hardware, the runtime version and the file identity from the machine and the verified cache, so the author adds only the numbers and the verdict. How speed is measured, so that numbers from different machines compare, is [open](open-questions.md#run-reports).
-- **Matched to your hardware.** A model page groups reports by hardware class and shows the ones closest to the reader's machine first. The reader's hardware comes from the reader, through a picker on the page or the CLI on their machine, and the matching happens in the reader's client, so the page does not send it anywhere.
+- **Hardware matching is planned.** A model page would group reports by hardware class and show the ones closest to the reader's machine first. The reader's hardware comes from the reader, through a picker on the page or the CLI on their machine, and the matching happens in the reader's client, so the page does not send it anywhere.
 - **Works before the author arrives.** Reports and discussion attach to mirror-hub listings as well as to releases, so a model can collect reports before its author ever publishes on ModelSwarm.
 
 ## Models That Are Only on Hugging Face
@@ -240,7 +242,7 @@ The mirror hub lists what is popular; pieces roots appear only when someone seed
 - **Sources are used together.** The client downloads from torrent peers and HTTP mirrors at once and verifies everything against the manifest.
 - **Torrents carry web seeds.** A torrent that lists HTTP mirrors as web seeds can be downloaded when it has no peers yet, so a new release is available from its first minute without anyone re-hosting it.
 - **Hybrid torrents.** A torrent can carry both v1 and v2 metadata, so older clients can still join the swarm. Whether that is worth the cost is [open](open-questions.md#torrents).
-- **Downloaders seed.** The client seeds what it downloads, up to a ratio the user sets. Today `modelswarm pull` uploads verified pieces only while it runs; seeding after it exits is planned.
+- **Downloaders seed.** The Mac alpha lets a user opt into seeding verified Qwen while the app is open. A ratio setting is planned. Today `modelswarm pull` uploads verified pieces only while it runs; seeding after it exits is planned.
 - **Into the tools people use.** After a download, a hand-off makes the verified files usable in Ollama, LM Studio and llama.cpp without copying them by hand.
 - **Browsers mostly browse.** A browser cannot join an ordinary BitTorrent swarm. The website is for finding, reading and discussing; large downloads happen in a BitTorrent client or the command line.
 - **When there are no seeders and no mirror, the file is gone.** The release, the manifest and the discussion remain, so anyone who still has the file can seed it again and every reader can verify it is the same file.
@@ -279,7 +281,7 @@ modelswarm serve --release pkc://PUBLISHER/OWNER/MODEL@VERSION#CID --rpc RPC_URL
 
 Local manifest commands need no Bitsocial node. Publisher commands require a compatible RPC node; `publish` posts a signed reference to already-hosted manifest bytes and does not upload weights. Profiles persist across restarts, including a killed node restarted at once; `profile-start` asks a node to host a profile again and `profile-renew` renews delegation to the same minter. See the [restart and cross-machine evidence](cli/PERSISTENCE-EVALUATION.md).
 
-Planned additions, in [roadmap](roadmap.md) order; their exact shapes are not settled:
+Possible additions after the first [adoption milestones](roadmap.md) include the following.
 
 - `pull OWNER/MODEL` for any public Hugging Face model, with a hand-off to Ollama, LM Studio and llama.cpp;
 - seeding after a pull exits, which publishes a mirror record;
@@ -301,7 +303,7 @@ Bare-name lookup, migration and key revocation remain future work.
 
 ## RPC Provider Choice
 
-The planned client defaults to Forge RPC for its Bitsocial connection, but users can select another compatible RPC provider or self-host a node. The CLI takes an explicit `--rpc` or `MODELSWARM_RPC`. The Qwen discussion page takes a WebSocket endpoint supplied by the reader. Forge can host the Qwen discussion hub. The operator keeps the hub anchor key and readers use their chosen PKC node for signed posts and run reports. Publishers retain their signing keys. Forge is a convenience provider, not a required network operator; model files still move through torrents and HTTP mirrors, independently of RPC choice.
+Hosted workflows can default to Forge RPC. The current Qwen reader connects directly on request. A reader can select another compatible RPC provider or self-host a node. The CLI takes an explicit `--rpc` or `MODELSWARM_RPC`. The Qwen discussion page takes a WebSocket endpoint supplied by the reader. Forge can host the Qwen discussion hub. The operator keeps the hub anchor key and readers use their chosen PKC node for signed posts and run reports. Publishers retain their signing keys. Forge is a convenience provider, not a required network operator; model files still move through torrents and HTTP mirrors, independently of RPC choice.
 
 Optional paid RPC services, including hosted publisher profiles when supported, are a speculative revenue opportunity. RPC carries metadata and discussion rather than model weights; there is no validated willingness to pay for this hosting, so it is not a strong monetization pitch. Reliable weight seeding, managed distribution and enterprise support would be additional services beyond RPC, not commitments in this design. Provider selection and self-hosting must be available in the client; hosted profiles remain a dependency to implement, not a currently available feature.
 

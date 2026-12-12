@@ -98,9 +98,14 @@ def wire_qwen(args, rpc):
     if post["releaseCid"] != release["release_cid"] or post["publisher"] != release["publisher"]:
         raise ValueError("The crosspost does not point to the signed Qwen demo release.")
     # The bridge verified the original release, the hub crosspost and each included reply.
-    snapshot = {key: post[key] for key in ("publisher", "releaseCid", "postCid", "replies")}
+    if feed["community"] != args.community:
+        raise ValueError("The returned discussion belongs to another community.")
+    if args.public and feed["truncated"]:
+        raise ValueError("Cannot publish an incomplete hub scan. Increase --max-posts.")
+    snapshot = {key: post[key] for key in ("publisher", "releaseCid", "postCid")}
+    snapshot["replies"] = [{key: reply[key] for key in ("author", "cid", "text", "timestamp")} for reply in post["replies"]]
     snapshot.update(community=feed["community"], observedAt=datetime.now(timezone.utc).isoformat(timespec="seconds"))
-    path = SITE_DATA / "qwen-thread.local.json"
+    path = SITE_DATA / ("qwen-thread.json" if args.public else "qwen-thread.local.json")
     atomic_write(path, (json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     return {"output": str(path), "community": feed["community"], "postCid": post["postCid"]}
 
@@ -191,6 +196,8 @@ def main():
     wire = commands.add_parser("wire-qwen", help="verify and set the default hub thread for the Qwen release page")
     wire.add_argument("community")
     wire.add_argument("post_cid")
+    wire.add_argument("--public", action="store_true",
+                      help="export an already public hub and its replies to qwen-thread.json for optional public peer access")
     wire.add_argument("--max-posts", type=int, help="raise the scan limits for a larger hub")
     export = commands.add_parser("sync", help="export signed community releases and their latest replies")
     export.add_argument("community")

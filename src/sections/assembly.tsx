@@ -120,7 +120,7 @@ export function Assembly() {
           <p className={styles.definition}>
             <span className={styles.pos}>noun</span> Open-weight AI models, distributed by a swarm of peers as in a BitTorrent swarm.
           </p>
-          <p className={styles.detail}>Each file arrives in pieces from whoever has it, and every piece is checked against the publisher's signed release as it lands.</p>
+          <p className={styles.detail}>For a signed release, ModelSwarm checks the pieces against the file the publisher signed.</p>
           <p className={styles.counter} data-done={done} aria-hidden='true'>
             pieces {landed}/{PIECE_PARTS.length}
             {done ? ' verified' : ''}

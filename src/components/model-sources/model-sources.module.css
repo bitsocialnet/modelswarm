@@ -1,0 +1,64 @@
+.sources,
+.alternative {
+  max-width: var(--measure);
+  margin-top: 1rem;
+  color: var(--dim);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.sources a,
+.alternative a,
+.sources summary {
+  color: var(--text);
+}
+
+.sources > a {
+  max-width: 100%;
+  color: var(--bg);
+}
+
+.sources p,
+.sources details {
+  margin-top: 0.55rem;
+}
+
+.sources summary {
+  width: fit-content;
+  cursor: pointer;
+  padding-block: 0.25rem;
+}
+
+.sources summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+
+.files,
+.torrents {
+  margin-block: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.files li,
+.torrents li {
+  border-top: 1px solid var(--rule);
+  padding-block: 0.625rem;
+}
+
+.files span {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.files code {
+  color: inherit;
+}
+
+.torrents li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}

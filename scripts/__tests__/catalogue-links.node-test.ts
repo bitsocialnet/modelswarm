@@ -9,16 +9,18 @@ const second = { kind: 'import', name, infohash: 'b'.repeat(40) };
 test('variant URLs round-trip to the exact torrent, independently of catalogue order', () => {
   for (const model of [first, second]) {
     const page = new URL(importedModelPage(model), 'https://example.com/nested/');
-    assert.equal(page.pathname, '/nested/model.html');
-    assert.equal(page.searchParams.get('m'), name);
-    assert.equal(page.searchParams.get('hash'), model.infohash);
-    assert.equal(findImport([second, first], page.searchParams.get('m')!, page.searchParams.get('hash')), model);
+    assert.equal(page.pathname, '/nested/');
+    const route = new URL(page.hash.slice(1), page);
+    assert.equal(route.pathname, '/model');
+    assert.equal(route.searchParams.get('m'), name);
+    assert.equal(route.searchParams.get('hash'), model.infohash);
+    assert.equal(findImport([second, first], route.searchParams.get('m')!, route.searchParams.get('hash')), model);
   }
 });
 
 test('name-only links preserve legacy behavior and exclude signed releases', () => {
   const signed = { ...first, kind: 'community' };
-  assert.equal(importedModelPage({ name }), `./model.html?m=${encodeURIComponent(name)}`);
+  assert.equal(importedModelPage({ name }), `#/model?m=${encodeURIComponent(name)}`);
   assert.equal(findImport([signed, second, first], name), second);
   assert.equal(findImport([signed, first], name, null), first);
 });

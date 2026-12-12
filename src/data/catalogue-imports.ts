@@ -30,7 +30,7 @@ export function isTrackerlessMagnet(magnet: string | null) {
   return Boolean(magnet?.startsWith('magnet:?') && !new URLSearchParams(magnet.slice(8)).has('tr'));
 }
 
-export function importModel({ magnet, trackedMagnet, ...entry }: ImportedModel) {
+export function importModel<T extends ImportedModel>({ magnet, trackedMagnet, ...entry }: T) {
   const peer = magnet.startsWith('magnet:?') ? magnet : null;
   const tracked = trackedMagnet?.startsWith('magnet:?') ? trackedMagnet : undefined;
   const infohash = entry.infohash && v1Hash.test(entry.infohash) ? entry.infohash.toLowerCase() : magnetInfohash(peer);

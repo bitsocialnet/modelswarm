@@ -13,15 +13,15 @@ export type RunReportDraft = {
   note: string;
 };
 
-export const emptyRunReportDraft = (): RunReportDraft => ({
-  hardware: '',
-  runtime: '',
-  verdict: '',
-  context_tokens: '',
-  prompt_tokens_per_second: '',
-  generation_tokens_per_second: '',
-  peak_memory_gib: '',
-  note: '',
+export const runReportDraft = (report?: RunReportInput): RunReportDraft => ({
+  hardware: report?.hardware ?? '',
+  runtime: report?.runtime ?? '',
+  verdict: report?.verdict ?? '',
+  context_tokens: String(report?.context_tokens ?? ''),
+  prompt_tokens_per_second: String(report?.prompt_tokens_per_second ?? ''),
+  generation_tokens_per_second: String(report?.generation_tokens_per_second ?? ''),
+  peak_memory_gib: String(report?.peak_memory_gib ?? ''),
+  note: report?.note ?? '',
 });
 
 const measurements = [
@@ -36,6 +36,12 @@ export function RunReportForm({
   draft,
   busy,
   publishing,
+  canPost,
+  sharedGateway,
+  identityReady,
+  saved,
+  onRestore,
+  onForget,
   onChange,
   onSubmit,
 }: {
@@ -43,21 +49,40 @@ export function RunReportForm({
   draft: RunReportDraft;
   busy: boolean;
   publishing: boolean;
+  canPost: boolean;
+  sharedGateway: boolean;
+  identityReady: boolean;
+  saved: RunReportInput | null;
+  onRestore: () => void;
+  onForget: () => void;
   onChange: (value: RunReportDraft) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
 }) {
   return (
-    <details className={styles.reportForm}>
-      <summary>Report a run of {file.quantization}</summary>
+    <div className={styles.reportForm}>
       <form className={styles.replyForm} method='post' onSubmit={(event) => void onSubmit(event)} aria-label='Publish a run report'>
         <p>
-          Report your own run of <code>{file.path}</code> ({file.quantization}). This public reply includes the file’s SHA-256 and pieces root.
+          Report your experience with <code>{file.path}</code>.{' '}
+          {sharedGateway
+            ? 'On this gateway your draft lasts only until you leave the page.'
+            : 'You can save a private copy before posting. Only publish hardware details you want others to see.'}
         </p>
+        {saved && (
+          <div className={styles.actions}>
+            <button className='button button-small' type='button' disabled={busy} onClick={onRestore}>
+              Load saved run
+            </button>
+            <button className='button button-small' type='button' disabled={busy} onClick={onForget}>
+              Delete saved run
+            </button>
+          </div>
+        )}
         <div className={styles.field}>
           <label htmlFor='run-report-hardware'>Hardware (required)</label>
           <input
             id='run-report-hardware'
             name='hardware'
+            placeholder='GPU or chip and memory'
             value={draft.hardware}
             onChange={(event) => onChange({ ...draft, hardware: event.target.value })}
             required
@@ -70,6 +95,7 @@ export function RunReportForm({
           <input
             id='run-report-runtime'
             name='runtime'
+            placeholder='For example, llama.cpp b13171'
             value={draft.runtime}
             onChange={(event) => onChange({ ...draft, runtime: event.target.value })}
             required
@@ -98,6 +124,7 @@ export function RunReportForm({
         </div>
         <details
           className={styles.measurements}
+          open={measurements.some(({ key }) => draft[key] !== '') || undefined}
           onInvalidCapture={(event) => {
             event.currentTarget.open = true;
           }}
@@ -135,10 +162,19 @@ export function RunReportForm({
             disabled={busy}
           />
         </div>
-        <button className='button' type='submit' disabled={busy}>
-          {publishing ? 'Publishing run report…' : 'Publish run report'}
-        </button>
+        <div className={styles.actions}>
+          <button className='button' type='submit' name='intent' value='save' disabled={busy}>
+            {sharedGateway ? 'Keep for this page' : saved ? 'Replace saved run' : 'Save on this device'}
+          </button>
+          {canPost ? (
+            <button className='button button-primary' type='submit' name='intent' value='publish' disabled={busy || !identityReady}>
+              {publishing ? 'Publishing…' : 'Publish run report'}
+            </button>
+          ) : !sharedGateway ? (
+            <p>Connect to the discussion to publish your report.</p>
+          ) : null}
+        </div>
       </form>
-    </details>
+    </div>
   );
 }

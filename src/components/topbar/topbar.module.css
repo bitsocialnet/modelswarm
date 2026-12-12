@@ -100,3 +100,29 @@
     gap: 0.9rem;
   }
 }
+@media (max-width: 40rem) {
+  .inner {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    justify-content: space-between;
+    padding-block: 0.66rem;
+  }
+  .brand {
+    font-size: 1.08rem;
+  }
+  .nav {
+    gap: 1.1rem;
+    margin: 0;
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 30rem) {
+  .inner {
+    justify-content: center;
+  }
+  .nav {
+    width: 100%;
+    justify-content: center;
+  }
+}

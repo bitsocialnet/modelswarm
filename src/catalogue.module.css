@@ -12,9 +12,7 @@
   padding: 2.75rem 3rem;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
-  background:
-    radial-gradient(50rem 24rem at 90% -20%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
-    var(--console);
+  background: radial-gradient(50rem 24rem at 90% -20%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%), var(--console);
 }
 
 .intro h1 {
@@ -400,4 +398,25 @@
   .download .torrentAction {
     align-items: flex-start;
   }
+}
+
+.reset {
+  padding: 0;
+  color: var(--dim);
+  margin-right: 1rem;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+  background: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+.reset:hover {
+  color: var(--text);
+}
+.intro {
+  padding-block: 2.25rem 1rem;
+}
+.browse {
+  padding-top: 1rem;
 }

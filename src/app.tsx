@@ -1,27 +1,152 @@
+import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import { Topbar } from './components/topbar/topbar';
 import { Hero } from './sections/hero';
 import { Shelf } from './sections/shelf';
-import { Authors } from './sections/authors';
-import { Explainer } from './sections/explainer';
-import { Faq } from './sections/faq';
 import { Footer } from './sections/footer';
 
-// Catalogue first, then the pitch to model authors and a short explanation; the engineering detail and the roadmap live on how.html.
-export function App() {
+const Catalogue = lazy(() => import('./catalogue'));
+const ModelPage = lazy(() => import('./model'));
+const Release = lazy(() => import('./release'));
+const Profile = lazy(() => import('./profile'));
+const How = lazy(() => import('./how'));
+
+function Home() {
   return (
     <>
-      <a className='skip' href='#main'>
-        Skip to content
-      </a>
       <Topbar search={false} />
       <main id='main'>
         <Hero />
         <Shelf />
-        <Authors />
-        <Explainer />
-        <Faq />
       </main>
       <Footer />
     </>
+  );
+}
+
+const titles: Record<string, string> = {
+  '/': 'Open-weight AI models, peer to peer',
+  '/models': 'Models',
+  '/how': 'How it works',
+  '/release': 'Qwen2.5-0.5B-Instruct',
+  '/profile': 'ModelSwarm demo publisher',
+};
+
+function moveToPage(hash: string) {
+  const section = hash ? document.getElementById(hash.slice(1)) : document.getElementById('main');
+  if (!section) return false;
+  section.tabIndex = -1;
+  section.focus({ preventScroll: true });
+  if (hash) section.scrollIntoView({ behavior: 'instant' });
+  else window.scrollTo({ top: 0, behavior: 'instant' });
+  return true;
+}
+
+function PagePosition() {
+  const { pathname, hash, search } = useLocation();
+  const model = pathname === '/model' ? search : '';
+  useEffect(() => {
+    if (pathname !== '/model') document.title = (titles[pathname] ?? 'Page unavailable') + ' · ModelSwarm';
+    if (moveToPage(hash) || !hash) return;
+    // The discussion heading arrives after its bundled snapshot.
+    const observer = new MutationObserver(() => {
+      if (moveToPage(hash)) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const timeout = setTimeout(() => observer.disconnect(), 5000);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timeout);
+    };
+  }, [pathname, hash, model]);
+
+  useEffect(() => {
+    // Clicking a second time won't trigger a hashchange. The browser doesn't
+    // know that the part after the second # names a section on this page.
+    function revisit(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      const link = event.target instanceof Element ? event.target.closest('a[href^="#/"]') : null;
+      if (!link || link.getAttribute('href') !== window.location.hash || link.hasAttribute('target')) return;
+      if (moveToPage(hash)) event.preventDefault();
+    }
+    document.addEventListener('click', revisit);
+    return () => document.removeEventListener('click', revisit);
+  }, [hash]);
+  return null;
+}
+
+// A tab kept open through a deployment may still refer to a removed chunk.
+// A fresh document fetches the current route code and retries the same URL.
+class RouteBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <>
+        <Topbar search={false} />
+        <main id='main' className='wrap route-error' role='alert'>
+          <h1>This page couldn't open</h1>
+          <p>Check your connection or reload to get the latest copy.</p>
+          <button type='button' className='button button-primary' onClick={() => window.location.reload()}>
+            Reload page
+          </button>
+          <a href='#/'>Back to search</a>
+        </main>
+      </>
+    );
+  }
+}
+
+export function App() {
+  const { pathname } = useLocation();
+  return (
+    <RouteBoundary key={pathname}>
+      <Suspense
+        fallback={
+          <p role='status' className='wrap'>
+            Opening ModelSwarm…
+          </p>
+        }
+      >
+        <a
+          className='skip'
+          href='#main'
+          onClick={(event) => {
+            event.preventDefault();
+            const main = document.getElementById('main');
+            if (main) {
+              main.tabIndex = -1;
+              main.focus();
+            }
+          }}
+        >
+          Skip to content
+        </a>
+        <Routes>
+          <Route path='/' element={<Home />} />
+          <Route path='/models' element={<Catalogue />} />
+          <Route path='/model' element={<ModelPage />} />
+          <Route path='/release' element={<Release />} />
+          <Route path='/profile' element={<Profile />} />
+          <Route path='/how' element={<How />} />
+          <Route
+            path='*'
+            element={
+              <>
+                <Topbar />
+                <main className='wrap' id='main'>
+                  <h1>Page unavailable</h1>
+                  <a href='#/models'>Browse models</a>
+                </main>
+              </>
+            }
+          />
+        </Routes>
+        <PagePosition />
+      </Suspense>
+    </RouteBoundary>
   );
 }

@@ -1,27 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { loadReleaseDiscussions } from '../../data/catalogue';
 import type { ReleaseDiscussionSnapshot } from '../../data/catalogue';
 import type { DiscussionClient, DiscussionTarget } from '../../lib/discussion-client';
+import { isSharedGatewayPath } from '../../lib/discussion-origin';
 import { prependPublishedReply, type DiscussionSnapshot } from '../../lib/discussion-snapshot';
 import { DiscussionThread } from './discussion-thread';
 import { DiscussionConnection } from './discussion-connection';
 import type { DiscussionPhase } from './discussion-connection';
 import { DiscussionComposer } from './discussion-composer';
-import type { DiscussionChallengeForm } from './discussion-composer';
-import { encodeRunReport } from '../../lib/run-report';
+import type { ComposerMode, DiscussionChallengeForm } from './discussion-composer';
+import { encodeRunReport, readLocalRun, readRunReport } from '../../lib/run-report';
 import type { RunReportFile, RunReportInput } from '../../lib/run-report';
-import { emptyRunReportDraft } from './run-report-form';
+import { runReportDraft } from './run-report-form';
 import styles from './discussion.module.css';
 
 type ReleaseIdentity = Pick<DiscussionTarget, 'publisher' | 'releaseCid'> & { reportFile: RunReportFile };
 type ChallengeAnswer = { resolve: (answers: string[]) => void; reject: (reason: Error) => void };
 
 function refreshedStatus({ truncated }: DiscussionSnapshot) {
-  return truncated ? 'Thread refreshed with a partial list of verified replies.' : 'Thread refreshed. Release association and reply signatures checked.';
+  return truncated ? 'Some replies could not be checked. Showing verified replies only.' : '';
 }
 
-export function ReleaseDiscussion({ publisher, releaseCid, reportFile }: ReleaseIdentity) {
+export function ReleaseDiscussion(props: ReleaseIdentity) {
+  return <ReleaseThread key={`${props.publisher}:${props.releaseCid}:${props.reportFile.sha256}`} {...props} />;
+}
+
+function ReleaseThread({ publisher, releaseCid, reportFile }: ReleaseIdentity) {
   const [snapshots, setSnapshots] = useState<ReleaseDiscussionSnapshot[] | null>(null);
   const [snapshotError, setSnapshotError] = useState(false);
 
@@ -44,40 +49,46 @@ export function ReleaseDiscussion({ publisher, releaseCid, reportFile }: Release
   }, [publisher, releaseCid]);
 
   return (
-    <section className={styles.discussion} aria-labelledby='discussion-title'>
-      <h2 id='discussion-title'>Discussion</h2>
-      <p>Replies to this signed release live in a Bitsocial hub. Choose your own RPC node to read the thread and publish a reply.</p>
+    <section className={styles.discussion} aria-labelledby='run-reports'>
+      <h2 id='run-reports'>Run reports</h2>
       {snapshotError ? (
         <p className={styles.error} role='alert'>
-          The bundled discussion could not be read. You can still connect to a hub below.
+          The saved discussion could not be opened. Try reloading this page.
         </p>
       ) : null}
       {snapshots === null ? (
-        <p role='status'>Reading bundled discussion…</p>
+        <p role='status'>Loading reports…</p>
       ) : (
-        <DiscussionWorkspace publisher={publisher} releaseCid={releaseCid} reportFile={reportFile} snapshots={snapshots} snapshotUnavailable={snapshotError} />
+        <DiscussionWorkspace publisher={publisher} releaseCid={releaseCid} reportFile={reportFile} snapshots={snapshots} />
       )}
     </section>
   );
 }
 
-function DiscussionWorkspace({
-  publisher,
-  releaseCid,
-  snapshots,
-  snapshotUnavailable,
-  reportFile,
-}: ReleaseIdentity & { snapshots: ReleaseDiscussionSnapshot[]; snapshotUnavailable: boolean }) {
+function DiscussionWorkspace({ publisher, releaseCid, snapshots, reportFile }: ReleaseIdentity & { snapshots: ReleaseDiscussionSnapshot[] }) {
   const [source, setSource] = useState(snapshots.length ? '0' : 'custom');
   const [community, setCommunity] = useState('');
   const [postCid, setPostCid] = useState('');
   const [endpoint, setEndpoint] = useState('');
   const [connected, setConnected] = useState(false);
   const [live, setLive] = useState<DiscussionSnapshot | null>(null);
-  const [identity, setIdentity] = useState('');
+  // null blocks publication until the composer has checked the saved key. An empty
+  // address means the check confirmed that Publish can create a fresh local key.
+  const [identity, setIdentity] = useState<string | null>(null);
   const [privateKey, setPrivateKey] = useState('');
   const [text, setText] = useState('');
-  const [reportDraft, setReportDraft] = useState(emptyRunReportDraft);
+  const [mode, setMode] = useState<ComposerMode>(null);
+  const sharedGateway = isSharedGatewayPath(window.location.pathname);
+  const storageKey = `modelswarm.run.v0.${reportFile.sha256}`;
+  const [saved, setSaved] = useState(() => {
+    if (sharedGateway) return null;
+    try {
+      return readRunReport(localStorage.getItem(storageKey) ?? '', reportFile);
+    } catch {
+      return null;
+    }
+  });
+  const [reportDraft, setReportDraft] = useState(() => runReportDraft(saved ?? undefined));
   const [phase, setPhase] = useState<DiscussionPhase>('idle');
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -93,20 +104,64 @@ function DiscussionWorkspace({
   const target: DiscussionTarget = { publisher, releaseCid, community: selected?.community ?? community.trim(), postCid: selected?.postCid ?? postCid.trim() };
   const busy = phase !== 'idle';
   const awaitingChallenge = challenge !== null;
+  const online = connected && live !== null;
+  const canPost = online && !sharedGateway;
+  const allowPublic = selected?.publicThread === true;
+
+  const reviewRun = useEffectEvent((event: Event) => {
+    if (!(event instanceof CustomEvent) || publication.current) return;
+    const report = readLocalRun(event.detail, reportFile);
+    if (!report) {
+      setError('These measurements do not match this model file.');
+      return;
+    }
+    setError('');
+    setPrivateKey('');
+    setReportDraft(runReportDraft(report));
+    setMode('report');
+    setStatus('Review these local measurements before sharing. Nothing has been published.');
+  });
+
+  useEffect(() => {
+    const activeClient = client.current;
+    if (!canPost || !mode || !activeClient) return;
+    let active = true;
+    void activeClient.identity('preview').then(
+      (address) => {
+        if (active) setIdentity(address);
+      },
+      (cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : 'Could not check the saved signing key.');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [mode, canPost]);
 
   useEffect(() => {
     if (awaitingChallenge) challengeInput.current?.focus();
   }, [awaitingChallenge]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const review = (event: Event) => reviewRun(event);
+    window.addEventListener('modelswarm:review-report', review);
+    return () => {
+      window.removeEventListener('modelswarm:review-report', review);
       generation.current += 1;
       operation.current?.abort();
       challengeAnswer.current?.reject(new Error('Cancelled.'));
       if (client.current) void client.current.close().catch(() => {});
-    },
-    [],
-  );
+      client.current = null;
+    };
+  }, []);
+
+  function changeMode(value: ComposerMode) {
+    setPrivateKey('');
+    setIdentity(null);
+    setMode(value);
+    setError('');
+  }
 
   function clearSession() {
     generation.current += 1;
@@ -121,7 +176,7 @@ function DiscussionWorkspace({
     if (previous) void previous.close().catch(() => {});
     setConnected(false);
     setLive(null);
-    setIdentity('');
+    setIdentity(null);
     setPrivateKey('');
     setPhase('idle');
     setError('');
@@ -131,6 +186,7 @@ function DiscussionWorkspace({
     const wasPosting = publication.current === 'attempted';
     clearSession();
     setEndpoint('');
+    if (mode === 'reply') setMode(null);
     setStatus(
       wasPosting
         ? 'Disconnected. A reply already sent may still be published. Reconnect and refresh before trying again.'
@@ -138,23 +194,29 @@ function DiscussionWorkspace({
     );
   }
 
-  async function connect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function connect(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     if (busy) return;
     clearSession();
     const current = generation.current;
     const controller = new AbortController();
     operation.current = controller;
     setPhase('connecting');
-    setStatus('Connecting to your RPC node…');
+    setStatus('Connecting to Bitsocial…');
+    const usePeers = allowPublic && !endpoint.trim();
     try {
       const { connectDiscussion } = await import('../../lib/discussion-client');
       if (generation.current !== current) return;
-      const next = await connectDiscussion(endpoint.trim(), target, () => {
-        if (generation.current !== current) return;
-        setIdentity('');
-        setStatus('The saved identity changed. Create or load an identity to sign replies.');
-      });
+      const next = await connectDiscussion(
+        usePeers ? null : endpoint.trim(),
+        target,
+        () => {
+          if (generation.current !== current) return;
+          setIdentity(null);
+          setStatus('Your signing key changed in another tab. Close and reopen the form to review the new address.');
+        },
+        controller.signal,
+      );
       if (generation.current !== current) {
         await next.close();
         return;
@@ -162,8 +224,9 @@ function DiscussionWorkspace({
       client.current = next;
       setConnected(true);
       setPhase('loading');
-      setStatus('Checking the hub crosspost and its replies…');
-      const result = await next.load({ signal: controller.signal });
+      setStatus('Checking signatures…');
+      const signal = usePeers ? AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]) : controller.signal;
+      const result = await next.load({ signal });
       if (generation.current !== current) return;
       setLive(result);
       setStatus(refreshedStatus(result));
@@ -173,8 +236,23 @@ function DiscussionWorkspace({
       client.current = null;
       if (previous) void previous.close().catch(() => {});
       setConnected(false);
-      setError(cause instanceof Error ? cause.message : 'Could not connect. Check the RPC URL and hub crosspost, then try again.');
-      setStatus('The live thread is unavailable. Any bundled snapshot remains visible.');
+      if (usePeers) {
+        setStatus('Looking for signed replies through an IPFS gateway…');
+        try {
+          const { readPublicGateway } = await import('../../lib/discussion-client');
+          if (generation.current !== current) return;
+          const result = await readPublicGateway(target, AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]));
+          if (generation.current !== current) return;
+          setLive(result);
+          setStatus(refreshedStatus(result));
+          return;
+        } catch {
+          if (generation.current !== current) return;
+        }
+      } else {
+        setError(cause instanceof Error ? cause.message : 'Could not connect to that node.');
+      }
+      setStatus('Live replies are unavailable. Try again or choose a different connection.');
     } finally {
       if (generation.current === current) {
         operation.current = null;
@@ -206,25 +284,6 @@ function DiscussionWorkspace({
         operation.current = null;
         setPhase('idle');
       }
-    }
-  }
-
-  async function createIdentity() {
-    const currentClient = client.current;
-    if (!currentClient || busy) return;
-    const current = generation.current;
-    setPhase('identity');
-    setError('');
-    try {
-      const address = await currentClient.identity();
-      if (generation.current !== current) return;
-      setIdentity(address);
-      setStatus('Local identity ready. Its private key is saved only in this browser and is never sent to the RPC node.');
-    } catch (cause) {
-      if (generation.current !== current) return;
-      setError(cause instanceof Error ? cause.message : 'Could not create a browser identity. Try again.');
-    } finally {
-      if (generation.current === current) setPhase('idle');
     }
   }
 
@@ -296,9 +355,22 @@ function DiscussionWorkspace({
     if (await publishContent(text.trim(), 'reply')) setText('');
   }
 
+  function deleteRun() {
+    try {
+      if (!sharedGateway) localStorage.removeItem(storageKey);
+      setSaved(null);
+      setStatus('Removed the saved copy. The form is still open.');
+      setError('');
+    } catch {
+      setError('Could not remove this saved run. Check your browser’s storage settings.');
+    }
+  }
+
   async function publishReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || publication.current) return;
+    if (publication.current) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const publish = submitter instanceof HTMLButtonElement && submitter.value === 'publish';
     let content: string;
     try {
       if (!reportDraft.verdict) throw new Error('Select a run outcome.');
@@ -317,12 +389,23 @@ function DiscussionWorkspace({
       setError(cause instanceof Error ? cause.message : 'Check the run-report fields and try again.');
       return;
     }
-    if (await publishContent(content, 'report')) setReportDraft(emptyRunReportDraft());
+    if (!publish) {
+      try {
+        if (!sharedGateway) localStorage.setItem(storageKey, content);
+        setSaved(readRunReport(content, reportFile));
+        setStatus(sharedGateway ? 'Kept until you leave this page. Nothing has been published.' : 'Saved in this browser only. Nothing has been published.');
+        setError('');
+      } catch {
+        setError('Could not save this run. Check your browser’s storage settings.');
+      }
+      return;
+    }
+    if (await publishContent(content, 'report')) setReportDraft(runReportDraft(saved ?? undefined));
   }
 
   async function publishContent(content: string, kind: 'reply' | 'report'): Promise<boolean> {
     const currentClient = client.current;
-    if (!currentClient || !identity || !live || busy || publication.current) return false;
+    if (!currentClient || !canPost || busy || publication.current || identity === null) return false;
     publication.current = 'preflight';
     const current = generation.current;
     const controller = new AbortController();
@@ -331,7 +414,12 @@ function DiscussionWorkspace({
     setError('');
     setStatus(kind === 'report' ? 'Signing and publishing your public run report…' : 'Signing and publishing your public reply…');
     try {
+      // A returning user signs only with the address already shown in the composer.
+      const author = identity || (await currentClient.identity('create'));
+      if (generation.current !== current || controller.signal.aborted) return false;
+      setIdentity(author);
       const reply = await currentClient.reply(content, {
+        expectedAuthor: author,
         signal: controller.signal,
         onPublishAttempt: () => {
           publication.current = 'attempted';
@@ -349,7 +437,9 @@ function DiscussionWorkspace({
       });
       if (generation.current !== current) return false;
       setLive((previous) => (previous ? prependPublishedReply(previous, reply) : previous));
-      setStatus(kind === 'report' ? 'Run report published and read back with its signature verified.' : 'Reply published and read back with its signature verified.');
+      setMode(null);
+      setPrivateKey('');
+      setStatus(kind === 'report' ? 'Run report published and verified.' : 'Reply published and verified.');
       return true;
     } catch (cause) {
       if (generation.current !== current) return false;
@@ -378,37 +468,51 @@ function DiscussionWorkspace({
 
   return (
     <>
-      <DiscussionThread live={live} snapshot={selected} target={target} reportFile={reportFile} snapshotUnavailable={snapshotUnavailable} />
-      <DiscussionConnection
-        snapshots={snapshots}
-        source={source}
-        community={community}
-        postCid={postCid}
-        endpoint={endpoint}
-        connected={connected}
-        phase={phase}
-        onSourceChange={(value) => {
-          setSource(value);
-          setStatus('');
-          setError('');
-        }}
-        onCommunityChange={setCommunity}
-        onPostCidChange={setPostCid}
-        onEndpointChange={setEndpoint}
-        onConnect={connect}
-        onRefresh={refresh}
-        onDisconnect={disconnect}
-        onForgetIdentity={forgetIdentity}
-      />
-      <p className={styles.status} role='status'>
-        {status}
-      </p>
-      {error ? (
-        <p className={styles.error} role='alert'>
-          {error}
+      <DiscussionThread live={live} snapshot={selected} releaseCid={releaseCid} reportFile={reportFile}>
+        <div className={styles.threadHeading}>
+          <h3 id='discussion-title'>Discussion on Bitsocial</h3>
+          {online && (
+            <button className='button button-small' type='button' onClick={() => void refresh()} disabled={busy}>
+              {phase === 'loading' ? 'Refreshing…' : 'Refresh'}
+            </button>
+          )}
+          {!online && allowPublic && !endpoint && (
+            <button
+              id='check-live-replies'
+              className='button button-primary'
+              type='button'
+              onClick={() => void connect()}
+              disabled={busy}
+              aria-describedby='discussion-privacy'
+            >
+              Check live replies
+            </button>
+          )}
+        </div>
+        {online ? (
+          <p>Signatures checked. Hardware and performance are reported by each author.</p>
+        ) : live ? (
+          <p>Signatures checked through a read-only gateway.{!sharedGateway && ' Connect to peers to post.'}</p>
+        ) : selected ? (
+          <p>
+            Saved copy{selected.observedAt ? ` · ${selected.observedAt.slice(0, 10)}` : ''}.{' '}
+            {allowPublic ? 'Live replies may have changed.' : 'Choose a node in discussion settings to read new replies.'}
+          </p>
+        ) : (
+          <p>No discussion is linked to this copy. Save a private run here or connect to a hub in discussion settings.</p>
+        )}
+        {!online && allowPublic && !endpoint && <p id='discussion-privacy'>Checking live replies connects to public peers who can see your IP address.</p>}
+        {sharedGateway && (
+          <p id='discussion-signing-warning'>This gateway shares storage between sites. Open a trusted site or an isolated IPFS subdomain to sign posts.</p>
+        )}
+        <p className={styles.status} role='status'>
+          {status}
         </p>
-      ) : null}
-      {connected && live ? (
+        {error ? (
+          <p className={styles.error} role='alert'>
+            {error}
+          </p>
+        ) : null}
         <DiscussionComposer
           identity={identity}
           privateKey={privateKey}
@@ -417,7 +521,15 @@ function DiscussionWorkspace({
           challenge={challenge}
           replyInput={replyInput}
           challengeInput={challengeInput}
-          onCreateIdentity={createIdentity}
+          mode={mode}
+          onModeChange={changeMode}
+          canPost={canPost}
+          sharedGateway={sharedGateway}
+          saved={saved}
+          onRestore={() => {
+            if (saved) setReportDraft(runReportDraft(saved));
+          }}
+          onForget={deleteRun}
           onImportIdentity={importIdentity}
           onPrivateKeyChange={setPrivateKey}
           onTextChange={setText}
@@ -434,7 +546,28 @@ function DiscussionWorkspace({
             )
           }
         />
-      ) : null}
+      </DiscussionThread>
+      <DiscussionConnection
+        snapshots={snapshots}
+        source={source}
+        community={community}
+        postCid={postCid}
+        endpoint={endpoint}
+        connected={connected}
+        phase={phase}
+        onSourceChange={(value) => {
+          setSource(value);
+          setLive(null);
+          setStatus('');
+          setError('');
+        }}
+        onCommunityChange={setCommunity}
+        onPostCidChange={setPostCid}
+        onEndpointChange={setEndpoint}
+        onConnect={connect}
+        onDisconnect={disconnect}
+        onForgetIdentity={sharedGateway ? undefined : forgetIdentity}
+      />
     </>
   );
 }

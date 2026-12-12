@@ -1,6 +1,6 @@
 # Run a ModelSwarm catalogue
 
-The website is a static build. You can serve it from localhost, your own domain or an IPFS gateway path. A catalogue combines the bundled signed Qwen demo with an optional Pirate Face snapshot and an optional Bitsocial community snapshot. Opening the site reads those local build files. Downloads go from the torrent client to the swarm, and the indexed websites can be offline.
+The website is a static build. You can serve it from localhost, your own domain or an IPFS gateway path. The catalogue combines the signed Qwen release, [curated GGUF downloads](../docs/reference/model-sources.md), a Pirate Face snapshot and optional Bitsocial community snapshots. Browsing uses the bundled data. Choose **Check live replies** on the Qwen release to connect to its public discussion. Direct downloads need the upstream file and torrents need peers with a copy.
 
 ## Serve the website
 
@@ -12,7 +12,7 @@ corepack yarn build
 python3 -m http.server 8080 --bind 127.0.0.1 --directory build
 ```
 
-Open [the model catalogue](http://127.0.0.1:8080/catalogue.html). To publish your instance, serve the contents of `build/` from any static host.
+Open [the model catalogue](http://127.0.0.1:8080/#/models). To publish your instance, serve the contents of `build/` from any static host.
 
 ## Refresh the Pirate Face mirror
 
@@ -83,15 +83,22 @@ Sync verifies the original release, fetches the manifest by its signed digest an
 
 ### Open the Qwen discussion in the browser
 
-Use the `release_uri` in [demo-release.json](../src/data/demo-release.json) when sharing the Qwen release. Wire its verified crosspost into this copy of the site with the community address and the `postCid` returned by `share`:
+Open [Qwen run reports](http://127.0.0.1:8080/#/release#run-reports) on your local site. The default build includes a public Bitsocial thread. You can read the saved replies and save a local report without connecting to peers. Choose **Check live replies** to get signed updates or post. This contacts public peers who can see your IP address. The default connection needs no server address. If peers are unreachable, a read-only IPFS gateway can still serve replies. Saving a draft and publishing a report are separate actions. On shared `/ipfs/` or `/ipns/` gateway paths, the app permits live reads and temporary drafts. Use a trusted dedicated origin or an isolated subdomain for signing and persistent drafts.
+
+To follow a different hub, share the `release_uri` in [demo-release.json](../src/data/demo-release.json) there. Use the community address and the `postCid` returned by `share`. Preview the thread privately with the following commands.
 
 ```sh
 cli/.venv/bin/python catalogue/community.py wire-qwen COMMUNITY POST_CID
+corepack yarn start
+```
+
+The preview file `src/data/qwen-thread.local.json` takes precedence during development. Production builds exclude it. Private previews, other bundled threads and manually entered crossposts require a compatible PKC node for live access. Supply credentials only in **Discussion settings**. Use `wss://` for remote nodes or `ws://127.0.0.1:PORT/KEY` for a local node.
+
+For an **already public** thread, export the verified snapshot intended for every copy of the site. Review the public addresses and reply text before distributing it.
+
+```sh
+cli/.venv/bin/python catalogue/community.py wire-qwen COMMUNITY POST_CID --public
 corepack yarn build
 ```
 
-The command checks the release CID and publisher and exports the thread to `src/data/qwen-thread.local.json` in this worktree. Rerun it to refresh the offline replies. Open `release.html` on HTTPS or localhost. **Qwen release thread** is preselected. You can also select another bundled thread or enter a custom hub and crosspost. Enter your compatible node’s WebSocket RPC endpoint and connect. A remote node needs `wss://`. For a node on the same machine, you can use `ws://127.0.0.1:PORT/KEY`. Supply credentials only in the connection form.
-
-The page checks that the crosspost embeds the pinned Qwen release before enabling replies. Readers sign their replies locally and can answer plain-text hub challenges. The browser checks the CID, signature and parent of each displayed live reply. The selected RPC still controls which replies it returns and reports their moderation state. A copy with a community snapshot can still display its exported replies when disconnected. Each copy controls which hub it follows.
-
-To publish a run report, enter the hardware and runtime you used and choose a verdict. The form attaches the signed demo’s GGUF hashes and quantization. You can add context length, prompt and generation speeds, peak memory in GiB, and a short note. Each report is a signed reply in the same hub thread. The signature identifies the reporter. Measurements describe what that person observed.
+This updates `src/data/qwen-thread.json`. Rerun the export to refresh the saved replies. Use `VITE_DISCUSSION_OFFLINE=1 corepack yarn build` to omit the one-click public peer and gateway connection. Manual node connections remain available under **Discussion settings**. See [Bitsocial discussion and run reports](../docs/reference/discussion.md) for hosting requirements, verification and privacy.

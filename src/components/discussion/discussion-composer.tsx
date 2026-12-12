@@ -1,20 +1,27 @@
 import type { FormEvent, RefObject } from 'react';
 import type { DiscussionPhase } from './discussion-connection';
-import type { RunReportFile } from '../../lib/run-report';
+import type { RunReportFile, RunReportInput } from '../../lib/run-report';
 import { RunReportForm } from './run-report-form';
 import type { RunReportDraft } from './run-report-form';
 import styles from './discussion.module.css';
 
 export type DiscussionChallengeForm = { prompts: string[]; answers: string[] };
+export type ComposerMode = 'reply' | 'report' | null;
 type ComposerProps = {
-  identity: string;
+  mode: ComposerMode;
+  onModeChange: (value: ComposerMode) => void;
+  canPost: boolean;
+  sharedGateway: boolean;
+  saved: RunReportInput | null;
+  onRestore: () => void;
+  onForget: () => void;
+  identity: string | null;
   privateKey: string;
   text: string;
   phase: DiscussionPhase;
   challenge: DiscussionChallengeForm | null;
   replyInput: RefObject<HTMLTextAreaElement | null>;
   challengeInput: RefObject<HTMLInputElement | null>;
-  onCreateIdentity: () => Promise<void>;
   onImportIdentity: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   onPrivateKeyChange: (value: string) => void;
   onTextChange: (value: string) => void;
@@ -36,7 +43,13 @@ export function DiscussionComposer({
   challenge,
   replyInput,
   challengeInput,
-  onCreateIdentity,
+  mode,
+  onModeChange,
+  canPost,
+  sharedGateway,
+  saved,
+  onRestore,
+  onForget,
   onImportIdentity,
   onPrivateKeyChange,
   onTextChange,
@@ -50,83 +63,111 @@ export function DiscussionComposer({
   onPublishReport,
 }: ComposerProps) {
   const busy = phase !== 'idle';
+  const reportBusy = canPost ? busy : phase === 'identity';
   return (
     <div className={styles.composer}>
-      <h3 id='discussion-reply-title'>Reply to this release</h3>
-      {identity ? (
-        <>
-          <p>
-            Signing as <code className={styles.identity}>{identity}</code>
-          </p>
-        </>
-      ) : (
-        <>
-          <p>
-            Create or load a local identity to sign replies. Its private key is saved in this browser on this site. Use your own device. Clearing site data removes the
-            key.
-          </p>
-          <button className='button' type='button' onClick={() => void onCreateIdentity()} disabled={busy}>
-            {phase === 'identity' ? 'Preparing identity…' : 'Create or load local identity'}
+      <div className={styles.actions}>
+        <button
+          type='button'
+          className='button'
+          aria-expanded={mode === 'report'}
+          onClick={() => onModeChange(mode === 'report' ? null : 'report')}
+          disabled={reportBusy}
+        >
+          {mode === 'report' ? 'Close report' : saved ? 'Review saved run' : 'Report a run'}
+        </button>
+        {canPost && (
+          <button type='button' className='button' aria-expanded={mode === 'reply'} onClick={() => onModeChange(mode === 'reply' ? null : 'reply')} disabled={busy}>
+            {mode === 'reply' ? 'Close reply' : 'Reply'}
           </button>
-        </>
+        )}
+      </div>
+      {mode && canPost && (
+        <p>
+          Posts are public.{' '}
+          {identity === null ? (
+            'Check your signing key before posting.'
+          ) : identity ? (
+            <>
+              Signing as <code className={styles.identity}>{identity}</code>
+            </>
+          ) : (
+            'Publishing creates a new signing key on this device.'
+          )}
+        </p>
       )}
-      <details className={styles.identityImport}>
-        <summary>Import an existing identity</summary>
-        <form className={styles.replyForm} method='post' onSubmit={(event) => void onImportIdentity(event)} aria-label='Import local signing identity'>
+      {mode === 'reply' && canPost && (
+        <form className={styles.replyForm} method='post' onSubmit={(event) => void onPublish(event)} aria-label='Reply to this release'>
           <div className={styles.field}>
-            <label htmlFor='discussion-private-key'>Ed25519 private key (required)</label>
-            <input
-              id='discussion-private-key'
-              name='privateKey'
-              type='password'
-              value={privateKey}
-              onChange={(event) => onPrivateKeyChange(event.target.value)}
-              required
-              disabled={busy}
-              autoComplete='off'
-              autoCapitalize='none'
-              spellCheck={false}
-              aria-describedby='discussion-private-key-help'
-            />
-            <p id='discussion-private-key-help'>
-              Use the base64 privateKey from your PKC key file (32 bytes). Importing replaces the identity saved on this site origin. You will lose access to the old key
-              unless you have another copy. Use an existing key only on a site origin you trust.
-            </p>
-          </div>
-          <button className='button' type='submit' disabled={busy}>
-            Import and save identity
-          </button>
-        </form>
-      </details>
-      {identity ? (
-        <form className={styles.replyForm} method='post' onSubmit={(event) => void onPublish(event)} aria-labelledby='discussion-reply-title'>
-          <div className={styles.field}>
-            <label htmlFor='discussion-reply'>Your reply (required)</label>
+            <label htmlFor='discussion-reply'>Your reply</label>
             <textarea
               ref={replyInput}
               id='discussion-reply'
               name='text'
               value={text}
               onChange={(event) => onTextChange(event.target.value)}
-              rows={5}
+              rows={4}
               maxLength={4096}
               required
               disabled={busy}
               aria-describedby='discussion-reply-help'
             />
-            <p id='discussion-reply-help'>Replies are public and signed by this browser identity. Maximum 4,096 UTF-8 bytes.</p>
+            <p id='discussion-reply-help'>Up to 4,096 UTF-8 bytes.</p>
           </div>
-          <button className='button' type='submit' disabled={busy}>
+          <button className='button button-primary' type='submit' disabled={busy || identity === null}>
             {phase === 'posting' ? 'Publishing…' : 'Publish reply'}
           </button>
         </form>
-      ) : null}
-      {identity ? (
-        <RunReportForm file={reportFile} draft={reportDraft} busy={busy} publishing={phase === 'reporting'} onChange={onReportChange} onSubmit={onPublishReport} />
-      ) : null}
+      )}
+      {mode === 'report' && (
+        <RunReportForm
+          file={reportFile}
+          draft={reportDraft}
+          busy={reportBusy}
+          publishing={phase === 'reporting'}
+          canPost={canPost}
+          sharedGateway={sharedGateway}
+          identityReady={identity !== null}
+          saved={saved}
+          onRestore={onRestore}
+          onForget={onForget}
+          onChange={onReportChange}
+          onSubmit={onPublishReport}
+        />
+      )}
+      {mode && canPost && (
+        <details className={styles.identityImport}>
+          <summary>Import an existing identity</summary>
+          <form className={styles.replyForm} method='post' onSubmit={(event) => void onImportIdentity(event)} aria-label='Import local signing identity'>
+            <div className={styles.field}>
+              <label htmlFor='discussion-private-key'>Ed25519 private key (required)</label>
+              <input
+                id='discussion-private-key'
+                name='privateKey'
+                type='password'
+                value={privateKey}
+                onChange={(event) => onPrivateKeyChange(event.target.value)}
+                required
+                disabled={busy}
+                autoComplete='off'
+                autoCapitalize='none'
+                spellCheck={false}
+                aria-describedby='discussion-private-key-help'
+              />
+              <p id='discussion-private-key-help'>
+                Use the base64 privateKey from your PKC key file (32 bytes). Importing replaces the identity saved on this site origin. You will lose access to the old
+                key unless you have another copy. Use an existing key only on a site origin you trust.
+              </p>
+            </div>
+            <button className='button' type='submit' disabled={busy}>
+              Import and save identity
+            </button>
+          </form>
+        </details>
+      )}
       {challenge ? (
         <form className={styles.challenge} method='post' onSubmit={onAnswerChallenge} aria-labelledby='discussion-challenge-title'>
-          <h3 id='discussion-challenge-title'>Hub challenge</h3>
+          <h3 id='discussion-challenge-title'>One more step</h3>
           {challenge.prompts.map((prompt, index) => (
             <div className={styles.field} key={index}>
               <label htmlFor={`discussion-answer-${index}`} className={styles.replyText}>

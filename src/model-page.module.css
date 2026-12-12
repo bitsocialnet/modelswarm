@@ -48,6 +48,7 @@
 
 .actions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 1.75rem;
@@ -300,4 +301,23 @@
 
 .section > :global(.link-arrow) {
   justify-self: start;
+}
+
+.verification {
+  margin-top: 1rem;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.verification summary {
+  cursor: pointer;
+}
+.verification dl {
+  margin-bottom: 1.2rem;
+}
+.verification code,
+.files a {
+  overflow-wrap: anywhere;
+}
+.section[id='run'] {
+  scroll-margin-top: 1rem;
 }

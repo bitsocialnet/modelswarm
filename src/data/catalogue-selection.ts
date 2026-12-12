@@ -6,14 +6,19 @@ type SearchRow = SelectionRow & {
   seeders: number | null;
   license: string;
   variant?: string;
+  file?: { bytes: number; quantization: string };
+  otherFiles?: { quantization: string }[];
+  source?: string;
+  description?: string;
   community?: { publisher: string };
 };
 
 const smolLM360 = 'SmolLM2-360M-Instruct';
 
-// Both conversions name HuggingFaceTB/SmolLM2-360M-Instruct as their upstream base.
+// These conversions name HuggingFaceTB/SmolLM2-360M-Instruct as their upstream base.
 const variantGroups = new Map([
   ['HuggingFaceTB/SmolLM2-360M-Instruct-GGUF', smolLM360],
+  ['unsloth/SmolLM2-360M-Instruct-GGUF', smolLM360],
   ['mfuntowicz/SmolLM2-360M-Instruct-Q4_K_M-GGUF', smolLM360],
 ]);
 
@@ -56,16 +61,30 @@ export function modelFamily(model: Pick<SelectionRow, 'kind' | 'name'>) {
 export function selectModels<T extends SearchRow>(models: T[], { query, format, limit, order }: { query: string; format: string; limit: string; order: string }) {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const maxBytes = limit ? Number(limit) : Infinity;
+  // A curated model opens on a single GGUF, even if its torrent holds the entire repository.
+  const downloadSize = (model: T) => model.file?.bytes ?? model.bytes ?? Infinity;
   const matches = models.filter((model) => {
     if (format && model.format !== format) return false;
-    if (limit && (model.bytes === null || model.bytes > maxBytes)) return false;
+    if (limit && downloadSize(model) > maxBytes) return false;
     if (!words.length) return true;
-    const haystack =
-      `${model.name} ${model.variant ?? ''} ${modelFamily(model) ?? ''} ${model.format} ${model.license} ${model.community?.publisher ?? ''}`.toLowerCase();
+    const haystack = [
+      model.name,
+      model.variant,
+      modelFamily(model),
+      model.format,
+      model.license,
+      model.community?.publisher,
+      model.file?.quantization,
+      model.otherFiles?.map((file) => file.quantization).join(' '),
+      model.source,
+      model.description,
+    ]
+      .join(' ')
+      .toLowerCase();
     return words.every((word) => haystack.includes(word));
   });
   if (order === 'seeders') matches.sort((a, b) => (b.seeders ?? -1) - (a.seeders ?? -1));
-  if (order === 'size') matches.sort((a, b) => (a.bytes ?? Infinity) - (b.bytes ?? Infinity));
+  if (order === 'size') matches.sort((a, b) => downloadSize(a) - downloadSize(b));
   return matches;
 }
 

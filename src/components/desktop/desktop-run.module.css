@@ -1,0 +1,93 @@
+.runner {
+  display: grid;
+  gap: 0.75rem;
+  flex-basis: 100%;
+  min-width: 0;
+  width: 100%;
+  margin-block: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.runner form {
+  display: grid;
+  gap: 0.625rem;
+  color: var(--text);
+}
+.runner textarea {
+  resize: vertical;
+  min-height: 4.75rem;
+  width: 100%;
+  font: inherit;
+  padding: 0.75rem 0.9rem;
+  color: var(--text);
+  background: var(--console);
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+}
+.runner progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+}
+.actions,
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.actions {
+  flex-wrap: wrap;
+}
+.actions button {
+  font-family: inherit;
+  cursor: pointer;
+}
+.actions button:disabled {
+  color: var(--dim);
+  background: var(--panel);
+  border-color: var(--rule);
+  cursor: default;
+}
+.check {
+  align-items: baseline;
+  cursor: pointer;
+}
+.check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.verified {
+  color: var(--accent);
+}
+.error {
+  color: var(--fault);
+}
+.output {
+  display: grid;
+  gap: 0.375rem;
+  border-block: 1px solid var(--rule-strong);
+  padding-block: 1rem;
+}
+.output .answer {
+  font-size: 1rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  margin-bottom: 0.5rem;
+  color: var(--text);
+}
+.output a {
+  width: fit-content;
+  margin-top: 0.25rem;
+  color: var(--text);
+}
+.runner select {
+  display: block;
+  margin-block-start: 0.375rem;
+  max-width: 100%;
+  padding: 0.625rem;
+  background: var(--console);
+  color: var(--text);
+  border: 1px solid var(--rule-strong);
+  font: inherit;
+}

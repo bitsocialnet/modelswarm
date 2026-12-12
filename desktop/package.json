@@ -1,0 +1,18 @@
+{
+  "name": "modelswarm-desktop",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build/app/package.mjs",
+    "test": "tsc -p tsconfig.json && node --test tests/*.test.cjs",
+    "smoke": "node tests/smoke.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "@types/node": "22.20.5",
+    "electron": "44.10.1",
+    "playwright-core": "1.65.0",
+    "typescript": "7.0.2"
+  },
+  "packageManager": "yarn@4.17.1"
+}

@@ -18,9 +18,8 @@ type ConnectionProps = {
   onPostCidChange: (value: string) => void;
   onEndpointChange: (value: string) => void;
   onConnect: (event: FormEvent<HTMLFormElement>) => Promise<void>;
-  onRefresh: () => Promise<void>;
   onDisconnect: () => void;
-  onForgetIdentity: () => Promise<void>;
+  onForgetIdentity?: () => Promise<void>;
 };
 
 export function DiscussionConnection({
@@ -36,14 +35,15 @@ export function DiscussionConnection({
   onPostCidChange,
   onEndpointChange,
   onConnect,
-  onRefresh,
   onDisconnect,
   onForgetIdentity,
 }: ConnectionProps) {
   const busy = phase !== 'idle';
+  const selected = snapshots[Number(source)];
+  const canUsePeers = Boolean(selected?.publicThread);
   return (
     <details className={styles.connectionSettings}>
-      <summary>{connected ? 'RPC connection · connected' : 'Connect to a hub'}</summary>
+      <summary>Discussion settings</summary>
       <form className={styles.connection} onSubmit={(event) => void onConnect(event)} method='post' aria-label='Discussion connection'>
         {snapshots.length ? (
           <div className={styles.field}>
@@ -91,9 +91,26 @@ export function DiscussionConnection({
             </div>
           </>
         ) : null}
-        <p id='discussion-anchor-help'>The crosspost must point to this publisher’s signed release. The browser checks that association before showing live replies.</p>
+        {selected ? (
+          <dl className={styles.identifiers}>
+            <div>
+              <dt>Hub address</dt>
+              <dd>
+                <code>{selected.community}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>Hub crosspost CID</dt>
+              <dd>
+                <code>{selected.postCid}</code>
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <p id='discussion-anchor-help'>Choose a hub post that shares this signed release. ModelSwarm checks the connection before showing replies.</p>
+        )}
         <div className={styles.field}>
-          <label htmlFor='discussion-rpc'>Your WebSocket RPC URL (required)</label>
+          <label htmlFor='discussion-rpc'>Your node’s WebSocket RPC URL {canUsePeers ? '(optional)' : '(required)'}</label>
           <input
             id='discussion-rpc'
             name='rpc'
@@ -101,7 +118,7 @@ export function DiscussionConnection({
             inputMode='url'
             value={endpoint}
             onChange={(event) => onEndpointChange(event.target.value)}
-            required
+            required={!canUsePeers}
             disabled={busy || connected}
             autoComplete='off'
             autoCapitalize='none'
@@ -110,7 +127,8 @@ export function DiscussionConnection({
             aria-describedby='discussion-rpc-help'
           />
           <p id='discussion-rpc-help'>
-            Use a node you trust. RPC credentials stay in this tab and are cleared on disconnect. They are never added to the page URL or browser storage.
+            {canUsePeers && 'Public peers can see your IP address. If they’re unreachable, a gateway can load signed replies. '}
+            Use a node you trust. Credentials stay in this tab until you disconnect.
           </p>
         </div>
         <div className={styles.actions}>
@@ -118,20 +136,18 @@ export function DiscussionConnection({
             <button className='button' type='submit' disabled={busy}>
               {phase === 'connecting' ? 'Connecting…' : 'Connect and read'}
             </button>
-          ) : (
-            <button className='button' type='button' onClick={() => void onRefresh()} disabled={busy}>
-              {phase === 'loading' ? 'Refreshing…' : 'Refresh replies'}
-            </button>
-          )}
+          ) : null}
           {connected || busy ? (
             <button className='button' type='button' onClick={onDisconnect}>
               {busy ? 'Cancel and disconnect' : 'Disconnect'}
             </button>
           ) : null}
         </div>
-        <button className='button' type='button' onClick={() => void onForgetIdentity()} disabled={busy}>
-          Forget saved local identity
-        </button>
+        {onForgetIdentity && (
+          <button className='button' type='button' onClick={() => void onForgetIdentity()} disabled={busy}>
+            Forget signing key
+          </button>
+        )}
       </form>
     </details>
   );

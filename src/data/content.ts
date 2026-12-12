@@ -10,77 +10,41 @@ export type Question = {
   more?: { label: string; href: string };
 };
 
-// Every answer restates the README FAQ or the design docs; change it when they change.
 export const FAQ: Question[] = [
   {
-    q: 'What is ModelSwarm?',
-    a: 'A place to find, discuss and download open-weight AI models, peer to peer. The files move over BitTorrent, publishers sign releases from their own profiles, and discussion lives in communities that anyone can start, so no company holds the list or the conversation.',
-    more: { label: 'README.md', href: REPO },
-  },
-  {
-    q: 'Can I use it today?',
-    a: 'Partly. You can browse a catalogue of model torrents, download them in any BitTorrent client and verify the signed Qwen demo with the CLI. On the signed demo page, connect to a hub thread to reply or share a hardware run report. The mirror hub and support for other models come next.',
-    more: { label: 'roadmap.md', href: doc('roadmap.md') },
-  },
-  {
     q: 'Do I need an account?',
-    a: 'No. Downloading needs only a BitTorrent client. Publishing uses a local CLI key. The Qwen discussion also supports signing replies in your browser.',
+    a: 'Browse and download without signing up. To post, ModelSwarm creates a signing key on this device. Treat your private key like a password. Each website has separate browser storage.',
   },
   {
-    q: 'Is it free? Is there a token?',
-    a: 'ModelSwarm is free software and has no token. Finding, downloading, discussing and publishing models need no wallet and no cryptocurrency. Optional .bso names for publishers and tips would use Bitsocial Chain later.',
+    q: 'Which file should I download?',
+    a: 'Start with the signed Qwen file. It runs here on your device. Q4_K_M is a compact four-bit version. Other versions trade size, speed and quality. Check that your app supports the model.',
+    more: { label: 'Try Qwen · 491 MB', href: '#/release' },
   },
   {
-    q: 'How do model authors get paid?',
-    a: "Releases will carry sponsor links, starting with the first stable release format. The links are covered by the publisher's signature, so no hub or website can swap them. Tips come later, and models are never ranked by tips.",
-    more: { label: 'how-it-could-work.md', href: doc('how-it-could-work.md#sponsor-links-and-tips') },
+    q: 'Do I need a torrent client?',
+    a: 'Direct downloads work in your browser. For a magnet or a .torrent file, use a compatible BitTorrent client. The signed Qwen torrent needs BitTorrent v2 support, such as qBittorrent with libtorrent 2.x.',
   },
   {
-    q: 'What about spam and fake models?',
-    a: "Each hub has its own moderators, rules and anti-spam challenge, and you choose which hubs you follow. Only the publisher can post in their own profile, and every release is signed, so check the key against the publisher's website or model card.",
-    more: { label: 'README.md', href: doc('README.md#what-about-spam-and-fake-models') },
+    q: 'Why are some torrents so large?',
+    a: 'A torrent can include many versions of one model. Choose a single GGUF before starting the torrent, or use the direct link for the size you want.',
   },
   {
-    q: 'Is it legal?',
-    a: 'ModelSwarm is software, like a BitTorrent client. Whether you may share a model depends on its license and where you live, so check the license before you seed. Apart from seeding its demo, the project hosts no model files, and each hub decides what it accepts.',
-    more: { label: 'README.md', href: doc('README.md#is-it-legal') },
+    q: 'What is a run report?',
+    a: 'A person records their hardware, app, settings and result. The signature identifies the key that shared the observation. It cannot guarantee the numbers or that your computer will perform the same way.',
+    more: { label: 'Read Qwen reports', href: '#/release#run-reports' },
   },
   {
-    q: 'What if nobody is seeding a model?',
-    a: '`modelswarm pull` falls back to the HTTP mirrors listed in the release, Hugging Face included, and checks every piece the same way. With no seeders and no mirror, a file is unavailable until someone who has it seeds it again.',
+    q: 'What does a signature prove?',
+    a: 'A valid signature connects a release to a particular key. Check that key against a source you trust. Signing a file does not guarantee it is safe. Avoid running code from unknown sources.',
   },
   {
-    q: 'Can I keep seeding torrents I already have?',
-    a: 'Yes. Imported magnets keep their original infohashes, so leave your client seeding. Anyone who opens the same magnet, from any catalogue, joins the same swarm.',
+    q: 'What can others see?',
+    a: 'Public replies and reports can be copied by anyone. BitTorrent peers can see your IP address. A direct download contacts the file host. Choosing “Check live replies” connects to peers and network services. They can see your IP address. Read the license before sharing files.',
   },
   {
-    q: 'Can a model be taken down?',
-    a: "Not across the network. A release is a signed post in its publisher's own profile, and its files are held by whoever seeds them. A hub can drop it from its own board, but not from the profile or from other hubs.",
-    more: { label: 'how-it-could-work.md', href: doc('how-it-could-work.md#why-modelswarm') },
-  },
-  {
-    q: 'Is a signed model safe to run?',
-    a: 'A signature proves who published a file and that it arrived unchanged, not that it is harmless. Safetensors and GGUF download normally; pickle-based files and repositories that ship code are flagged and need an explicit confirmation.',
-    more: { label: 'how-it-could-work.md', href: doc('how-it-could-work.md#safety') },
-  },
-  {
-    q: 'Does it work with my tools?',
-    a: 'The CLI runs a local endpoint for the Hugging Face SDK: set `HF_ENDPOINT` and download as usual. A hand-off to Ollama, LM Studio and llama.cpp is planned; GGUF files already load into them by hand.',
-    more: { label: 'cli/ENDPOINT.md', href: doc('cli/ENDPOINT.md') },
-  },
-  {
-    q: 'How is it different from Pirate Face?',
-    a: 'Pirate Face mirrors Hugging Face models as torrents and runs the list and the discussion on its own website. ModelSwarm keeps the same infohashes, so both share seeders, but publishers post in their own profiles and communities host the discussion.',
-    more: { label: 'Compared', href: './how.html#compare' },
-  },
-  {
-    q: 'Can I run my own catalogue?',
-    a: 'Yes. Host the static site and build your own index from public torrent snapshots and the Bitsocial communities you choose.',
-    more: { label: 'Self-hosting guide', href: doc('catalogue/README.md') },
-  },
-  {
-    q: 'Is it a blockchain?',
-    a: 'No. Releases and discussion are signed Bitsocial posts, and the files are torrents.',
+    q: 'What if a site goes offline?',
+    a: 'Another copy of ModelSwarm can follow the same communities. A cached catalogue still shows the files it knows about. A download needs someone with a copy, and a conversation needs a reachable hub to receive new posts.',
+    more: { label: 'About mirrors', href: '#/how#mirrors' },
   },
 ];
 

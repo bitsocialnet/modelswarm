@@ -34,7 +34,7 @@ class CommunityExportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             data = Path(directory)
             (data / "demo-release.json").write_text(json.dumps({"release_cid": "release", "publisher": "publisher"}))
-            args = SimpleNamespace(community="hub", post_cid="post", max_posts=None, rpc_timeout=30)
+            args = SimpleNamespace(community="hub", post_cid="post", max_posts=None, rpc_timeout=30, public=False)
             entry = {"postCid": "post", "releaseCid": "release", "publisher": "publisher", "replies": []}
             feed = {"entries": [entry], "community": "hub", "truncated": False}
             with patch.object(exporter, "SITE_DATA", data), patch.object(exporter, "bridge", return_value=feed):
@@ -44,11 +44,35 @@ class CommunityExportTests(unittest.TestCase):
                 pinned = json.loads(original)
                 self.assertEqual(set(pinned), {"publisher", "releaseCid", "community", "postCid", "observedAt", "replies"})
                 self.assertEqual(pinned["postCid"], "post")
+                self.assertEqual(output.name, "qwen-thread.local.json")
+                self.assertFalse((data / "qwen-thread.json").exists())
                 for change in ({"publisher": "other"}, {"releaseCid": "other"}, {"postCid": "other"}):
                     feed["entries"] = [{**entry, **change}]
                     with self.subTest(change=change), self.assertRaises(ValueError):
                         exporter.wire_qwen(args, "ws://localhost/private")
                     self.assertEqual(output.read_bytes(), original)
+
+    def test_public_export_is_explicit_complete_and_has_no_rpc_or_native_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            (data / "demo-release.json").write_text(json.dumps({"release_cid": "release", "publisher": "publisher"}))
+            args = SimpleNamespace(community="hub", post_cid="post", max_posts=None, rpc_timeout=30, public=True)
+            reply = {"cid": "reply", "author": "author", "text": "works", "timestamp": 1}
+            post = {"postCid": "post", "releaseCid": "release", "publisher": "publisher",
+                    "replies": [{**reply, "unknown": "sensitive"}], "metadata": "sensitive"}
+            feed = {"entries": [post], "community": "hub", "truncated": False}
+            with patch.object(exporter, "SITE_DATA", data), patch.object(exporter, "bridge", return_value=feed):
+                output = Path(exporter.wire_qwen(args, "ws://localhost/sensitive")["output"])
+                self.assertEqual(output.name, "qwen-thread.json")
+                self.assertFalse((data / "qwen-thread.local.json").exists())
+                original = output.read_text()
+                self.assertNotIn("sensitive", original)
+                self.assertEqual(json.loads(original)["replies"], [reply])
+                for update in ({"community": "other"}, {"community": "hub", "truncated": True}):
+                    feed.update(update)
+                    with self.assertRaises(ValueError):
+                        exporter.wire_qwen(args, "ws://localhost/sensitive")
+                    self.assertEqual(output.read_text(), original)
 
     def test_incomplete_scan_preserves_existing_snapshot(self):
         with tempfile.TemporaryDirectory() as directory:

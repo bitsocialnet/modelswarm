@@ -34,7 +34,7 @@ export function ModelSearch({ id, size = 'small', placeholder = 'Search models',
         onSubmit={(event) => {
           event.preventDefault();
           const query = inputRef.current?.value.trim() ?? '';
-          window.location.assign(query ? catalogueSearch(query) : './catalogue.html');
+          window.location.assign(query ? catalogueSearch(query) : '#/models');
         }}
       >
         <label htmlFor={id} className='visually-hidden'>

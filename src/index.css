@@ -124,6 +124,10 @@ code {
 }
 
 .button {
+  background-color: transparent;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -141,7 +145,12 @@ code {
     color 0.15s ease;
 }
 
-.button:hover {
+.button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.button:where(:enabled, a):hover {
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -236,4 +245,27 @@ code {
   *::after {
     transition: none !important;
   }
+}
+main:focus,
+[tabindex='-1']:focus {
+  outline: none;
+}
+@media (max-width: 30rem) {
+  html {
+    scroll-padding-top: 6.4rem;
+  }
+}
+
+.route-error {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  padding-block: 4rem;
+}
+.route-error h1 {
+  font-size: clamp(2.1rem, 5vw, 3.8rem);
+  line-height: 1.05;
+}
+.route-error p {
+  color: var(--dim);
 }

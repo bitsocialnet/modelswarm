@@ -1,5 +1,7 @@
 import { demoModel } from './demo-model';
 import release from './demo-release.json';
+import curated from './openface.json';
+import { curatedImport, demoMirror, type CuratedSources } from '../lib/model-sources';
 import { importedModelPage } from './catalogue-links';
 import { importModel, type ImportedModel } from './catalogue-imports';
 export { findImport } from './catalogue-links';
@@ -22,14 +24,15 @@ export type CommunityModel = Pick<ImportedModel, 'name' | 'format' | 'bytes' | '
 
 type CommunitySnapshot = IndexSnapshot<CommunityModel> & { community: string };
 
-export type Model = Omit<ImportedModel, 'magnet' | 'trackedMagnet'> & {
-  id: string;
-  kind: 'demo' | 'import' | 'community';
-  download: string | null;
-  peerOnly?: string;
-  trackedMagnet?: string;
-  community?: CommunityModel & { key: string };
-};
+export type Model = Omit<ImportedModel, 'magnet' | 'trackedMagnet'> &
+  CuratedSources & {
+    id: string;
+    kind: 'demo' | 'import' | 'community';
+    download: string | null;
+    peerOnly?: string;
+    trackedMagnet?: string;
+    community?: CommunityModel & { key: string };
+  };
 
 const imports = import.meta.glob<{ default: ImportSnapshot }>('./pirateface-*.json');
 const communities = import.meta.glob<{ default: CommunitySnapshot }>('./community-*.json');
@@ -44,6 +47,8 @@ export const demoEntry: Model = {
   seeders: null,
   license: demoModel.license,
   download: demoModel.torrent,
+  sourceObservedAt: curated.observedAt,
+  pirateFace: demoMirror(curated.demo, release.weights, demoModel),
 };
 
 export async function loadCatalogue() {
@@ -63,6 +68,7 @@ export async function loadCatalogue() {
       download: null,
       community: entry,
     })),
+    ...curated.entries.map((entry) => importModel(curatedImport(entry, curated.observedAt))),
     ...(imported?.entries ?? []).map(importModel),
   ];
   return { models, observedAt: imported?.observedAt, indexBuild: imported?.indexBuild, coverage: imported?.coverage };
@@ -70,6 +76,7 @@ export async function loadCatalogue() {
 
 export type ReleaseDiscussionSnapshot = {
   preferred?: boolean;
+  publicThread?: boolean;
   community: string;
   postCid: string;
   replies: CommunityModel['replies'];
@@ -77,14 +84,17 @@ export type ReleaseDiscussionSnapshot = {
 };
 
 type PinnedDiscussion = ReleaseDiscussionSnapshot & { publisher: string; releaseCid: string };
-const localThread = import.meta.glob<PinnedDiscussion>('./qwen-thread.local.json', { import: 'default' })['./qwen-thread.local.json'];
+// A local preview can contain private identifiers and replies. Keep it out of production builds.
+const localThread = import.meta.env.DEV ? import.meta.glob<PinnedDiscussion>('./qwen-thread.local.json', { import: 'default' })['./qwen-thread.local.json'] : undefined;
+const publicThread = import.meta.glob<PinnedDiscussion>('./qwen-thread.json', { import: 'default' })['./qwen-thread.json'];
 
 // Release discussion needs only the exported hub files, not the imported torrent catalogue.
 export async function loadReleaseDiscussions(publisher: string, releaseCid: string): Promise<ReleaseDiscussionSnapshot[]> {
-  const [pin, loaded] = await Promise.all([localThread?.(), Promise.all(Object.values(communities).map((load) => load()))]);
+  // In development the private pin takes precedence and must never be sent to public peers.
+  const [pin, loaded] = await Promise.all([(localThread ?? publicThread)?.(), Promise.all(Object.values(communities).map((load) => load()))]);
   const threads = new Map<string, ReleaseDiscussionSnapshot>();
   if (pin?.publisher === publisher && pin.releaseCid === releaseCid) {
-    threads.set(`${pin.community}:${pin.postCid}`, { ...pin, preferred: true });
+    threads.set(`${pin.community}:${pin.postCid}`, { ...pin, preferred: true, publicThread: !localThread && import.meta.env.VITE_DISCUSSION_OFFLINE !== '1' });
   }
   for (const { default: snapshot } of loaded) {
     for (const entry of snapshot.entries) {
@@ -130,11 +140,11 @@ let snapshot: Promise<Awaited<ReturnType<typeof loadCatalogue>> | null> | undefi
 export const catalogueSnapshot = () => (snapshot ??= loadCatalogue().catch(() => null));
 
 // A catalogue search for one model, used to link a model name to its row.
-export const catalogueSearch = (query: string) => `./catalogue.html?q=${encodeURIComponent(query)}`;
+export const catalogueSearch = (query: string) => `#/models?q=${encodeURIComponent(query)}`;
 
 // Catalogue filters a link can preset; the catalogue reads the same names from its query string.
 export const catalogueFilter = (filter: { format?: string; size?: number; sort?: 'seeders' | 'size' }) =>
-  `./catalogue.html?${new URLSearchParams(Object.entries(filter).map(([key, value]) => [key, String(value)]))}`;
+  `#/models?${new URLSearchParams(Object.entries(filter).map(([key, value]) => [key, String(value)]))}`;
 
 // A model's own page: imported variants use their exact infohash; legacy entries still resolve by name.
 // Community releases have no page yet; the catalogue shows their files and replies in its row.
