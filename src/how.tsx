@@ -1,7 +1,11 @@
 import { Topbar } from './components/topbar/topbar';
 import { Assembly } from './sections/assembly';
+import { Compare } from './sections/compare';
 import { Faq } from './sections/faq';
 import { Footer } from './sections/footer';
+import { Proofs } from './sections/proofs';
+import { Swarm } from './sections/swarm';
+import { Thesis } from './sections/thesis';
 import styles from './how.module.css';
 
 export default function How() {
@@ -40,7 +44,11 @@ export default function How() {
             </article>
           </div>
         </div>
+        <Swarm />
+        <Proofs />
         <Assembly />
+        <Thesis />
+        <Compare />
         <section id='mirrors' className={`wrap ${styles.mirrors}`}>
           <h2>One conversation across mirrors</h2>
           <div>
