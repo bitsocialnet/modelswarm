@@ -14,11 +14,17 @@
   --console: color-mix(in srgb, var(--panel) 62%, var(--bg));
   --accent-wash: color-mix(in srgb, var(--accent) 6%, transparent);
   --fault-wash: color-mix(in srgb, var(--fault) 8%, transparent);
+  /* Blocks are the rounded surfaces that hold something you work with; --radius is for what sits inside one. */
   --radius: 12px;
+  --radius-block: 16px;
+  /* The 10px corner cut on buttons that start something. */
+  --notch: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 
-  /* Oxanium for headings and the wordmark; Red Hat Mono for everything else. */
+  /* Oxanium for headings, labels and the wordmark; Geist for reading; Red Hat Mono for data:
+     hashes, keys, commands, versions and terminals. */
   --font-display: 'Oxanium Variable', 'Avenir Next', system-ui, sans-serif;
-  --font: 'Red Hat Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Red Hat Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --page: 76rem;
   --gutter: 1.5rem;
   --measure: 64ch;
@@ -45,7 +51,7 @@ body {
   font-family: var(--font);
   font-size: 0.9375rem;
   font-weight: 400;
-  line-height: 1.7;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -97,10 +103,15 @@ a:hover {
   border-radius: 2px;
 }
 
+code,
+pre {
+  font-family: var(--font-mono);
+}
+
+/* Lime is for checks that passed, so code reads in the text colour. */
 code {
-  font-family: inherit;
-  font-size: 0.95em;
-  color: var(--accent);
+  font-size: 0.9em;
+  color: var(--text);
 }
 
 /* Inline only: components add their own block padding next to .wrap, and route chunks can load
@@ -137,9 +148,9 @@ code {
   min-height: 2.9rem;
   padding: 0 1.25rem;
   border: 1px solid var(--rule-strong);
-  border-radius: 3px;
-  font-size: 0.875rem;
-  font-weight: 560;
+  border-radius: 4px;
+  font-size: 0.9375rem;
+  font-weight: 500;
   text-decoration: none;
   transition:
     background-color 0.15s ease,
@@ -153,25 +164,59 @@ code {
 }
 
 .button:where(:enabled, a):hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--dim);
+  background-color: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+/* Primary: the one lime action in a region. Create: adds something (a run, a reply). Both are notched. */
+.button-primary,
+.button-create {
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--notch);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .button-primary {
   background: var(--accent);
-  border-color: var(--accent);
   color: var(--bg);
 }
 
-.button-primary:hover {
+.button-primary:where(:enabled, a):hover {
   background: var(--accent-hot);
-  border-color: var(--accent-hot);
+}
+
+.button-create {
+  background: var(--text);
   color: var(--bg);
+}
+
+.button-create:where(:enabled, a):hover {
+  background: var(--accent-hot);
+}
+
+/* clip-path cuts off an outside outline, so notched buttons draw their focus ring inside. */
+.button-primary:focus-visible,
+.button-create:focus-visible {
+  outline: 2px solid var(--bg);
+  outline-offset: -5px;
+}
+
+/* Quiet: the less common route next to a real secondary action. */
+.button-quiet {
+  border-color: var(--rule);
+  color: var(--dim);
+}
+
+.button-quiet:where(:enabled, a):hover {
+  color: var(--text);
 }
 
 .button-small {
   min-height: 2.25rem;
-  padding: 0 0.85rem;
+  padding: 0 0.9rem;
   font-size: 0.8125rem;
 }
 
@@ -186,18 +231,49 @@ code {
   gap: 0.4em;
   min-height: 1.75rem;
   padding: 0 0.6rem;
-  border: 1px solid var(--rule-strong);
-  border-radius: 3px;
+  border-radius: 6px;
+  background: var(--rule);
   color: var(--dim);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .chip-verified {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--rule-strong));
   color: var(--accent);
   background: var(--accent-wash);
+}
+
+/* The facts under a page title: plain text in a row, the passed check first and in lime. */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  padding: 0;
+  list-style: none;
+  color: var(--dim);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.meta-verified {
+  color: var(--accent);
+}
+
+/* A column label in a table or a small section: Oxanium capitals. */
+.label {
+  font-family: var(--font-display);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
 }
 
 .link-arrow {

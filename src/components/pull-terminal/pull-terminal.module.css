@@ -12,6 +12,8 @@
     0 0 0 1px rgb(0 0 0 / 0.6),
     0 30px 80px -30px color-mix(in srgb, var(--accent) 16%, transparent);
   overflow: hidden;
+  /* The terminal measures itself in character columns, so it needs the monospace face. */
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   line-height: 1.65;
 }
@@ -161,16 +163,36 @@
 }
 
 @keyframes spin {
-  0% { content: '⠋'; }
-  10% { content: '⠙'; }
-  20% { content: '⠹'; }
-  30% { content: '⠸'; }
-  40% { content: '⠼'; }
-  50% { content: '⠴'; }
-  60% { content: '⠦'; }
-  70% { content: '⠧'; }
-  80% { content: '⠇'; }
-  90% { content: '⠏'; }
+  0% {
+    content: '⠋';
+  }
+  10% {
+    content: '⠙';
+  }
+  20% {
+    content: '⠹';
+  }
+  30% {
+    content: '⠸';
+  }
+  40% {
+    content: '⠼';
+  }
+  50% {
+    content: '⠴';
+  }
+  60% {
+    content: '⠦';
+  }
+  70% {
+    content: '⠧';
+  }
+  80% {
+    content: '⠇';
+  }
+  90% {
+    content: '⠏';
+  }
 }
 
 .prompt {

@@ -45,14 +45,14 @@
 }
 .quick a {
   font-size: 0.8rem;
-  padding: 0.25rem 0.7rem;
-  border: 1px solid var(--rule-strong);
-  border-radius: 1.5rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 6px;
+  background: var(--rule);
   color: var(--dim);
   text-decoration: none;
 }
 .quick a:hover {
-  border-color: var(--dim);
+  background: var(--rule-strong);
   color: var(--text);
 }
 .featured {

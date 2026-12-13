@@ -37,7 +37,7 @@ People have limited disk, RAM, bandwidth and time. Start with a small working GG
 
 - The name is ModelSwarm, with a capital S; identifiers stay lowercase. The name means models shared by a swarm of peers, as in a BitTorrent swarm, and the site hero says so.
 - Say "open-weight" models, never "open AI" models.
-- Keep the acid theme (lime #c8ff2e on graphite #0d0e0a, Oxanium headings and wordmark, Red Hat Mono text) and the four-piece hexagon logo. The accent marks a verified piece.
+- Keep the acid theme (lime #c8ff2e on graphite #0d0e0a, Oxanium headings and wordmark, Geist body text, Red Hat Mono for data) and the four-piece hexagon logo. The accent marks a verified piece. [DESIGN.md](DESIGN.md) has the components and layout rules.
 - Do not mention HuggingSocial or Rinse12 in the README or the site.
 
 ## Evidence on Hand

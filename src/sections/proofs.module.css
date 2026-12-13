@@ -37,6 +37,12 @@
 }
 
 /* The small working pictures: raised panels with one job each. */
+/* The cards reproduce what the CLI prints, so their fields and logs stay monospace. */
+.fields,
+.log {
+  font-family: var(--font-mono);
+}
+
 .card {
   margin: 0;
   padding: 1.25rem 1.35rem;

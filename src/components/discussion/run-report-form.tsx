@@ -167,11 +167,13 @@ export function RunReportForm({
             {sharedGateway ? 'Keep for this page' : saved ? 'Replace saved run' : 'Save on this device'}
           </button>
           {canPost ? (
-            <button className='button button-primary' type='submit' name='intent' value='publish' disabled={busy || !identityReady}>
+            <button className='button button-create' type='submit' name='intent' value='publish' disabled={busy || !identityReady}>
               {publishing ? 'Publishing…' : 'Publish run report'}
             </button>
           ) : !sharedGateway ? (
-            <p>Connect to the discussion to publish your report.</p>
+            <p>
+              To publish, <a href='#/release#discussion-title'>check live replies</a> in the conversation below.
+            </p>
           ) : null}
         </div>
       </form>

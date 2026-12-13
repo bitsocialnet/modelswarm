@@ -6,9 +6,8 @@ import { ModelSources } from './components/model-sources/model-sources';
 import { isDesktop } from './lib/desktop';
 import { BrowserRun } from './components/browser-run/browser-run';
 import { DesktopRun } from './components/desktop/desktop-run';
-import { ArrowRightIcon, CheckIcon, FileIcon, KeyIcon, DownloadIcon } from './components/icons/icons';
+import { CheckIcon, FileIcon, KeyIcon, DownloadIcon } from './components/icons/icons';
 import { demoEntry, formatBytes } from './data/catalogue';
-import { SideBox } from './components/side-box/side-box';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import release from './data/demo-release.json';
 import run from './data/qwen-llama-run.json';
@@ -32,16 +31,13 @@ function CommandBlock({ command, label, copyLabel }: { command: string; label: s
 
   return (
     <>
-      <div className={styles.terminal}>
-        <div className={styles.termBar}>
-          <span>{label}</span>
-          <button type='button' className='button button-small' onClick={() => void copyCommand()}>
-            {copyLabel}
-          </button>
-        </div>
+      <div className={styles.command}>
         <pre aria-label={label}>
           <code>{command}</code>
         </pre>
+        <button type='button' className='button button-small' onClick={() => void copyCommand()}>
+          {copyLabel}
+        </button>
       </div>
       <p className={styles.copyStatus} role='status'>
         {copyStatus}
@@ -53,6 +49,7 @@ function CommandBlock({ command, label, copyLabel }: { command: string; label: s
 const hasMeasuredRun = release.release_cid === run.releaseCid && release.weights.sha256 === run.sha256;
 
 export default function Release() {
+  const desktop = isDesktop();
   return (
     <>
       <Topbar current='release' />
@@ -66,74 +63,81 @@ export default function Release() {
             </p>
             <h1>{demoModel.title}</h1>
             <p className={styles.description}>{demoModel.description}</p>
-            <ul className={styles.chips} aria-label='Details'>
-              <li className='chip chip-verified'>
+            <ul className='meta' aria-label='Details'>
+              <li className='meta-verified'>
                 <CheckIcon size={13} />
                 Signed release
               </li>
-              <li className='chip'>
+              <li>
                 {demoModel.format} · {demoModel.quantization}
               </li>
-              <li className='chip'>{demoModel.size}</li>
-              <li className='chip'>{demoModel.license}</li>
-              <li className='chip'>{release.version}</li>
+              <li>{demoModel.size}</li>
+              <li>{demoModel.license}</li>
+              <li>{release.version}</li>
             </ul>
-
-            <div id='download' className={styles.actions}>
-              {!isDesktop() && (
-                <a className='button button-primary' href='#/release#try'>
-                  Try in browser <ArrowRightIcon size={14} />
-                </a>
-              )}
-              {!isDesktop() && (
-                <a className='button' href={demoModel.https}>
-                  <DownloadIcon size={16} />
-                  Download GGUF · {demoModel.size}
-                </a>
-              )}
-              {!isDesktop() && (
-                <a className='button' href={demoModel.torrent} download>
-                  Download .torrent
-                </a>
-              )}
-              <a className='link-arrow' href='#/release#run-reports'>
-                Run reports <ArrowRightIcon size={14} />
-              </a>
-            </div>
-            {!isDesktop() && (
-              <p className={styles.downloadHelp}>
-                Direct download from Hugging Face. The torrent needs a BitTorrent v2 client such as qBittorrent. <a href='#/release#run'>How to run it</a>
-              </p>
+            {!desktop && (
+              <>
+                <div id='download' className={styles.actions}>
+                  <a className='button button-primary' href='#/release#try'>
+                    Try in your browser
+                  </a>
+                  <a className='button' href={demoModel.https}>
+                    <DownloadIcon size={16} />
+                    Download GGUF <span className={styles.size}>{demoModel.size}</span>
+                  </a>
+                  <a className='button button-quiet' href={demoModel.torrent} download>
+                    Torrent
+                  </a>
+                </div>
+                <p className={styles.downloadHelp}>
+                  Direct download from Hugging Face. The torrent needs a BitTorrent v2 client such as qBittorrent. <a href='#/release#run'>How to run it</a>
+                </p>
+              </>
             )}
           </header>
         </Bones>
-        <div className={styles.layout}>
-          <div className={styles.primary}>
-            {isDesktop() ? (
-              <DesktopRun />
-            ) : (
-              <div id='try'>
-                <BrowserRun />
-              </div>
-            )}
-            <ReleaseDiscussion publisher={release.publisher} releaseCid={release.release_cid} reportFile={reportFile} />
-            {!isDesktop() && (
-              <section className={styles.section} id='run'>
-                <h2>Run offline</h2>
-                <p>
-                  Open the downloaded GGUF in a local app such as LM Studio. If you use <a href='https://github.com/ggml-org/llama.cpp'>llama.cpp</a>, open a terminal in
-                  the download folder and run this command.
-                </p>
-                <CommandBlock command={run.command} label='llama.cpp' copyLabel='Copy command' />
-                {hasMeasuredRun && (
+        <div className={styles.flow}>
+          {desktop && <DesktopRun />}
+          <ReleaseDiscussion
+            publisher={release.publisher}
+            releaseCid={release.release_cid}
+            reportFile={reportFile}
+            between={
+              !desktop && (
+                <section className={styles.section} id='try' aria-labelledby='try-title'>
+                  <div className={styles.heading}>
+                    <h2 id='try-title'>Try it in your browser</h2>
+                    <p>Ask Qwen a short question. It runs in this tab and checks the file before it answers.</p>
+                  </div>
+                  <div className={styles.block}>
+                    <BrowserRun />
+                  </div>
+                </section>
+              )
+            }
+            beside={
+              !desktop && (
+                <section className={styles.section} id='run' aria-labelledby='run-title'>
+                  <h2 id='run-title'>Run it offline</h2>
                   <p>
-                    On {run.date}, llama.cpp {run.build} answered with the network blocked. “{run.response}”
+                    Open the downloaded GGUF in a local app such as LM Studio. If you use <a href='https://github.com/ggml-org/llama.cpp'>llama.cpp</a>, open a terminal
+                    in the download folder and run this command.
                   </p>
-                )}
-              </section>
-            )}
-            <section className={styles.section} aria-labelledby='files'>
-              <h2 id='files'>Release files</h2>
+                  <CommandBlock command={run.command} label='llama.cpp command' copyLabel='Copy' />
+                  {hasMeasuredRun && (
+                    <p className={styles.note}>
+                      Tested on {run.date} with llama.cpp {run.build} and the network blocked.
+                    </p>
+                  )}
+                </section>
+              )
+            }
+          />
+          <div className={styles.more}>
+            <section aria-labelledby='files'>
+              <h2 id='files' className='label'>
+                Files
+              </h2>
               <ul className={styles.files}>
                 {release.files.map((file) => (
                   <li key={file.path}>
@@ -145,11 +149,12 @@ export default function Release() {
                   </li>
                 ))}
               </ul>
-              {!isDesktop() && <ModelSources model={demoEntry} />}
+              {!desktop && <ModelSources model={demoEntry} />}
             </section>
-          </div>
-          <aside className={styles.side}>
-            <SideBox id='publisher' title='Published by'>
+            <section id='publisher' aria-labelledby='publisher-title'>
+              <h2 id='publisher-title' className='label'>
+                Published by
+              </h2>
               <a className='link-arrow' href='#/profile'>
                 <KeyIcon size={13} /> {demoModel.publisher}
               </a>
@@ -184,16 +189,19 @@ export default function Release() {
                     </dd>
                   </div>
                 </dl>
-                {!isDesktop() && (
+                {!desktop && (
                   <a href='./demo/qwen-signed-manifest.json' download>
                     File manifest
                   </a>
                 )}
               </details>
-            </SideBox>
-            <SideBox id='sharing' title='Keep this model available'>
+            </section>
+            <section id='sharing' aria-labelledby='sharing-title'>
+              <h2 id='sharing-title' className='label'>
+                Keep it available
+              </h2>
               <p>Leave the torrent seeding to share verified pieces. Other peers can see your IP address.</p>
-              {!isDesktop() && (
+              {!desktop && (
                 <p>
                   <a href={demoModel.torrent} download>
                     Get the torrent
@@ -203,8 +211,8 @@ export default function Release() {
               <p>
                 <a href={demoModel.licenseUrl}>Read the license</a>
               </p>
-            </SideBox>
-          </aside>
+            </section>
+          </div>
         </div>
       </main>
       <Footer />

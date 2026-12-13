@@ -1,11 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { loadReleaseDiscussions } from '../../data/catalogue';
 import type { ReleaseDiscussionSnapshot } from '../../data/catalogue';
 import type { DiscussionClient, DiscussionTarget } from '../../lib/discussion-client';
 import { isSharedGatewayPath } from '../../lib/discussion-origin';
 import { prependPublishedReply, type DiscussionSnapshot } from '../../lib/discussion-snapshot';
-import { DiscussionThread } from './discussion-thread';
+import { DiscussionReplies, splitThread } from './discussion-thread';
+import { RunReportTable } from './run-report-table';
 import { DiscussionConnection } from './discussion-connection';
 import type { DiscussionPhase } from './discussion-connection';
 import { DiscussionComposer } from './discussion-composer';
@@ -18,17 +19,25 @@ import releaseReports from '../../bones/release-reports.bones.json';
 import styles from './discussion.module.css';
 
 type ReleaseIdentity = Pick<DiscussionTarget, 'publisher' | 'releaseCid'> & { reportFile: RunReportFile };
+type ReleaseLayout = ReleaseIdentity & {
+  /** Rendered between the run reports and the conversation, such as the in-browser run. */
+  between?: ReactNode;
+  /** Rendered beside the conversation, such as the offline command. */
+  beside?: ReactNode;
+};
 type ChallengeAnswer = { resolve: (answers: string[]) => void; reject: (reason: Error) => void };
 
 function refreshedStatus({ truncated }: DiscussionSnapshot) {
   return truncated ? 'Some replies could not be checked. Showing verified replies only.' : '';
 }
 
-export function ReleaseDiscussion(props: ReleaseIdentity) {
-  return <ReleaseThread key={`${props.publisher}:${props.releaseCid}:${props.reportFile.sha256}`} {...props} />;
+// Run reports, then `between`, then the conversation with `beside` next to it. One component keeps the
+// connection, identity and drafts that both the report form and the reply form use.
+export function ReleaseDiscussion(props: ReleaseLayout) {
+  return <DiscussionWorkspace key={`${props.publisher}:${props.releaseCid}:${props.reportFile.sha256}`} {...props} />;
 }
 
-function ReleaseThread({ publisher, releaseCid, reportFile }: ReleaseIdentity) {
+function DiscussionWorkspace({ publisher, releaseCid, reportFile, between, beside }: ReleaseLayout) {
   const [snapshots, setSnapshots] = useState<ReleaseDiscussionSnapshot[] | null>(null);
   const [snapshotError, setSnapshotError] = useState(false);
 
@@ -50,23 +59,9 @@ function ReleaseThread({ publisher, releaseCid, reportFile }: ReleaseIdentity) {
     };
   }, [publisher, releaseCid]);
 
-  return (
-    <section className={styles.discussion} aria-labelledby='run-reports'>
-      <h2 id='run-reports'>Run reports</h2>
-      {snapshotError ? (
-        <p className={styles.error} role='alert'>
-          The saved discussion could not be opened. Try reloading this page.
-        </p>
-      ) : null}
-      <Bones name='release-reports' bones={releaseReports} loading={snapshots === null} label='Loading reports…'>
-        {snapshots && <DiscussionWorkspace publisher={publisher} releaseCid={releaseCid} reportFile={reportFile} snapshots={snapshots} />}
-      </Bones>
-    </section>
-  );
-}
-
-function DiscussionWorkspace({ publisher, releaseCid, snapshots, reportFile }: ReleaseIdentity & { snapshots: ReleaseDiscussionSnapshot[] }) {
-  const [source, setSource] = useState(snapshots.length ? '0' : 'custom');
+  // Until the saved threads load, default to the first one; with none saved, to a custom hub.
+  const [sourceChoice, setSource] = useState<string | null>(null);
+  const source = sourceChoice ?? (snapshots?.length === 0 ? 'custom' : '0');
   const [community, setCommunity] = useState('');
   const [postCid, setPostCid] = useState('');
   const [endpoint, setEndpoint] = useState('');
@@ -100,7 +95,7 @@ function DiscussionWorkspace({ publisher, releaseCid, snapshots, reportFile }: R
   const challengeAnswer = useRef<ChallengeAnswer | null>(null);
   const challengeInput = useRef<HTMLInputElement | null>(null);
   const replyInput = useRef<HTMLTextAreaElement | null>(null);
-  const selected = source === 'custom' ? undefined : snapshots[Number(source)];
+  const selected = source === 'custom' ? undefined : snapshots?.[Number(source)];
   const target: DiscussionTarget = { publisher, releaseCid, community: selected?.community ?? community.trim(), postCid: selected?.postCid ?? postCid.trim() };
   const busy = phase !== 'idle';
   const awaitingChallenge = challenge !== null;
@@ -466,108 +461,143 @@ function DiscussionWorkspace({ publisher, releaseCid, snapshots, reportFile }: R
     setStatus('Checking your challenge answer…');
   }
 
+  const { rows, comments } = splitThread(live, selected, releaseCid, reportFile);
+  const composer = {
+    identity,
+    privateKey,
+    text,
+    phase,
+    challenge,
+    replyInput,
+    challengeInput,
+    mode,
+    onModeChange: changeMode,
+    canPost,
+    sharedGateway,
+    saved,
+    onRestore: () => {
+      if (saved) setReportDraft(runReportDraft(saved));
+    },
+    onForget: deleteRun,
+    onImportIdentity: importIdentity,
+    onPrivateKeyChange: setPrivateKey,
+    onTextChange: setText,
+    onPublish: publish,
+    onAnswerChallenge: answerChallenge,
+    onDisconnect: disconnect,
+    reportFile,
+    reportDraft,
+    onReportChange: setReportDraft,
+    onPublishReport: publishReport,
+    onChallengeAnswer: (index: number, value: string) =>
+      setChallenge((previous) =>
+        previous ? { ...previous, answers: previous.answers.map((answer, answerIndex) => (answerIndex === index ? value : answer)) } : previous,
+      ),
+  };
+  const messages = (
+    <>
+      <p className={styles.status} role='status'>
+        {status}
+      </p>
+      {error ? (
+        <p className={styles.error} role='alert'>
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+
   return (
     <>
-      <DiscussionThread live={live} snapshot={selected} releaseCid={releaseCid} reportFile={reportFile}>
-        <div className={styles.threadHeading}>
-          <h3 id='discussion-title'>Discussion on Bitsocial</h3>
-          {online && (
-            <button className='button button-small' type='button' onClick={() => void refresh()} disabled={busy}>
-              {phase === 'loading' ? 'Refreshing…' : 'Refresh'}
-            </button>
+      <section className={`${styles.discussion} ${styles.reports}`} aria-labelledby='run-reports'>
+        <div className={styles.heading}>
+          <h2 id='run-reports'>Run reports</h2>
+          <p>What happened when people ran this exact file.</p>
+        </div>
+        {snapshotError ? (
+          <p className={styles.error} role='alert'>
+            The saved discussion could not be opened. Try reloading this page.
+          </p>
+        ) : null}
+        <Bones name='release-reports' bones={releaseReports} loading={snapshots === null} label='Loading reports…'>
+          <RunReportTable
+            rows={rows}
+            file={reportFile}
+            addLabel={mode === 'report' ? 'Close' : saved ? 'Review saved run' : 'Add your run'}
+            addExpanded={mode === 'report'}
+            addDisabled={canPost ? busy : phase === 'identity'}
+            onAdd={() => changeMode(mode === 'report' ? null : 'report')}
+          >
+            {mode === 'report' && (
+              <div className={styles.reportForm}>
+                {messages}
+                <DiscussionComposer scope='report' {...composer} />
+              </div>
+            )}
+          </RunReportTable>
+        </Bones>
+      </section>
+      {between}
+      <div className={styles.talk}>
+        <section className={`${styles.discussion} ${styles.conversation}`} aria-labelledby='discussion-title'>
+          <div className={styles.threadHeading}>
+            <h2 id='discussion-title'>Conversation</h2>
+            {online && (
+              <button className='button button-small' type='button' onClick={() => void refresh()} disabled={busy}>
+                {phase === 'loading' ? 'Refreshing…' : 'Refresh'}
+              </button>
+            )}
+          </div>
+          {snapshots === null ? (
+            <p>Opening the saved discussion…</p>
+          ) : online ? (
+            <p>Signatures checked. Hardware and performance are reported by each author.</p>
+          ) : live ? (
+            <p>Signatures checked through a read-only gateway.{!sharedGateway && ' Connect to peers to post.'}</p>
+          ) : selected ? (
+            <p>
+              You’re reading a saved copy{selected.observedAt ? ` from ${selected.observedAt.slice(0, 10)}` : ''}.{' '}
+              {allowPublic ? 'Live replies may have changed.' : 'Choose a node in discussion settings to read new replies.'}
+            </p>
+          ) : (
+            <p>No discussion is linked to this copy. Save a private run here or connect to a hub in discussion settings.</p>
+          )}
+          {!online && allowPublic && !endpoint && <p id='discussion-privacy'>Checking live replies connects to public peers, who can see your IP address.</p>}
+          {sharedGateway && (
+            <p id='discussion-signing-warning'>This gateway shares storage between sites. Open a trusted site or an isolated IPFS subdomain to sign posts.</p>
           )}
           {!online && allowPublic && !endpoint && (
-            <button
-              id='check-live-replies'
-              className='button button-primary'
-              type='button'
-              onClick={() => void connect()}
-              disabled={busy}
-              aria-describedby='discussion-privacy'
-            >
+            <button id='check-live-replies' className='button' type='button' onClick={() => void connect()} disabled={busy} aria-describedby='discussion-privacy'>
               Check live replies
             </button>
           )}
-        </div>
-        {online ? (
-          <p>Signatures checked. Hardware and performance are reported by each author.</p>
-        ) : live ? (
-          <p>Signatures checked through a read-only gateway.{!sharedGateway && ' Connect to peers to post.'}</p>
-        ) : selected ? (
-          <p>
-            Saved copy{selected.observedAt ? ` · ${selected.observedAt.slice(0, 10)}` : ''}.{' '}
-            {allowPublic ? 'Live replies may have changed.' : 'Choose a node in discussion settings to read new replies.'}
-          </p>
-        ) : (
-          <p>No discussion is linked to this copy. Save a private run here or connect to a hub in discussion settings.</p>
-        )}
-        {!online && allowPublic && !endpoint && <p id='discussion-privacy'>Checking live replies connects to public peers who can see your IP address.</p>}
-        {sharedGateway && (
-          <p id='discussion-signing-warning'>This gateway shares storage between sites. Open a trusted site or an isolated IPFS subdomain to sign posts.</p>
-        )}
-        <p className={styles.status} role='status'>
-          {status}
-        </p>
-        {error ? (
-          <p className={styles.error} role='alert'>
-            {error}
-          </p>
-        ) : null}
-        <DiscussionComposer
-          identity={identity}
-          privateKey={privateKey}
-          text={text}
-          phase={phase}
-          challenge={challenge}
-          replyInput={replyInput}
-          challengeInput={challengeInput}
-          mode={mode}
-          onModeChange={changeMode}
-          canPost={canPost}
-          sharedGateway={sharedGateway}
-          saved={saved}
-          onRestore={() => {
-            if (saved) setReportDraft(runReportDraft(saved));
-          }}
-          onForget={deleteRun}
-          onImportIdentity={importIdentity}
-          onPrivateKeyChange={setPrivateKey}
-          onTextChange={setText}
-          onPublish={publish}
-          onAnswerChallenge={answerChallenge}
-          onDisconnect={disconnect}
-          reportFile={reportFile}
-          reportDraft={reportDraft}
-          onReportChange={setReportDraft}
-          onPublishReport={publishReport}
-          onChallengeAnswer={(index, value) =>
-            setChallenge((previous) =>
-              previous ? { ...previous, answers: previous.answers.map((answer, answerIndex) => (answerIndex === index ? value : answer)) } : previous,
-            )
-          }
-        />
-      </DiscussionThread>
-      <DiscussionConnection
-        snapshots={snapshots}
-        source={source}
-        community={community}
-        postCid={postCid}
-        endpoint={endpoint}
-        connected={connected}
-        phase={phase}
-        onSourceChange={(value) => {
-          setSource(value);
-          setLive(null);
-          setStatus('');
-          setError('');
-        }}
-        onCommunityChange={setCommunity}
-        onPostCidChange={setPostCid}
-        onEndpointChange={setEndpoint}
-        onConnect={connect}
-        onDisconnect={disconnect}
-        onForgetIdentity={sharedGateway ? undefined : forgetIdentity}
-      />
+          {mode !== 'report' && messages}
+          <DiscussionComposer scope='reply' {...composer} />
+          <DiscussionReplies comments={comments} />
+          <DiscussionConnection
+            snapshots={snapshots ?? []}
+            source={source}
+            community={community}
+            postCid={postCid}
+            endpoint={endpoint}
+            connected={connected}
+            phase={phase}
+            onSourceChange={(value) => {
+              setSource(value);
+              setLive(null);
+              setStatus('');
+              setError('');
+            }}
+            onCommunityChange={setCommunity}
+            onPostCidChange={setPostCid}
+            onEndpointChange={setEndpoint}
+            onConnect={connect}
+            onDisconnect={disconnect}
+            onForgetIdentity={sharedGateway ? undefined : forgetIdentity}
+          />
+        </section>
+        {beside}
+      </div>
     </>
   );
 }

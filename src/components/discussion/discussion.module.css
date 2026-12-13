@@ -1,7 +1,7 @@
 .discussion,
 .connection,
 .composer,
-.thread,
+.reportForm,
 .replyForm,
 .challenge,
 .reportForm form {
@@ -12,11 +12,48 @@
 
 .discussion {
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
 }
 
 .discussion h2 {
-  font-size: 1.5rem;
-  font-weight: 650;
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.heading {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.reports {
+  gap: 1.125rem;
+}
+
+.reportForm {
+  padding: 1rem 0.75rem 0.75rem;
+}
+
+/* The conversation and whatever sits beside it start under a rule, well below the reports block. */
+.talk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3rem 4rem;
+  padding-top: 3.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.talk > * {
+  flex: 999 1 28rem;
+  min-width: 0;
+}
+
+.talk > .conversation {
+  flex: 1 1 22rem;
+}
+
+.conversation h2 {
+  font-size: 1.75rem;
 }
 
 .discussion h3 {
@@ -30,67 +67,14 @@
   max-width: var(--measure);
   color: var(--dim);
   overflow-wrap: anywhere;
-  font-size: 0.8125rem;
 }
 
-.thread {
-  gap: 0.75rem;
-}
-
-.threadHeading,
-.reportHeadline {
+.threadHeading {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.625rem;
-}
-
-.threadHeading {
-  margin-top: 0.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--rule-strong);
-}
-
-.runReport {
-  display: grid;
-  min-width: 0;
-  gap: 0.4rem;
-}
-
-.reportHeadline h3 {
-  font-size: 1.25rem;
-}
-
-.runtime {
-  font-variant-numeric: tabular-nums;
-}
-
-.reportFacts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 2rem;
-  margin: 0.65rem 0 0.35rem;
-  padding-block: 0.8rem;
-  border-block: 1px solid var(--rule);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.reportFacts dt,
-.reportFacts span {
-  color: var(--dim);
-}
-
-.reportFacts dd {
-  font-size: 1.125rem;
-  font-weight: 580;
-  overflow-wrap: anywhere;
-}
-
-.reportFacts span {
-  font-weight: 400;
-  font-size: 0.8125rem;
 }
 
 .discussion .replyText {
@@ -117,7 +101,6 @@
   gap: 0.375rem;
 }
 
-.fileMatch,
 .signature,
 .identityImport,
 .measurements,
@@ -127,7 +110,6 @@
   overflow-wrap: anywhere;
 }
 
-.fileMatch,
 .signature {
   font-size: 0.75rem;
 }
@@ -203,7 +185,7 @@
   min-height: 2.875rem;
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--rule-strong);
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--panel);
   color: var(--text);
   font: inherit;
@@ -267,30 +249,12 @@
 }
 
 @media (max-width: 40rem) {
-  .reportFacts {
-    column-gap: 1.25rem;
+  .talk {
+    padding-top: 2.5rem;
   }
 
   .actions > button {
     flex-grow: 1;
     padding-inline: 0.75rem;
   }
-}
-
-.reportTools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem 1.2rem;
-  font-size: 0.8125rem;
-}
-.reportTools label {
-  flex: 1 1 17rem;
-  min-width: 0;
-}
-.reportTools span {
-  color: var(--dim);
-}
-.reportTools a {
-  margin-left: auto;
 }

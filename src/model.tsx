@@ -82,11 +82,11 @@ function Imported({ model, observedAt }: { model: Model; observedAt?: string }) 
         </p>
         <h1>{repo}</h1>
         {model.description && <p className={styles.description}>{model.description}</p>}
-        <ul className={styles.chips} aria-label='Details'>
-          <li className='chip'>{source}</li>
-          <li className='chip'>{model.format}</li>
-          <li className='chip'>{formatBytes(model.file?.bytes ?? model.bytes)}</li>
-          <li className='chip'>{formatLicense(model.license)}</li>
+        <ul className='meta' aria-label='Details'>
+          <li>{source}</li>
+          <li>{model.format}</li>
+          <li>{formatBytes(model.file?.bytes ?? model.bytes)}</li>
+          <li>{formatLicense(model.license)}</li>
         </ul>
         {!model.file && (
           <div className={styles.swarm}>

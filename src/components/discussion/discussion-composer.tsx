@@ -8,6 +8,8 @@ import styles from './discussion.module.css';
 export type DiscussionChallengeForm = { prompts: string[]; answers: string[] };
 export type ComposerMode = 'reply' | 'report' | null;
 type ComposerProps = {
+  /** The report form sits under the run reports table; replies sit in the conversation. */
+  scope: 'report' | 'reply';
   mode: ComposerMode;
   onModeChange: (value: ComposerMode) => void;
   canPost: boolean;
@@ -36,6 +38,7 @@ type ComposerProps = {
 };
 
 export function DiscussionComposer({
+  scope,
   identity,
   privateKey,
   text,
@@ -64,25 +67,19 @@ export function DiscussionComposer({
 }: ComposerProps) {
   const busy = phase !== 'idle';
   const reportBusy = canPost ? busy : phase === 'identity';
+  // Each scope shows the signing notice, identity import and challenge only for its own form.
+  const active = scope === 'report' ? mode === 'report' : mode === 'reply';
+  if (scope === 'report' && !active) return null;
   return (
     <div className={styles.composer}>
-      <div className={styles.actions}>
-        <button
-          type='button'
-          className='button'
-          aria-expanded={mode === 'report'}
-          onClick={() => onModeChange(mode === 'report' ? null : 'report')}
-          disabled={reportBusy}
-        >
-          {mode === 'report' ? 'Close report' : saved ? 'Review saved run' : 'Report a run'}
-        </button>
-        {canPost && (
+      {scope === 'reply' && canPost && (
+        <div className={styles.actions}>
           <button type='button' className='button' aria-expanded={mode === 'reply'} onClick={() => onModeChange(mode === 'reply' ? null : 'reply')} disabled={busy}>
             {mode === 'reply' ? 'Close reply' : 'Reply'}
           </button>
-        )}
-      </div>
-      {mode && canPost && (
+        </div>
+      )}
+      {active && canPost && (
         <p>
           Posts are public.{' '}
           {identity === null ? (
@@ -114,12 +111,12 @@ export function DiscussionComposer({
             />
             <p id='discussion-reply-help'>Up to 4,096 UTF-8 bytes.</p>
           </div>
-          <button className='button button-primary' type='submit' disabled={busy || identity === null}>
+          <button className='button button-create' type='submit' disabled={busy || identity === null}>
             {phase === 'posting' ? 'Publishing…' : 'Publish reply'}
           </button>
         </form>
       )}
-      {mode === 'report' && (
+      {scope === 'report' && (
         <RunReportForm
           file={reportFile}
           draft={reportDraft}
@@ -135,7 +132,7 @@ export function DiscussionComposer({
           onSubmit={onPublishReport}
         />
       )}
-      {mode && canPost && (
+      {active && canPost && (
         <details className={styles.identityImport}>
           <summary>Import an existing identity</summary>
           <form className={styles.replyForm} method='post' onSubmit={(event) => void onImportIdentity(event)} aria-label='Import local signing identity'>
@@ -165,7 +162,7 @@ export function DiscussionComposer({
           </form>
         </details>
       )}
-      {challenge ? (
+      {challenge && active ? (
         <form className={styles.challenge} method='post' onSubmit={onAnswerChallenge} aria-labelledby='discussion-challenge-title'>
           <h3 id='discussion-challenge-title'>One more step</h3>
           {challenge.prompts.map((prompt, index) => (

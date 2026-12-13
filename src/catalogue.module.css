@@ -6,19 +6,16 @@
 /* A console frame: the page title on the left, where to start on the right. */
 .intro {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1.75rem 3rem;
-  padding: 2.5rem 3rem;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius);
-  background: radial-gradient(50rem 24rem at 90% -20%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%), var(--console);
+  padding-top: 1.5rem;
 }
 
 .intro h1 {
-  font-size: clamp(2.25rem, 4.5vw, 4.15rem);
-  font-weight: 660;
-  line-height: 0.99;
+  font-size: clamp(2.3rem, 4.5vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.02;
   text-wrap: initial;
 }
 
@@ -34,18 +31,22 @@
 
 .introLinks {
   flex: none;
-  width: min(100%, 19rem);
+  width: min(100%, 20rem);
   margin: 0;
-  padding: 0;
+  padding: 0.35rem 1.1rem;
   list-style: none;
-  border-top: 1px solid var(--rule-strong);
+  border-radius: var(--radius-block);
+  background: var(--console);
 }
 
 .introLinks li {
   display: grid;
   gap: 0.1rem;
   padding-block: 0.7rem;
-  border-bottom: 1px solid var(--rule-strong);
+}
+
+.introLinks li + li {
+  border-top: 1px solid var(--rule);
 }
 
 .introLinks span {
@@ -57,8 +58,8 @@
   justify-self: start;
 }
 
-.introLinks a:hover {
-  color: var(--accent);
+.introLinks a:hover svg {
+  color: var(--text);
 }
 
 .browse {

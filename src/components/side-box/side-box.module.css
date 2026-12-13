@@ -1,7 +1,6 @@
 .box {
   padding: 1.25rem 1.25rem 1.35rem;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: var(--radius-block);
   background: var(--console);
 }
 

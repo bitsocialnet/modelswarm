@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
+import '@fontsource-variable/geist/index.css';
 import '@fontsource-variable/oxanium/index.css';
 import '@fontsource-variable/red-hat-mono/index.css';
 import './index.css';

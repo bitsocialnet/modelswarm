@@ -167,7 +167,7 @@ export function DesktopRun({ model }: { model?: Model }) {
           </p>
           {!selected && (
             <a
-              href='#/release#discussion-title'
+              href='#/release#run-reports'
               onClick={() => {
                 window.dispatchEvent(new CustomEvent('modelswarm:review-report', { detail: { file, report: { ...result.metrics, verdict: 'works' } } }));
               }}

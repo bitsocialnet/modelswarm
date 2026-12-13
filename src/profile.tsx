@@ -67,13 +67,13 @@ export default function Profile() {
                   {copied}
                 </span>
               </p>
-              <ul className={styles.chips} aria-label='Profile'>
-                <li className='chip chip-verified'>
+              <ul className={`meta ${styles.chips}`} aria-label='Profile'>
+                <li className='meta-verified'>
                   <CheckIcon size={13} />
                   Author community
                 </li>
-                <li className='chip'>Publisher</li>
-                <li className='chip'>1 release</li>
+                <li>Publisher</li>
+                <li>1 release</li>
               </ul>
             </div>
             <div className={styles.headActions}>

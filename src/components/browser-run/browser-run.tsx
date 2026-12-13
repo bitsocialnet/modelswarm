@@ -162,7 +162,7 @@ export function BrowserRun() {
                 {report.generation_tokens_per_second !== undefined && <> · {report.generation_tokens_per_second} tokens/s</>}
               </p>
               <a
-                href='#/release#discussion-title'
+                href='#/release#run-reports'
                 onClick={() => {
                   window.dispatchEvent(new CustomEvent('modelswarm:review-report', { detail: { file, report } }));
                 }}
