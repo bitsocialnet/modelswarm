@@ -8,6 +8,9 @@ import { useSearchParams } from 'react-router-dom';
 import { catalogueSnapshot, demoEntry, formatBytes, formatCount, modelPage, type CommunityFile, type ImportCoverage, type Model } from './data/catalogue';
 import { groupVariants, selectModels } from './data/catalogue-selection';
 import { communityHttpsLink, communityTorrentLink } from './lib/community-links';
+import { Bones } from './components/bones/bones';
+import modelsHead from './bones/models-head.bones.json';
+import modelsList from './bones/models-list.bones.json';
 import styles from './catalogue.module.css';
 
 const pageSize = 30;
@@ -24,24 +27,30 @@ export default function Catalogue() {
     <>
       <Topbar current='models' search={false} />
       <main id='main'>
-        <div className={`wrap ${styles.introWrap}`}>
-          <header className={styles.intro}>
-            <div className={styles.introCopy}>
-              <h1>Explore models</h1>
-              <p>Search open-weight AI models by name, format and size. Download a single file directly, or get it with BitTorrent from people who already have it.</p>
+        <div className='wrap'>
+          <Bones name='models-head' bones={modelsHead} loading={false} label='Opening models…'>
+            <div className={styles.introWrap}>
+              <header className={styles.intro}>
+                <div className={styles.introCopy}>
+                  <h1>Explore models</h1>
+                  <p>
+                    Search open-weight AI models by name, format and size. Download a single file directly, or get it with BitTorrent from people who already have it.
+                  </p>
+                </div>
+                <ul className={styles.introLinks} aria-label='Getting started'>
+                  {START.map(({ label, text, href }) => (
+                    <li key={href}>
+                      <span>{label}</span>
+                      <a className='link-arrow' href={href}>
+                        {text}
+                        <ArrowRightIcon size={14} />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </header>
             </div>
-            <ul className={styles.introLinks} aria-label='Getting started'>
-              {START.map(({ label, text, href }) => (
-                <li key={href}>
-                  <span>{label}</span>
-                  <a className='link-arrow' href={href}>
-                    {text}
-                    <ArrowRightIcon size={14} />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </header>
+          </Bones>
         </div>
         <section className={`wrap ${styles.browse}`} aria-labelledby='browse-title'>
           <Suspense fallback={<ModelDirectory models={[demoEntry]} loading />}>
@@ -219,13 +228,15 @@ function ModelDirectory({
             <span>Seeders</span>
             <span>Download</span>
           </div>
-          <ul className={styles.results} aria-label='Models'>
-            {groups
-              .slice(0, visible)
-              .map(({ key, name, models }) =>
-                name && models.length > 1 ? <VariantGroup key={key} name={name} models={models} /> : <ModelRow key={models[0].id} model={models[0]} />,
-              )}
-          </ul>
+          <Bones name='models-list' bones={modelsList} loading={Boolean(loading)} label='Loading models…'>
+            <ul className={styles.results} aria-label='Models'>
+              {groups
+                .slice(0, visible)
+                .map(({ key, name, models }) =>
+                  name && models.length > 1 ? <VariantGroup key={key} name={name} models={models} /> : <ModelRow key={models[0].id} model={models[0]} />,
+                )}
+            </ul>
+          </Bones>
           {visible < groups.length && (
             <button className={`${styles.more} button`} type='button' onClick={() => setVisible((count) => count + pageSize)}>
               Show more models

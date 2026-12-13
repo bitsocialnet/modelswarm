@@ -14,3 +14,6 @@ build/
 /src/data/qwen-thread.local.json
 /public/community-torrents/
 /catalogue/__pycache__/
+
+# boneyard-js build also writes a bones registry; components import their own bones files instead.
+src/bones/registry.ts

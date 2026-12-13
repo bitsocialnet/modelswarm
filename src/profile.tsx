@@ -7,6 +7,8 @@ import { ArrowRightIcon, CheckIcon, DownloadIcon, KeyIcon } from './components/i
 import { isDesktop } from './lib/desktop';
 import { demoModel } from './data/demo-model';
 import release from './data/demo-release.json';
+import { Bones } from './components/bones/bones';
+import profileHead from './bones/profile-head.bones.json';
 import styles from './profile.module.css';
 
 const TABS = ['Releases', 'Discussion', 'Identity'] as const;
@@ -44,41 +46,43 @@ export default function Profile() {
     <>
       <Topbar />
       <main className={`wrap ${styles.main}`} id='main'>
-        <header className={styles.header}>
-          <KeyAvatar value={release.publisher} size={96} className={styles.avatar} />
-          <div className={styles.headText}>
-            <p className={styles.crumbs}>
-              <a href='#/models'>Models</a>
-              <span aria-hidden='true'>/</span>
-              <span>Publishers</span>
-            </p>
-            <h1>{demoModel.publisher}</h1>
-            <p className={styles.handle}>
-              <span>Signing key</span>
-              <span aria-hidden='true'>·</span>
-              <button type='button' className={styles.key} onClick={() => void copyKey()} title='Copy the signing key'>
-                <KeyIcon size={13} />
-                {short(release.publisher)}
-              </button>
-              <span className={styles.copied} role='status'>
-                {copied}
-              </span>
-            </p>
-            <ul className={styles.chips} aria-label='Profile'>
-              <li className='chip chip-verified'>
-                <CheckIcon size={13} />
-                Author community
-              </li>
-              <li className='chip'>Publisher</li>
-              <li className='chip'>1 release</li>
-            </ul>
-          </div>
-          <div className={styles.headActions}>
-            <a className='button' href='#/release#run-reports'>
-              Run reports
-            </a>
-          </div>
-        </header>
+        <Bones name='profile-head' bones={profileHead} loading={false} label='Opening the profile…'>
+          <header className={styles.header}>
+            <KeyAvatar value={release.publisher} size={96} className={styles.avatar} />
+            <div className={styles.headText}>
+              <p className={styles.crumbs}>
+                <a href='#/models'>Models</a>
+                <span aria-hidden='true'>/</span>
+                <span>Publishers</span>
+              </p>
+              <h1>{demoModel.publisher}</h1>
+              <p className={styles.handle}>
+                <span>Signing key</span>
+                <span aria-hidden='true'>·</span>
+                <button type='button' className={styles.key} onClick={() => void copyKey()} title='Copy the signing key'>
+                  <KeyIcon size={13} />
+                  {short(release.publisher)}
+                </button>
+                <span className={styles.copied} role='status'>
+                  {copied}
+                </span>
+              </p>
+              <ul className={styles.chips} aria-label='Profile'>
+                <li className='chip chip-verified'>
+                  <CheckIcon size={13} />
+                  Author community
+                </li>
+                <li className='chip'>Publisher</li>
+                <li className='chip'>1 release</li>
+              </ul>
+            </div>
+            <div className={styles.headActions}>
+              <a className='button' href='#/release#run-reports'>
+                Run reports
+              </a>
+            </div>
+          </header>
+        </Bones>
 
         <div className={styles.layout}>
           <div className={styles.primary}>

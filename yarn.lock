@@ -287,6 +287,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@chenglou/pretext@npm:^0.0.5":
+  version: 0.0.5
+  resolution: "@chenglou/pretext@npm:0.0.5"
+  checksum: 10c0/5139b39a166fbe7d1e0cf31c95f83125cc0658d8951b19dff3ac14b94d08c2bb53e954801c0325dac79c5b2b21157fa7763e0c561d46773baa37253f1a526242
+  languageName: node
+  linkType: hard
+
 "@dnsquery/dns-packet@npm:^6.1.1":
   version: 6.1.1
   resolution: "@dnsquery/dns-packet@npm:6.1.1"
@@ -4091,6 +4098,44 @@ __metadata:
   languageName: node
   linkType: hard
 
+"boneyard-js@npm:1.10.0":
+  version: 1.10.0
+  resolution: "boneyard-js@npm:1.10.0"
+  dependencies:
+    "@chenglou/pretext": "npm:^0.0.5"
+    playwright: "npm:^1.58.2"
+  peerDependencies:
+    "@angular/core": ">=14"
+    preact: ">=10"
+    react: ">=18"
+    react-native: ">=0.71"
+    svelte: ">=5.29"
+    vite: ">=5"
+    vue: ">=3"
+  dependenciesMeta:
+    "@chenglou/pretext":
+      optional: true
+  peerDependenciesMeta:
+    "@angular/core":
+      optional: true
+    preact:
+      optional: true
+    react:
+      optional: true
+    react-native:
+      optional: true
+    svelte:
+      optional: true
+    vite:
+      optional: true
+    vue:
+      optional: true
+  bin:
+    boneyard-js: bin/cli.js
+  checksum: 10c0/863fac6e00dadac646a927fbec96d429f2d35a807ac18e022f26a1f2e074866aa3053d8df712a4dcc4fc15d6b90d627a280bd7f030a76ece4e6c991bed82c2f0
+  languageName: node
+  linkType: hard
+
 "boolbase@npm:^1.0.0":
   version: 1.0.0
   resolution: "boolbase@npm:1.0.0"
@@ -6832,6 +6877,7 @@ __metadata:
     "@wllama/wllama-compat": "npm:4.0.0"
     agentation: "npm:3.1.2"
     assert: "npm:2.1.0"
+    boneyard-js: "npm:1.10.0"
     buffer: "npm:6.0.3"
     cborg: "npm:4.5.8"
     cross-spawn: "npm:7.0.6"
@@ -7970,6 +8016,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"playwright-core@npm:1.65.2":
+  version: 1.65.2
+  resolution: "playwright-core@npm:1.65.2"
+  bin:
+    playwright-core: cli.js
+  checksum: 10c0/046623f10fcc617d85c363e0d5279bac2dba6929fe168c9ef468ca9a19acded9bb9dcb3281750820446ca2c247d89bcb224e2e6fc522187079d177e0ecf94fef
+  languageName: node
+  linkType: hard
+
 "playwright-core@npm:^1.62.1":
   version: 1.65.0
   resolution: "playwright-core@npm:1.65.0"
@@ -7987,6 +8042,17 @@ __metadata:
   bin:
     playwright: cli.js
   checksum: 10c0/1ccbc03284b7fe6855c5d8354484e0a20657df5405b0b30419662a4e4736c653bbac1f631d3b7e2b574467b5a7e18fba1cf88aa05289317cac8e089b9691cf77
+  languageName: node
+  linkType: hard
+
+"playwright@npm:^1.58.2":
+  version: 1.65.2
+  resolution: "playwright@npm:1.65.2"
+  dependencies:
+    playwright-core: "npm:1.65.2"
+  bin:
+    playwright: cli.js
+  checksum: 10c0/ba310775eafdc811a7c9c86c30eb058b3b062d6748618ebcef195d84ceb74dd7e4816f7162b7b61a06467d185f8d3ee144895fc9f28e30104c671d0b996954f4
   languageName: node
   linkType: hard
 

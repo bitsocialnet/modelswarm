@@ -33,6 +33,7 @@
     "@wllama/wllama": "4.0.0",
     "@wllama/wllama-compat": "4.0.0",
     "assert": "2.1.0",
+    "boneyard-js": "1.10.0",
     "buffer": "6.0.3",
     "cborg": "4.5.8",
     "events": "3.3.0",

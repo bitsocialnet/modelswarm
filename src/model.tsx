@@ -1,4 +1,4 @@
-import { Suspense, use, useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { Topbar } from './components/topbar/topbar';
 import { Footer } from './sections/footer';
 import { ArrowRightIcon, DownloadIcon } from './components/icons/icons';
@@ -10,6 +10,8 @@ import { DesktopRun } from './components/desktop/desktop-run';
 import { openFaceListing } from './lib/model-sources';
 import { useSearchParams } from 'react-router-dom';
 import { catalogueSearch, catalogueSnapshot, findImport, formatBytes, formatLicense, formatSeeders, isTrackerlessMagnet, type Model } from './data/catalogue';
+import { SuspenseBones } from './components/bones/bones';
+import modelPage from './bones/model-page.bones.json';
 import styles from './model-page.module.css';
 
 export default function ModelPage() {
@@ -17,9 +19,9 @@ export default function ModelPage() {
     <>
       <Topbar current='models' />
       <main className={`wrap ${styles.main}`} id='main'>
-        <Suspense fallback={<p className={styles.status}>Loading the index…</p>}>
+        <SuspenseBones name='model-page' bones={modelPage} label='Loading the model…'>
           <Loaded />
-        </Suspense>
+        </SuspenseBones>
       </main>
       <Footer />
     </>
