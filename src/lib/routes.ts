@@ -10,5 +10,7 @@ export function legacyRoute({ pathname, search, hash }: Pick<URL, 'pathname' | '
   const route = Object.hasOwn(legacy, filename) ? legacy[filename] : undefined;
   if (route) return './index.html#' + route + search + hash;
   if (hash === '#faq') return '#/how#faq';
+  // Link formatters may escape the second #. Never decode a literal %23 in search data.
+  if (/^#\/(?:release|how)%23[a-z][a-z0-9-]*$/.test(hash)) return hash.replace('%23', '#');
   return null;
 }

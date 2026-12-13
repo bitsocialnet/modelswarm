@@ -2,6 +2,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { legacyRoute } from '../../src/lib/routes.ts';
 
+test('shared links can encode the section separator without changing the mirror URL', () => {
+  const url = new URL('https://modelswarm.org/#/release%23run-reports');
+  assert.equal(legacyRoute(url), '#/release#run-reports');
+  const mirror = new URL('https://gateway.example/ipfs/CID/?from=share#/how%23mirrors');
+  const next = new URL(legacyRoute(mirror)!, mirror);
+  assert.equal(next.href, 'https://gateway.example/ipfs/CID/?from=share#/how#mirrors');
+  assert.equal(legacyRoute(next), null);
+});
+
+test('leave search terms, already valid anchors and unrelated routes alone', () => {
+  for (const hash of ['#/models?q=C%23', '#/release?file=one%23two', '#/release#run-reports', '#/release%2523run-reports', '#/other%23run-reports']) {
+    assert.equal(legacyRoute(new URL('https://modelswarm.org/' + hash)), null, hash);
+  }
+});
+
 test('legacy links preserve exact model, query and deep section on a nested static copy', () => {
   const url = new URL('https://gateway.example/ipfs/CID/model.html?m=owner%2Fmodel+GGUF&hash=43#source');
   const next = new URL(legacyRoute(url)!, url);
