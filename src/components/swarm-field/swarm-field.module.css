@@ -1,41 +1,95 @@
 .field {
   overflow: hidden;
-  /* The back rows fade into the page like a horizon. */
-  mask-image: linear-gradient(to bottom, transparent, #000 45%);
-  background: linear-gradient(to bottom, var(--bg), var(--console));
+  background: var(--bg);
+  border-bottom: 1px solid var(--rule);
+  line-height: 0;
 }
 
 .field svg {
   display: block;
   width: 100%;
-  height: clamp(9rem, 20vw, 15rem);
+  height: clamp(9.25rem, 18.5vw, 13.75rem);
 }
 
-.far {
-  color: var(--rule);
+.item {
+  cursor: pointer;
 }
 
-.near {
-  color: var(--rule-strong);
+/* Inner wrapper separates CSS hover transforms from the outer SVG placement transform. */
+.inner {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
-.lit {
-  color: var(--faint);
+.knockout {
+  fill: var(--bg);
+  stroke: var(--bg);
+  stroke-width: 340;
+  stroke-linejoin: round;
 }
 
-.lead {
-  color: var(--dim);
-  filter: drop-shadow(0 6px 24px color-mix(in srgb, var(--text) 18%, transparent));
+.piece {
+  stroke-width: 44;
+  stroke-linejoin: round;
+  transition:
+    fill 0.18s ease,
+    stroke 0.18s ease;
+}
+
+.piece[data-layer='0'] {
+  fill: color-mix(in srgb, var(--panel) 45%, var(--bg));
+  stroke: color-mix(in srgb, var(--rule) 85%, var(--rule-strong));
+}
+
+.piece[data-layer='1'] {
+  fill: var(--panel);
+  stroke: color-mix(in srgb, var(--rule) 45%, var(--rule-strong));
+}
+
+.piece[data-layer='2'] {
+  fill: color-mix(in srgb, var(--rule) 45%, var(--panel));
+  stroke: var(--rule-strong);
+}
+
+.piece[data-layer='3'] {
+  fill: color-mix(in srgb, var(--rule) 75%, var(--panel));
+  stroke: color-mix(in srgb, var(--faint) 65%, var(--rule-strong));
+}
+
+.piece[data-layer='4'] {
+  fill: var(--rule);
+  stroke: var(--faint);
+}
+
+.piece[data-state='partial'] {
+  fill: color-mix(in srgb, var(--accent) 8%, var(--bg));
+  stroke: color-mix(in srgb, var(--accent) 55%, var(--faint));
+}
+
+.piece[data-state='verified'] {
+  fill: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  stroke: var(--accent);
+  stroke-width: 54;
+}
+
+.item:hover .piece,
+.item[data-locked='true'] .piece {
+  fill: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  stroke: var(--accent);
+}
+
+.item:hover .piece[data-state='verified'],
+.item[data-locked='true'] .piece[data-state='verified'] {
+  fill: var(--accent);
+  stroke: var(--accent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .lit {
-    animation: twinkle 6s ease-in-out infinite;
+  .inner {
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  @keyframes twinkle {
-    50% {
-      opacity: 0.35;
-    }
+  .item:hover .inner {
+    transform: translateY(-28px) scale(1.06);
   }
 }

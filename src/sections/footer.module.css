@@ -1,7 +1,4 @@
-/* The swarm field fades in from the page above and ends on --console, so the footer body
-   continues on the same surface instead of meeting it at a seam. */
 .footer {
-  background: linear-gradient(to bottom, transparent, var(--console) clamp(9rem, 20vw, 15rem));
   color: var(--dim);
   font-size: 0.8125rem;
   line-height: 1.7;
