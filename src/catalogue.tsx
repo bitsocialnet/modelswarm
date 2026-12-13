@@ -3,7 +3,7 @@ import { Suspense, use, useDeferredValue, useMemo, useRef, useState } from 'reac
 import { Topbar } from './components/topbar/topbar';
 import { Footer } from './sections/footer';
 
-import { DownloadIcon, SeedIcon } from './components/icons/icons';
+import { ArrowRightIcon, DownloadIcon, SeedIcon } from './components/icons/icons';
 import { useSearchParams } from 'react-router-dom';
 import { catalogueSnapshot, demoEntry, formatBytes, formatCount, modelPage, type CommunityFile, type ImportCoverage, type Model } from './data/catalogue';
 import { groupVariants, selectModels } from './data/catalogue-selection';
@@ -13,6 +13,12 @@ import styles from './catalogue.module.css';
 const pageSize = 30;
 const catalogue = catalogueSnapshot();
 
+const START = [
+  { label: 'New to local models?', text: 'Which file to download', href: '#/how#faq' },
+  { label: 'Run one now', text: 'Try Qwen in your browser', href: '#/release' },
+  { label: 'Where files come from', text: 'Direct links and torrents', href: '#/how' },
+];
+
 export default function Catalogue() {
   return (
     <>
@@ -20,10 +26,21 @@ export default function Catalogue() {
       <main id='main'>
         <div className={`wrap ${styles.introWrap}`}>
           <header className={styles.intro}>
-            <div>
+            <div className={styles.introCopy}>
               <h1>Explore models</h1>
-              <p>Pick a size and format, then choose a file or a swarm.</p>
+              <p>Search open-weight AI models by name, format and size. Download a single file directly, or get it with BitTorrent from people who already have it.</p>
             </div>
+            <ul className={styles.introLinks} aria-label='Getting started'>
+              {START.map(({ label, text, href }) => (
+                <li key={href}>
+                  <span>{label}</span>
+                  <a className='link-arrow' href={href}>
+                    {text}
+                    <ArrowRightIcon size={14} />
+                  </a>
+                </li>
+              ))}
+            </ul>
           </header>
         </div>
         <section className={`wrap ${styles.browse}`} aria-labelledby='browse-title'>

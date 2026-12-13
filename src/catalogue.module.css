@@ -3,13 +3,13 @@
   padding-bottom: clamp(2rem, 4vw, 3rem);
 }
 
-/* The same console frame as the home page hero. */
+/* A console frame: the page title on the left, where to start on the right. */
 .intro {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1.5rem 2.5rem;
-  padding: 2.75rem 3rem;
+  gap: 1.75rem 3rem;
+  padding: 2.5rem 3rem;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
   background: radial-gradient(50rem 24rem at 90% -20%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%), var(--console);
@@ -28,16 +28,37 @@
   color: var(--dim);
 }
 
+.introCopy {
+  min-width: 0;
+}
+
 .introLinks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem 1.5rem;
-  margin-bottom: 0.2rem;
+  flex: none;
+  width: min(100%, 19rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.introLinks li {
+  display: grid;
+  gap: 0.1rem;
+  padding-block: 0.7rem;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.introLinks span {
   color: var(--dim);
+  font-size: 0.75rem;
+}
+
+.introLinks a {
+  justify-self: start;
 }
 
 .introLinks a:hover {
-  color: var(--text);
+  color: var(--accent);
 }
 
 .browse {
@@ -273,9 +294,12 @@
 
 @media (max-width: 57rem) {
   .intro {
-    align-items: flex-start;
+    align-items: stretch;
     flex-direction: column;
     padding: 2rem 1.5rem;
+  }
+  .introLinks {
+    width: 100%;
   }
   .filters {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -413,9 +437,6 @@
 }
 .reset:hover {
   color: var(--text);
-}
-.intro {
-  padding-block: 2.25rem 1rem;
 }
 .browse {
   padding-top: 1rem;
