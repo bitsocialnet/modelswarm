@@ -13,6 +13,8 @@ import type { ComposerMode, DiscussionChallengeForm } from './discussion-compose
 import { encodeRunReport, readLocalRun, readRunReport } from '../../lib/run-report';
 import type { RunReportFile, RunReportInput } from '../../lib/run-report';
 import { runReportDraft } from './run-report-form';
+import { Bones } from '../bones/bones';
+import releaseReports from '../../bones/release-reports.bones.json';
 import styles from './discussion.module.css';
 
 type ReleaseIdentity = Pick<DiscussionTarget, 'publisher' | 'releaseCid'> & { reportFile: RunReportFile };
@@ -56,11 +58,9 @@ function ReleaseThread({ publisher, releaseCid, reportFile }: ReleaseIdentity) {
           The saved discussion could not be opened. Try reloading this page.
         </p>
       ) : null}
-      {snapshots === null ? (
-        <p role='status'>Loading reports…</p>
-      ) : (
-        <DiscussionWorkspace publisher={publisher} releaseCid={releaseCid} reportFile={reportFile} snapshots={snapshots} />
-      )}
+      <Bones name='release-reports' bones={releaseReports} loading={snapshots === null} label='Loading reports…'>
+        {snapshots && <DiscussionWorkspace publisher={publisher} releaseCid={releaseCid} reportFile={reportFile} snapshots={snapshots} />}
+      </Bones>
     </section>
   );
 }

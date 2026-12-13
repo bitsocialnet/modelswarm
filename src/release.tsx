@@ -12,6 +12,8 @@ import { SideBox } from './components/side-box/side-box';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import release from './data/demo-release.json';
 import run from './data/qwen-llama-run.json';
+import { Bones } from './components/bones/bones';
+import releaseHead from './bones/release-head.bones.json';
 import styles from './model-page.module.css';
 
 const reportFile = { path: release.weights.path, sha256: release.weights.sha256, pieces_root: demoModel.piecesRoot, quantization: demoModel.quantization };
@@ -55,54 +57,56 @@ export default function Release() {
     <>
       <Topbar current='release' />
       <main className={`wrap ${styles.main}`} id='main'>
-        <header className={styles.intro}>
-          <p className={styles.crumbs}>
-            <a href='#/models'>Models</a>
-            <span aria-hidden='true'>/</span>
-            <a href='#/profile'>{demoModel.publisher}</a>
-          </p>
-          <h1>{demoModel.title}</h1>
-          <p className={styles.description}>{demoModel.description}</p>
-          <ul className={styles.chips} aria-label='Details'>
-            <li className='chip chip-verified'>
-              <CheckIcon size={13} />
-              Signed release
-            </li>
-            <li className='chip'>
-              {demoModel.format} · {demoModel.quantization}
-            </li>
-            <li className='chip'>{demoModel.size}</li>
-            <li className='chip'>{demoModel.license}</li>
-            <li className='chip'>{release.version}</li>
-          </ul>
-
-          <div id='download' className={styles.actions}>
-            {!isDesktop() && (
-              <a className='button button-primary' href='#/release#try'>
-                Try in browser <ArrowRightIcon size={14} />
-              </a>
-            )}
-            {!isDesktop() && (
-              <a className='button' href={demoModel.https}>
-                <DownloadIcon size={16} />
-                Download GGUF · {demoModel.size}
-              </a>
-            )}
-            {!isDesktop() && (
-              <a className='button' href={demoModel.torrent} download>
-                Download .torrent
-              </a>
-            )}
-            <a className='link-arrow' href='#/release#run-reports'>
-              Run reports <ArrowRightIcon size={14} />
-            </a>
-          </div>
-          {!isDesktop() && (
-            <p className={styles.downloadHelp}>
-              Direct download from Hugging Face. The torrent needs a BitTorrent v2 client such as qBittorrent. <a href='#/release#run'>How to run it</a>
+        <Bones name='release-head' bones={releaseHead} loading={false} label='Opening the release…'>
+          <header className={styles.intro}>
+            <p className={styles.crumbs}>
+              <a href='#/models'>Models</a>
+              <span aria-hidden='true'>/</span>
+              <a href='#/profile'>{demoModel.publisher}</a>
             </p>
-          )}
-        </header>
+            <h1>{demoModel.title}</h1>
+            <p className={styles.description}>{demoModel.description}</p>
+            <ul className={styles.chips} aria-label='Details'>
+              <li className='chip chip-verified'>
+                <CheckIcon size={13} />
+                Signed release
+              </li>
+              <li className='chip'>
+                {demoModel.format} · {demoModel.quantization}
+              </li>
+              <li className='chip'>{demoModel.size}</li>
+              <li className='chip'>{demoModel.license}</li>
+              <li className='chip'>{release.version}</li>
+            </ul>
+
+            <div id='download' className={styles.actions}>
+              {!isDesktop() && (
+                <a className='button button-primary' href='#/release#try'>
+                  Try in browser <ArrowRightIcon size={14} />
+                </a>
+              )}
+              {!isDesktop() && (
+                <a className='button' href={demoModel.https}>
+                  <DownloadIcon size={16} />
+                  Download GGUF · {demoModel.size}
+                </a>
+              )}
+              {!isDesktop() && (
+                <a className='button' href={demoModel.torrent} download>
+                  Download .torrent
+                </a>
+              )}
+              <a className='link-arrow' href='#/release#run-reports'>
+                Run reports <ArrowRightIcon size={14} />
+              </a>
+            </div>
+            {!isDesktop() && (
+              <p className={styles.downloadHelp}>
+                Direct download from Hugging Face. The torrent needs a BitTorrent v2 client such as qBittorrent. <a href='#/release#run'>How to run it</a>
+              </p>
+            )}
+          </header>
+        </Bones>
         <div className={styles.layout}>
           <div className={styles.primary}>
             {isDesktop() ? (

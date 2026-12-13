@@ -1,0 +1,37 @@
+/* boneyard positions each bone and sets its colour (--rule) inline; this only adds the pulse. */
+.bone {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bone {
+    animation: none;
+  }
+}
+
+/* The block padding of the pages whose <main> is itself the .wrap (model-page and profile modules). */
+.page {
+  padding-top: 2rem;
+}
+
+@media (max-width: 40rem) {
+  .page {
+    padding-top: 1rem;
+  }
+}
+
+/* Only during \`boneyard-js build\`: see the capture note in bones.tsx. Hidden icons keep their space. */
+:global(html[data-bone-capture]) :is(:global(.button), :global(.chip), :global(.link-arrow)) svg {
+  visibility: hidden;
+}
+
+/* Chrome still reports sizes for the content of a closed <details>, so it would be captured as bones. */
+:global(html[data-bone-capture]) details:not([open]) > :not(summary) {
+  display: none;
+}

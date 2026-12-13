@@ -4,6 +4,9 @@ import { catalogueSnapshot, formatBytes, formatCount, formatLicense, formatSeede
 import { ArrowRightIcon, DownloadIcon } from '../components/icons/icons';
 import { SeederCells } from '../components/seeder-cells/seeder-cells';
 import { SideBox } from '../components/side-box/side-box';
+import { Bones, SuspenseBones } from '../components/bones/bones';
+import homeModels from '../bones/home-models.bones.json';
+import homeSide from '../bones/home-side.bones.json';
 import styles from './shelf.module.css';
 
 const SHOWN = 8;
@@ -30,9 +33,9 @@ export function Shelf() {
         </Suspense>
       </section>
       {/* Holds the side column while the index loads; NeedsSeeders renders the aside only when it has models to list. */}
-      <Suspense fallback={<div className={styles.side} aria-hidden='true' />}>
+      <SuspenseBones name='home-side' bones={homeSide} label='Loading models that need seeders…' className={styles.side}>
         <NeedsSeeders />
-      </Suspense>
+      </SuspenseBones>
     </div>
   );
 }
@@ -71,41 +74,43 @@ function List({ models, total, observedAt, loading, failed }: ListProps) {
               ? 'Pick a quantization and download just the file you need.'
               : `Seeder snapshots · OpenFace ${curated ?? ''} · Pirate Face ${observedAt?.slice(0, 10) ?? ''}`}
       </p>
-      <ol className={styles.rows}>
-        {shown.map((model, i) => (
-          <li key={model.id} className={styles.row}>
-            <span className={styles.rank}>{i + 1}</span>
-            <div className={styles.name}>
-              <a href={modelPage(model) ?? undefined}>
-                <RepoName name={model.name} />
-              </a>
-              <p>
-                {model.format} · {formatBytes(model.file?.bytes ?? model.bytes)} · {formatLicense(model.license)}
-              </p>
-            </div>
-            {model.file ? (
-              <span className={styles.seeders}>
-                Direct download
-                <small>
-                  {1 + (model.otherFiles?.length ?? 0)} {model.otherFiles?.length ? 'files' : 'file'} · {model.pirateFace ? '2 torrents' : '1 torrent'}
-                </small>
-              </span>
-            ) : (
-              <Seeders count={model.seeders} />
-            )}
-            {model.download && (
-              <a
-                className={styles.download}
-                href={model.file || isDesktop() ? (modelPage(model) ?? undefined) : model.download}
-                aria-label={`Download options for ${model.name}`}
-                title={model.file || isDesktop() ? 'Choose a file' : 'Open magnet'}
-              >
-                <DownloadIcon size={16} />
-              </a>
-            )}
-          </li>
-        ))}
-      </ol>
+      <Bones name='home-models' bones={homeModels} loading={Boolean(loading)} label='Loading models…'>
+        <ol className={styles.rows}>
+          {shown.map((model, i) => (
+            <li key={model.id} className={styles.row}>
+              <span className={styles.rank}>{i + 1}</span>
+              <div className={styles.name}>
+                <a href={modelPage(model) ?? undefined}>
+                  <RepoName name={model.name} />
+                </a>
+                <p>
+                  {model.format} · {formatBytes(model.file?.bytes ?? model.bytes)} · {formatLicense(model.license)}
+                </p>
+              </div>
+              {model.file ? (
+                <span className={styles.seeders}>
+                  Direct download
+                  <small>
+                    {1 + (model.otherFiles?.length ?? 0)} {model.otherFiles?.length ? 'files' : 'file'} · {model.pirateFace ? '2 torrents' : '1 torrent'}
+                  </small>
+                </span>
+              ) : (
+                <Seeders count={model.seeders} />
+              )}
+              {model.download && (
+                <a
+                  className={styles.download}
+                  href={model.file || isDesktop() ? (modelPage(model) ?? undefined) : model.download}
+                  aria-label={`Download options for ${model.name}`}
+                  title={model.file || isDesktop() ? 'Choose a file' : 'Open magnet'}
+                >
+                  <DownloadIcon size={16} />
+                </a>
+              )}
+            </li>
+          ))}
+        </ol>
+      </Bones>
       {!loading && (
         <a className={`link-arrow ${styles.all}`} href='#/models'>
           {total ? `Browse all ${formatCount(total)} models` : 'Browse all models'}

@@ -103,10 +103,12 @@ code {
   color: var(--accent);
 }
 
+/* Inline only: components add their own block padding next to .wrap, and route chunks can load
+   their CSS before this file, so a shorthand here would reset it in production builds. */
 .wrap {
   max-width: var(--page);
-  margin: 0 auto;
-  padding: 0 var(--gutter);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
 }
 
 .skip {

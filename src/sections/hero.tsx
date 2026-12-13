@@ -19,10 +19,9 @@ export function Hero() {
       <div className={`wrap ${styles.grid}`}>
         <div className={styles.copy}>
           <h1 id='hero-title' className={styles.title}>
-            Find a model for <br />
-            your machine.
+            Find, discuss and download <span className={styles.nowrap}>open-weight</span> AI models, peer to peer
           </h1>
-          <p className={styles.lede}>Explore open-weight AI models. See what worked for other people and get the same file directly or from a BitTorrent swarm.</p>
+          <p className={styles.lede}>See what worked for other people, then get the same file directly or from a BitTorrent swarm.</p>
         </div>
         <ModelSearch id='hero-search' size='large' placeholder='Search models' className={styles.search} />
         <nav className={styles.quick} aria-label='Quick searches'>

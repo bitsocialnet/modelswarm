@@ -4,6 +4,7 @@ import { Topbar } from './components/topbar/topbar';
 import { Hero } from './sections/hero';
 import { Shelf } from './sections/shelf';
 import { Footer } from './sections/footer';
+import { RouteBones } from './components/bones/route-bones';
 
 const Catalogue = lazy(() => import('./catalogue'));
 const ModelPage = lazy(() => import('./model'));
@@ -104,13 +105,7 @@ export function App() {
   const { pathname } = useLocation();
   return (
     <RouteBoundary key={pathname}>
-      <Suspense
-        fallback={
-          <p role='status' className='wrap'>
-            Opening ModelSwarm…
-          </p>
-        }
-      >
+      <Suspense fallback={<RouteBones />}>
         <a
           className='skip'
           href='#main'
