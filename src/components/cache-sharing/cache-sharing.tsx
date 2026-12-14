@@ -13,7 +13,7 @@ function Match({ match }: { match: CacheMatch }) {
         {match.name}
         {match.observedAt && isEndangered(match.seeders) && (
           <span className={styles.hint}>
-            Endangered swarm · {formatSeeders(match.seeders)} on OpenFace · {match.observedAt}
+            Endangered swarm · {formatSeeders(match.seeders)} on OpenFace · <time>{match.observedAt}</time>
           </span>
         )}
       </span>
@@ -29,8 +29,8 @@ function Preservation({ storageGiB }: { storageGiB: number }) {
   return (
     <div>
       <p>
-        Download up to {storageGiB} GiB from Hugging Face over HTTPS this session. ModelSwarm verifies each SHA-256 before sharing. These OpenFace archives had fewer than
-        three seeders on {observedAt}. Counts may have changed.
+        Download up to <span className={styles.data}>{storageGiB} GiB</span> from Hugging Face over HTTPS this session. ModelSwarm verifies each SHA-256 before sharing.
+        These OpenFace archives had fewer than three seeders on <time>{observedAt}</time>. Counts may have changed.
       </p>
       <details>
         <summary>{candidates.length} eligible models · fewest seeders first</summary>
@@ -99,7 +99,10 @@ function CacheOptions({ sharing }: { sharing: CacheSharing }) {
         </div>
       </fieldset>
       {automatic ? (
-        <p>Recheck all four caches every minute and share verified matches in compatible swarms while space remains. This includes files you add later.</p>
+        <p>
+          Check all four caches every minute and share verified matches while space remains, including files you add later.
+          {preserve && ' If a check falls during a download, it waits until that file finishes.'}
+        </p>
       ) : (
         <ManualFiles matches={matches} selected={selected} setIds={setIds} />
       )}
@@ -126,7 +129,7 @@ function CacheOptions({ sharing }: { sharing: CacheSharing }) {
         </label>
         {!automatic && (
           <span role='status' className={tooLarge ? styles.error : undefined}>
-            {formatBytes(size)} selected{tooLarge && ' · Select fewer files or raise the limit.'}
+            <span className={styles.data}>{formatBytes(size)}</span> selected{tooLarge && ' · Select fewer files or raise the limit.'}
           </span>
         )}
       </div>
@@ -174,12 +177,23 @@ function sharingStatus(sharing: CacheSharing) {
     case 'stopping':
       return 'Stopping…';
     case 'on':
-      if (sharing.activity?.fetching) return `Downloading and verifying ${sharing.activity.fetching}…`;
+      if (sharing.activity?.fetching)
+        return (
+          <>
+            Downloading and verifying <span className={styles.data}>{sharing.activity.fetching}</span>…
+          </>
+        );
       if (sharing.activity?.scanning) return 'Checking for new files…';
+      if (sharing.activity?.checking) return 'Verifying file pieces before sharing…';
       if (!sharing.activity?.active.length) return 'Automatic sharing is on. Waiting for matching files that fit the limit.';
       return sharing.selection?.auto ? 'Automatic sharing is on.' : 'Sharing selected files.';
     case 'ready':
-      if (sharing.selection) return `Sharing stopped · ${formatBytes(sharing.uploaded)} uploaded. Scan again to refresh matches.`;
+      if (sharing.selection)
+        return (
+          <>
+            Sharing stopped · <span className={styles.data}>{formatBytes(sharing.uploaded)}</span> uploaded. Scan again to refresh matches.
+          </>
+        );
       return sharing.matches.length ? 'File hashes match the catalogue.' : 'No matching files found. Automatic sharing can check for new files.';
   }
 }
@@ -190,7 +204,7 @@ function Session({ sharing }: { sharing: CacheSharing }) {
   const size = activity.active.reduce((total, match) => total + match.bytes, 0);
   return (
     <div>
-      <p>
+      <p className={styles.data}>
         {formatBytes(uploaded)} uploaded · {selection.uploadMiB} MiB/s total limit
         {!activity.active.length && ` · ${selection.storageGiB} GiB shared file limit`}
         {selection.preserve && ` · ${formatBytes(activity.downloaded)} downloaded of ${selection.storageGiB} GiB`}
@@ -204,7 +218,7 @@ function Session({ sharing }: { sharing: CacheSharing }) {
       )}
       {activity.active.length > 0 && (
         <details open>
-          <summary>
+          <summary className={styles.data}>
             {formatBytes(size)} shared of {selection.storageGiB} GiB · {activity.swarms} {activity.swarms === 1 ? 'swarm' : 'swarms'}
           </summary>
           <ul>

@@ -63,16 +63,23 @@ def match_for(entry, source):
     return match
 
 
+def cache_files(root):
+    # HF snapshots link to blobs. Visit the regular blobs themselves.
+    try:
+        if root.is_dir() and root.resolve() == root:
+            yield from os.fwalk(root, follow_symlinks=False)
+    except (OSError, RuntimeError):
+        # An inaccessible root or a symlink loop must not hide other caches.
+        return
+
+
 def scan(home, records, staging=None, room=None, misses=None):
     if not records:
         return []
     sizes = {entry["bytes"] for entry in records.values()}
     matches = {}
     for source, root in roots(home):
-        # HF snapshots link to blobs. Visit the regular blobs themselves.
-        if not root.is_dir() or root.resolve() != root:
-            continue
-        for _, _, names, directory in os.fwalk(root, follow_symlinks=False):
+        for _, _, names, directory in cache_files(root):
             for name in names:
                 if os.getppid() == 1:
                     raise SystemExit(130)
@@ -144,7 +151,7 @@ def upload_params(raw, files, staging, archive):
     return params
 
 
-def preserve(entry, destination, progress):
+def preserve(entry, destination, progress, *, allow_probe):
     # The same credential-free, DNS-pinned HTTPS transport used for release
     # manifests. Only packaged catalogue fields can select a file or revision.
     if not (re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", entry["repo"])
@@ -153,13 +160,21 @@ def preserve(entry, destination, progress):
         raise ValueError("Expected a pinned GGUF")
     if shutil.disk_usage(destination.parent).free < entry["bytes"] + 256 * MIB:
         raise OSError("Insufficient storage")
-    hub = PublicHub(destination.parent, timeout=3600)
+    hub = PublicHub(destination.parent)
     url = f"{hub.base_url}/{entry['repo']}/resolve/{entry['revision']}/{entry['path']}"
     digest = hashlib.sha256()
     remaining = entry["bytes"]
-    with hub._response(url, time.monotonic() + hub.timeout) as response, destination.open("xb") as output:
-        if hub._content_length(response) not in (None, remaining):
+    # Give large GGUFs time to arrive at 256 KiB/s, with a day-long ceiling.
+    # PublicHub still limits each socket operation to ten seconds.
+    timeout = min(24 * 3600, max(3600, 300 + remaining / (256 * 1024)))
+    with hub._response(url, time.monotonic() + timeout) as response, destination.open("xb") as output:
+        length = hub._content_length(response)
+        if length is not None and (length != remaining or response.chunked):
             raise ValueError("Wrong file size")
+        # Without a length we must have one spare byte to check EOF. Reject
+        # an exact-budget attempt before reading the body in that case.
+        if length is None and not allow_probe:
+            raise ValueError("No allowance for size verification")
         while remaining:
             if os.getppid() == 1:
                 raise SystemExit(130)
@@ -170,6 +185,9 @@ def preserve(entry, destination, progress):
             progress(len(block))
             digest.update(block)
             output.write(block)
+        if length is None and response.read(1):
+            progress(1)
+            raise ValueError("Oversized file")
     if digest.hexdigest() != entry["sha256"]:
         raise ValueError("Digest mismatch")
     validate_file_format(destination, "gguf")
@@ -181,6 +199,7 @@ class Sharing:
         self.staging, self.rate, self.emit = staging, rate, emit
         self.room = self.allowance = budget
         self.active, self.groups, self.handles = {}, {}, {}
+        self.announced = set()
         self.session = None
         self.sources = json.loads((native / "swarm-sources.json").read_text())
         self.uploaded = self.downloaded = self.failed = 0
@@ -217,27 +236,27 @@ class Sharing:
             # When a second quantization arrives in the same torrent, recheck
             # only that swarm with the expanded set of mapped files.
             if archive in self.handles:
+                self.announced.discard(archive)
                 previous = self.handles.pop(archive)
                 self.uploaded += previous.status().total_payload_upload
                 self.session.remove_torrent(previous)
             self.handles[archive] = self.session.add_torrent(params)
 
     def report(self, scanning=False):
-        stats = [handle.status() for handle in self.handles.values()]
-        if any(s.errc.value() or not s.upload_mode or s.total_payload_download for s in stats):
+        stats = {archive: handle.status() for archive, handle in self.handles.items()}
+        if any(s.errc.value() or not s.upload_mode or s.total_payload_download for s in stats.values()):
             raise RuntimeError("Unexpected share state")
-        if any(s.state == lt.torrent_status.downloading for s in stats):
+        if any(s.state == lt.torrent_status.downloading for s in stats.values()):
             raise RuntimeError("Could not verify selected pieces")
-        ready = all(s.state in (lt.torrent_status.finished, lt.torrent_status.seeding) for s in stats)
-        if not ready:
-            self.last = None
-            return
-        if self.last is None or self.last["active"] != list(self.active.values()):
-            for handle in self.handles.values():
-                handle.force_dht_announce()
-        summary = dict(uploaded=self.uploaded + sum(s.total_payload_upload for s in stats),
-                       downloaded=self.downloaded, active=list(self.active.values()),
-                       swarms=len(stats), scanning=scanning, failed=self.failed)
+        ready = {key for key, s in stats.items() if s.state in (lt.torrent_status.finished, lt.torrent_status.seeding)}
+        for key in ready - self.announced:
+            self.handles[key].force_dht_announce()
+        self.announced = ready
+        verified = {entry["sha256"] for key in ready for entry in self.groups[key]}
+        active = [match for key, match in self.active.items() if key in verified]
+        summary = dict(uploaded=self.uploaded + sum(s.total_payload_upload for s in stats.values()),
+                       downloaded=self.downloaded, active=active, checking=len(ready) < len(stats),
+                       swarms=len(ready), scanning=scanning, failed=self.failed)
         if self.fetching:
             summary["fetching"] = self.fetching["path"]
         if summary != self.last:
@@ -250,7 +269,7 @@ class Sharing:
         if time.monotonic() >= self.next_scan and self.room:
             self.report(scanning=True)
             candidates = {key: entry for key, entry in self.records.items()
-                          if key not in self.active and entry is not self.fetching and entry["bytes"] <= self.room}
+                          if key not in self.active and entry["bytes"] <= self.room}
             self.adopt(scan(Path.home(), candidates, self.staging, self.room, self.misses))
             self.next_scan = time.monotonic() + 60
         self.report()
@@ -258,7 +277,8 @@ class Sharing:
     def progress(self, count):
         self.downloaded += count
         if time.monotonic() >= self.next_report:
-            self.check_caches()
+            # Never hash caches while an upstream response is open.
+            self.report()
             self.next_report = time.monotonic() + 1
 
     def rescue(self):
@@ -270,23 +290,21 @@ class Sharing:
                     or type(entry.get("seeders")) is not int or not 0 <= entry["seeders"] < 3):
                 continue
             self.fetching = entry
-            # Reserve space before the transfer. Even a failed attempt spends
-            # the full file allowance and is never retried in this session.
-            self.room -= entry["bytes"]
-            self.allowance -= entry["bytes"]
+            before = self.downloaded
             path = self.staging / digest
             self.report()
             try:
-                preserve(entry, path, self.progress)
+                preserve(entry, path, self.progress, allow_probe=self.allowance > entry["bytes"])
             except (OSError, ValueError, UpstreamError):
                 path.unlink(missing_ok=True)
                 self.failed += 1
             finally:
-                self.room += entry["bytes"]
+                # Charge at least the full file even on failure, plus any excess probe byte.
+                self.allowance -= max(entry["bytes"], self.downloaded - before)
                 self.fetching = None
             if path.exists():
                 self.adopt([match_for(entry, "Hugging Face HTTPS")])
-            self.report()
+            self.check_caches()
 
     def close(self):
         if self.session:

@@ -115,8 +115,21 @@ try {
   await open(smol);
   if (process.env.SMOLLM_FILE) {
     await page.locator('#desktop-prompt').fill('What is the capital of France? Give the city only.');
+    // Capture the actual generating state even on a Mac that answers before Playwright polls.
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('#desktop-prompt:disabled')) return;
+        window.fileLocked = document.querySelector('#weight')?.disabled && !document.querySelector('nav[aria-label="Filter run reports by quantization"] a');
+        observer.disconnect();
+      });
+      observer.observe(document.getElementById('main'), { attributes: true, attributeFilter: ['disabled'], childList: true, subtree: true });
+    });
     await page.getByRole('button', { name: 'Run on this Mac' }).click();
     await page.getByText('Paris', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => window.fileLocked), true);
+    assert.ok(await dropdown.isEnabled());
+    assert.equal(await dropdown.inputValue(), smol.files[0].sha256);
+    await page.getByRole('navigation', { name: 'Filter run reports by quantization' }).waitFor();
     await page.getByRole('link', { name: 'Review run report', exact: true }).click();
     await page.locator('#run-report-hardware').waitFor();
     assert.match(await page.locator('#run-report-runtime').inputValue(), /llama.cpp/);

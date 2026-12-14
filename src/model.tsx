@@ -5,7 +5,7 @@ import { ArrowRightIcon, DownloadIcon } from './components/icons/icons';
 import { SeederCells } from './components/seeder-cells/seeder-cells';
 import { SideBox } from './components/side-box/side-box';
 import { ModelSources } from './components/model-sources/model-sources';
-import { isDesktop } from './lib/desktop';
+import { isDesktop, useDesktopBusy } from './lib/desktop';
 import { isEndangered } from './lib/preservation';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { reportFileFor } from './lib/run-report';
@@ -74,6 +74,7 @@ function NotFound({ name, infohash }: { name: string; infohash: string | null })
 
 function Imported({ model, file, observedAt }: { model: Model; file?: WeightDownload; observedAt?: string }) {
   const navigate = useNavigate();
+  const busy = useDesktopBusy();
   const page = importedModelPage(model, file?.sha256);
   const weights = model.file ? [model.file, ...(model.otherFiles ?? [])] : [];
   const variant = file?.quantization ?? model.variant;
@@ -121,7 +122,7 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
           <>
             <div className={styles.fileChoice}>
               <label htmlFor='weight'>Choose a file</label>
-              <select id='weight' value={file.sha256} onChange={(event) => void navigate(importedModelPage(model, event.target.value).slice(1))}>
+              <select id='weight' disabled={busy} value={file.sha256} onChange={(event) => void navigate(importedModelPage(model, event.target.value).slice(1))}>
                 {weights.map((item) => (
                   <option key={item.sha256} value={item.sha256}>
                     {item.quantization} · {formatBytes(item.bytes)}
@@ -142,7 +143,7 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
           <ReleaseDiscussion
             page={page}
             reportFile={reportFileFor(file)}
-            variants={weights.map((item) => ({ page: importedModelPage(model, item.sha256), label: item.quantization }))}
+            variants={busy ? undefined : weights.map((item) => ({ page: importedModelPage(model, item.sha256), label: item.quantization }))}
           />
         </div>
       )}

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useDesktopState } from '../../lib/desktop';
+import { isBusyPhase, useDesktopState } from '../../lib/desktop';
 import { demoModel } from '../../data/demo-model';
 import type { WeightDownload } from '../../lib/model-sources';
 import { reportFileFor } from '../../lib/run-report';
@@ -26,7 +26,7 @@ export function DesktopRun({ selected, page = '#/release' }: { selected?: Weight
   const [peers, setPeers] = useState(false);
   const [previousRun, setPreviousRun] = useState<number>();
   const showNewAnswer = useRef(false);
-  const busy = phase === 'checking' || phase === 'downloading' || phase === 'pausing' || phase === 'running';
+  const busy = isBusyPhase(phase);
   const cached = phase === 'ready' || phase === 'running';
   const send = window.modelSwarmDesktop?.send;
   const pause = phase === 'downloading' && (

@@ -86,7 +86,7 @@ export class Runner {
         if (request.id !== 'demo' && this.state.phase !== 'ready') return;
         const local = this.state.phase === 'ready';
         if (!local && request.peers && this.cacheWorker && this.state.sharing?.selection) {
-          this.update({ ...this.state, error: 'Stop sharing on the Models page or uncheck BitTorrent to use HTTPS.' });
+          this.change({ error: 'Stop sharing on the Models page or uncheck BitTorrent to use HTTPS.' });
           return;
         }
         this.peerTransfer = !local && request.peers;
@@ -137,11 +137,11 @@ export class Runner {
           this.seeder.kill();
         } else if (request.enabled && !this.seeder && this.state.id === 'demo' && this.state.phase === 'ready') {
           if (this.cacheWorker && this.state.sharing?.selection) {
-            this.update({ ...this.state, error: 'Stop sharing cached files on the Models page before seeding Qwen here.' });
+            this.change({ error: 'Stop sharing cached files on the Models page before seeding Qwen here.' });
             return;
           }
           this.seedError = undefined;
-          this.change({ seed: 'starting', uploaded: 0 });
+          this.change({ seed: 'starting', uploaded: 0, error: undefined });
           this.start('seed');
         }
     }
@@ -244,8 +244,8 @@ export class Runner {
         case 'shared': {
           const { sharing } = this.state;
           if (operation !== 'share-cache' || !sharing || sharing.phase === 'stopping') break;
-          const { uploaded, active, swarms, fetching, failed, downloaded, scanning } = update;
-          const activity = { active, swarms, fetching, failed, downloaded, scanning };
+          const { uploaded, active, swarms, fetching, failed, downloaded, scanning, checking } = update;
+          const activity = { active, swarms, fetching, failed, downloaded, scanning, checking };
           this.change({ sharing: { ...sharing, phase: 'on', uploaded, activity } });
           break;
         }

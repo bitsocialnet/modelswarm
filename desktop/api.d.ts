@@ -16,6 +16,7 @@ export type CacheActivity = {
   failed: number;
   downloaded: number;
   scanning: boolean;
+  checking: boolean;
 };
 export type CacheSharing = {
   phase: 'scanning' | 'ready' | 'checking' | 'on' | 'stopping' | 'failed';

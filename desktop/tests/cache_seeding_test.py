@@ -10,7 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 NATIVE = ROOT / "desktop/build/ModelSwarm-darwin-arm64/ModelSwarm.app/Contents/Resources/native"
@@ -99,6 +99,25 @@ class CacheSeeding(unittest.TestCase):
         (self.hf / "blob").write_bytes(b"after")
         self.assertEqual((staging / record(b"first")["sha256"]).read_bytes(), b"first")
 
+    def test_scan_skips_unreadable_root(self):
+        entry = record(b"other")
+        (self.lm / "model.gguf").write_bytes(b"other")
+        first = cache.roots(self.home)[0][1]
+        for owner, method in ((Path, "is_dir"), (Path, "resolve"), (cache.os, "fwalk")):
+            original = getattr(owner, method)
+
+            def deny_first(root, *args, **kwargs):
+                if root == first:
+                    raise PermissionError()
+                return original(root, *args, **kwargs)
+
+            with self.subTest(method=method), patch.object(owner, method, deny_first), \
+                    patch.object(lt, "session") as network, patch.object(cache, "PublicHub") as hub:
+                matches = cache.scan(self.home, {entry["sha256"]: entry})
+                self.assertEqual(matches, [cache.match_for(entry, "LM Studio")])
+                network.assert_not_called()
+                hub.assert_not_called()
+
     def test_recheck_before_network(self):
         demo, _, selected, payload, _ = archive_fixture(self.root)
         blob = self.ollama / "sha256-hash"
@@ -129,21 +148,25 @@ class CacheSeeding(unittest.TestCase):
                 cache.share(self.root, self.working, {}, request, None)
             scan.assert_not_called()
 
-    def fixture_hub(self, body, stall=None):
+    def fixture_hub(self, body, stall=None, *, send_length=True):
         calls = []
 
         class Fixture(BaseHTTPRequestHandler):
             def do_GET(self):
                 calls.append(self.path)
                 self.send_response(200)
-                self.send_header("Content-Length", str(len(body)))
+                if send_length:
+                    self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 if stall:
-                    self.wfile.write(body[:MIB])
+                    self.wfile.write(body[:MIB] if send_length else body)
                     stall[0].set()
                     stall[1].wait(10)
                 else:
-                    self.wfile.write(body)
+                    try:
+                        self.wfile.write(body)
+                    except ConnectionError:
+                        pass  # The worker may reject a response at its headers.
 
             def log_message(self, *_):
                 pass
@@ -187,7 +210,7 @@ class CacheSeeding(unittest.TestCase):
         now = [0]
 
         def observe(event, **status):
-            if not status["scanning"]:
+            if not status["scanning"] and not status["checking"]:
                 statuses.append(status)
 
         def step(_):
@@ -264,10 +287,127 @@ class CacheSeeding(unittest.TestCase):
         self.assertEqual(sharing.allowance, 0)
         self.assertEqual(list(self.working.iterdir()), [])
 
+    def test_preserve_scales_deadline_for_large_files(self):
+        demo, _, selected, _, _ = archive_fixture(self.root)
+        entry = cache.catalogue(self.root, demo)[selected["sha256"]]
+        with patch.object(cache.shutil, "disk_usage") as usage, patch.object(cache, "time") as clock, \
+                patch.object(cache.PublicHub, "_response", side_effect=TimeoutError) as request:
+            usage.return_value.free = 1024 ** 4
+            clock.monotonic.return_value = 123
+            for size in (entry["bytes"], 22_134_528_992, 100 * 1024 * MIB):
+                with self.assertRaises(TimeoutError):
+                    cache.preserve(dict(entry, bytes=size), self.working, None, allow_probe=True)
+                duration = request.call_args.args[1] - clock.monotonic()
+                self.assertGreaterEqual(duration, 3600)
+                self.assertLessEqual(duration, 24 * 3600)
+                if size == 22_134_528_992:
+                    self.assertGreater(duration, size * 8 / 5_000_000)  # 5 Mbps
+
+    def test_preserve_framed_exact_budget(self):
+        demo, _, selected, payload, _ = archive_fixture(self.root)
+        self.fixture_hub(payload)
+        self.working.mkdir()
+        records = cache.catalogue(self.root, demo)
+        sharing = cache.Sharing(self.root, demo, records, self.working, 1, len(payload), Mock())
+        with patch.object(sharing, "adopt") as adopt, patch.object(lt, "session", side_effect=AssertionError):
+            sharing.rescue()
+        adopt.assert_called_with([cache.match_for(records[selected["sha256"]], "Hugging Face HTTPS")])
+        self.assertEqual((self.working / selected["sha256"]).read_bytes(), payload)
+        self.assertEqual(sharing.allowance, 0)
+        self.assertEqual(sharing.failed, 0)
+
+    def test_preserve_unframed_size_and_budget(self):
+        demo, _, selected, payload, _ = archive_fixture(self.root)
+        calls, _ = self.fixture_hub(payload + b"unexpected trailing data", send_length=False)
+        records = cache.catalogue(self.root, demo)
+        for spare in (0, 1):
+            with self.subTest(spare=spare):
+                staging = self.root / f"test-{spare}"
+                staging.mkdir()
+                budget = len(payload) + spare
+                sharing = cache.Sharing(self.root, demo, records, staging, 1, budget, Mock())
+                with patch.object(lt, "session", side_effect=AssertionError):
+                    sharing.rescue()
+                self.assertFalse(sharing.active)
+                self.assertEqual(sharing.failed, 1)
+                self.assertEqual(sharing.downloaded, budget if spare else 0)
+                self.assertEqual(sharing.allowance, 0)
+                self.assertEqual(sharing.room, budget)
+                self.assertEqual(list(staging.iterdir()), [])
+        self.assertEqual(len(calls), 2)
+
+    def test_scan_due_during_fetch_runs_after_response(self):
+        demo, _, selected, payload, _ = archive_fixture(self.root)
+        entry = cache.catalogue(self.root, demo)[selected["sha256"]]
+        second = dict(entry, sha256="a" * 64, path="second.gguf")
+        records = {item["sha256"]: item for item in (entry, second)}
+        sharing = cache.Sharing(self.root, demo, records, self.working, 1, len(payload) * 3, Mock())
+        sharing.sources["scarce"].append(second["sha256"])
+        events = []
+
+        def fetch(item, destination, progress, **kwargs):
+            events.append(item["path"])
+            sharing.next_scan = 0
+            progress(1)
+            events.append("closed")
+            raise ValueError("test transfer failed")
+
+        def scan(*args):
+            events.append("scan")
+            return []
+
+        with patch.object(cache, "preserve", fetch), patch.object(cache, "scan", scan):
+            sharing.rescue()
+        self.assertEqual(events, ["scan", "model.gguf", "closed", "scan", "second.gguf", "closed", "scan"])
+
+    def test_progress_and_announces_during_piece_checks(self):
+        demo, _, selected, payload, _ = archive_fixture(self.root)
+        reports = []
+        sharing = cache.Sharing(self.root, demo, {}, self.working, 1, len(payload), lambda _, **s: reports.append(s))
+        first, second = Mock(), Mock()
+        for handle in (first, second):
+            status = handle.status.return_value
+            status.errc.value.return_value = status.total_payload_download = status.total_payload_upload = 0
+            status.upload_mode = True
+            status.state = lt.torrent_status.checking_files
+        other = record(b"another")
+        sharing.handles = {"one": first, "two": second}
+        sharing.groups = {"one": [selected], "two": [selected, other]}
+        sharing.active = {item["sha256"]: cache.match_for(item, "LM Studio") for item in (selected, other)}
+        sharing.report(scanning=True)
+        self.assertEqual(len(reports), 1)
+        self.assertTrue(reports[-1]["scanning"])
+        self.assertTrue(reports[-1]["checking"])
+        self.assertEqual(reports[-1]["active"], [])
+        first.status.return_value.state = lt.torrent_status.finished
+        sharing.fetching = {"path": "in-progress.gguf"}
+        sharing.progress(17)
+        self.assertEqual(reports[-1]["fetching"], "in-progress.gguf")
+        self.assertEqual(reports[-1]["downloaded"], 17)
+        self.assertEqual(reports[-1]["swarms"], 1)
+        self.assertEqual([item["id"] for item in reports[-1]["active"]], [selected["sha256"]])
+        first.force_dht_announce.assert_called_once()
+        second.force_dht_announce.assert_not_called()
+        second.status.return_value.state = lt.torrent_status.seeding
+        sharing.fetching = None
+        sharing.report()
+        sharing.report()
+        self.assertFalse(reports[-1]["checking"])
+        self.assertEqual(reports[-1]["swarms"], 2)
+        self.assertEqual(reports[-1]["active"], list(sharing.active.values()))
+        first.force_dht_announce.assert_called_once()
+        second.force_dht_announce.assert_called_once()
+
     def test_stop_during_fetch(self):
+        self.stop_during_fetch(send_length=True)
+
+    def test_stop_during_eof_probe(self):
+        self.stop_during_fetch(send_length=False)
+
+    def stop_during_fetch(self, send_length):
         demo, _, _, payload, _ = archive_fixture(self.root)
         started, release = threading.Event(), threading.Event()
-        _, url = self.fixture_hub(payload, (started, release))
+        _, url = self.fixture_hub(payload, (started, release), send_length=send_length)
         script = """
 import json,signal,sys
 from pathlib import Path
@@ -288,9 +428,10 @@ with patch.object(Path, "home", return_value=root/"home"), patch.object(cache.lt
             try:
                 self.assertTrue(started.wait(5))
                 deadline = time.monotonic() + 3
-                while not list(self.working.glob("share-*/*")) and time.monotonic() < deadline:
+                expected = MIB if send_length else len(payload)
+                while not any(p.stat().st_size == expected for p in self.working.glob("share-*/*")):
+                    self.assertLess(time.monotonic(), deadline)
                     time.sleep(0.01)
-                self.assertTrue(list(self.working.glob("share-*/*")))
                 child.terminate()
                 _, errors = child.communicate(timeout=3)
                 self.assertEqual(child.returncode, 130, errors)
@@ -311,7 +452,7 @@ with patch.object(Path, "home", return_value=root/"home"), patch.object(cache.lt
         blob = self.ollama / "cached-weight"
         if preserve:
             raw = self.alternate(raw, selected)
-            calls, _ = self.fixture_hub(payload)
+            calls, _ = self.fixture_hub(payload, send_length=False)
         else:
             blob.write_bytes(payload)
         settings = session_settings(False, 0)
@@ -328,8 +469,9 @@ with patch.object(Path, "home", return_value=root/"home"), patch.object(cache.lt
 
         def observe(event, uploaded, **status):
             self.assertEqual(event, "shared")
-            if not status["active"]:
+            if status["checking"] or not status["active"]:
                 return
+            self.assertEqual(status["swarms"], 2 if preserve else 1)
             self.assertEqual(status["active"][0]["id"], selected["sha256"])
             self.assertEqual(status["active"][0]["seeders"], 1)
             self.assertEqual(status["downloaded"], len(payload) if preserve else 0)

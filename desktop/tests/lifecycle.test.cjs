@@ -20,6 +20,7 @@ const {existsSync, readFileSync}=require('node:fs');
 const match={id:'a'.repeat(64),name:'test.gguf',bytes:2**31,source:'Ollama',license:'mit',seeders:0,observedAt:'2026-12-12'};
 if(op==='status') console.log(JSON.stringify({event:'status',phase:existsSync('idle')?'idle':'ready'}));
 if(op==='swarm') setInterval(()=>{},50);
+if(op==='pull') console.log(JSON.stringify({event:'status',phase:'ready'}));
 if(op==='scan-cache') {
   if(existsSync('fail-scan')) process.exit(1);
   console.log(JSON.stringify({event:'matches',matches:existsSync('empty-cache')?[]:[match]}));
@@ -29,9 +30,9 @@ if(op==='share-cache') {
   if(req.uploadMiB!==2||req.storageGiB!==4) process.exit(1);
   if(req.auto ? req.ids.length||typeof req.preserve!=='boolean' : req.ids[0]!==match.id||req.preserve) process.exit(1);
   process.once('SIGTERM',()=>{log('sharing-stopped');process.exit(0)});
-  const report=update=>console.log(JSON.stringify({event:'shared',uploaded:100,active:[match],swarms:2,failed:0,downloaded:0,scanning:false,...update}));
+  const report=update=>console.log(JSON.stringify({event:'shared',uploaded:100,active:[match],swarms:2,failed:0,downloaded:0,scanning:false,checking:false,...update}));
   if(req.auto) {
-    report({active:[],swarms:0,scanning:true,...(req.preserve && {fetching:match.name,downloaded:256})});
+    report({active:[],swarms:0,...(req.preserve ? {checking:true,fetching:match.name,downloaded:256} : {scanning:true})});
     const scan=setInterval(()=>{
       if(!existsSync('next-scan'))return;
       clearInterval(scan);
@@ -171,12 +172,16 @@ test('preservation needs a separate opt-in and reports progress until stopped or
     runner.dispatch(request);
     await until(() => sharing().phase === 'on');
     assert.equal(sharing().selection.preserve, true);
+    assert.equal(sharing().activity.checking, true);
+    assert.equal(sharing().activity.active.length, 0);
     assert.equal(sharing().activity.fetching, 'test.gguf');
     assert.equal(sharing().activity.downloaded, 256);
     writeFileSync(join(dir, 'next-scan'), '');
     await until(() => sharing().activity.failed === 1);
     assert.equal(sharing().activity.fetching, undefined);
     assert.equal(sharing().activity.downloaded, 512);
+    assert.equal(sharing().activity.checking, false);
+    assert.equal(sharing().activity.active.length, 1);
     runner.dispatch({ action: 'stop-cache' });
     await until(() => sharing().phase === 'ready');
     assert.equal(sharing().selection.preserve, undefined);
@@ -211,4 +216,31 @@ test('Qwen and automatic sharing cannot start competing peer sessions outside th
     runner.dispatch(request);
     assert.match(current().error, /Stop sharing/);
     assert.equal(current().phase, 'paused');
+    writeFileSync(join(dir, 'next-scan'), '');
+    await until(() => !current().sharing.activity.scanning);
+    assert.match(current().error, /Stop sharing/);
+    runner.dispatch({ ...request, peers: false });
+    assert.equal(current().error, undefined);
+    await until(() => current().phase === 'ready');
+  }));
+
+test('the Qwen seed conflict survives cache updates and clears on a successful retry', () =>
+  withSeed(async ({ runner, dir, until, current }) => {
+    runner.dispatch({ action: 'seed', enabled: false });
+    await until(() => current().seed === 'off');
+    runner.dispatch({ action: 'scan-cache' });
+    await until(() => current().sharing.phase === 'ready');
+    runner.dispatch(automatic);
+    await until(() => current().sharing.phase === 'on');
+    runner.dispatch({ action: 'seed', enabled: true });
+    assert.match(current().error, /Stop sharing/);
+    writeFileSync(join(dir, 'next-scan'), '');
+    await until(() => !current().sharing.activity.scanning);
+    runner.subscribe();
+    assert.match(current().error, /Stop sharing/);
+    runner.dispatch({ action: 'stop-cache' });
+    await until(() => current().sharing.phase === 'ready');
+    runner.dispatch({ action: 'seed', enabled: true });
+    await until(() => current().seed === 'on');
+    assert.equal(current().error, undefined);
   }));
