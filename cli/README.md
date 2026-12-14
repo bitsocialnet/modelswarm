@@ -96,6 +96,34 @@ Consumers can also use the returned snapshot directory directly; a GGUF consumer
 
 The selected cache root's parent path is resolved, so system aliases such as `/tmp` and `/var` can contain a cache. The cache root itself and its internal directories must be real directories; symlinks there, foreign snapshot entries and corrupt existing blobs are rejected. The cache assumes local directories are controlled by the current user, not concurrently writable by an attacker. Staging and cache publication may temporarily require roughly twice the payload size; staging is currently retained for recovery and reuse.
 
+## Pack and exchange a hybrid torrent
+
+`pack` creates one **unsigned** v1+v2 torrent offline using [Pirate Face’s packing specification](https://github.com/pirateface/pirateface_cli/blob/main/docs/PACKING_SPEC.md). It writes a new file outside the source folder. Its JSON includes `infohash_v1`, `infohash_v2`, a tracker-free hybrid magnet and the unpadded byte count. The signed release flow continues to use v0 manifests with one v2-only torrent per nonempty file.
+
+```sh
+cli/.venv/bin/modelswarm pack ./model -o ./model.torrent --name example/model
+cli/.venv/bin/modelswarm seed-torrent ./model.torrent ./model --listen 127.0.0.1:46881
+
+# In a second terminal, after the "seeding" event
+cli/.venv/bin/modelswarm pull-torrent ./model.torrent -o ./received --peer 127.0.0.1:46881
+```
+
+All three commands accept `--expect-v1` (40 lowercase hex characters) and `--expect-v2` (64 lowercase hex characters, without the magnet’s `1220` prefix). Supply either or both from an independent source. A mismatch stops before writing or joining the torrent. Matching hashes identify the exact torrent layout and contents. They cannot authenticate the publisher, establish a license or prove that a model is safe.
+
+### Reproduce an existing swarm
+
+- The torrent root defaults to the directory basename. `--name owner/model` uses `model`. Even one file uses a directory layout. Multiple files are padded individually, including the final file. Choose `--padding indexed` (default, `.pad/1-123`) or `--padding bare` (`.pad/123`) to match the original.
+- The default `--selection staged` omits dotfiles, hidden directories, `__pycache__/`, names starting with `id_rsa` and suffixes `.pem`, `.key`, `.incomplete`, `.lock`, `.part`. `--selection unstaged` includes hidden files and skips the top-level `.pad/`. Alternatively, repeat `--file RELATIVE_PATH` for the exact file list, including paths such as `.gitattributes`. Review that list before sharing anything.
+- Selection retains ModelSwarm’s [portable path and size limits](MANIFEST.md). Unsafe, colliding or reserved paths such as `.git/` fail validation. File links must resolve to regular files within the input tree. Staged selection also rejects links to excluded files. Directory links are refused. Empty directories are ignored. Transfers need at least one nonempty file.
+
+### Exchange on this machine
+
+Both commands require a local `.torrent` and use only TCP on `127.0.0.1`. DHT, local discovery, peer exchange, port mapping, trackers and web seeds are disabled. The seed accepts connections from local processes. With no `--listen` argument it announces a free port in the `seeding` event on stderr. Repeat `--peer` on the receiver for additional loopback peers. The default `--timeout` is 300 seconds for the native session. Stop a ready seed with Ctrl+C.
+
+Supply the directory containing the listed files directly to `seed-torrent`. It copies them into a private temporary directory while checking v1 pieces and v2 roots, so allow room for one extra copy. `pull-torrent` checks both v1 pieces and v2 roots before moving the result into a new output directory under an existing parent. These commands exchange whole torrents, have no resume or cache, and require `--allow-unsafe` for code, pickle or unknown formats. They never run model code.
+
+Existing hybrid metadata may use a different power-of-two piece size, omit the last pad or omit outer piece layers. Transfers preserve its original infohashes and check the resulting files. Repacking with different choices can produce a different swarm.
+
 ## Trust boundary
 
 Manifests are **unsigned** in v0. A local manifest is trusted input; an independently obtained `--manifest-sha256` pins its exact bytes. A digest received from the same untrusted source does not establish publisher identity. Embedded torrent roots and final SHA-256 checks bind downloaded bytes to that manifest. The displayed owner/model and license are declarations, not independently verified claims. [Publisher release URIs](RELEASES.md) authenticate the manifest digest against an explicit signing key; they do not prove upstream organization ownership or model safety.
