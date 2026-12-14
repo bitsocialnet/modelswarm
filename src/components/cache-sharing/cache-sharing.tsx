@@ -34,7 +34,10 @@ function Preservation({ storageGiB }: { storageGiB: number }) {
       </p>
       <details>
         <summary>{candidates.length} eligible models · fewest seeders first</summary>
-        <p>Only the first GGUF from each archive is eligible. Cached matches get space first. A failed download counts against the session limit.</p>
+        <p>
+          Only the first GGUF from each archive is eligible. Matches from the latest scan get space first. The app may still download a file added between scans. A failed
+          download counts against the session limit.
+        </p>
         <ol>
           {candidates.map(({ file, seeders, license }) => (
             <li className={styles.row} key={file.sha256}>
