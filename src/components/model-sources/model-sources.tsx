@@ -1,9 +1,12 @@
 import { formatBytes, formatSeeders, type Model } from '../../data/catalogue';
+import type { WeightDownload } from '../../lib/model-sources';
 import { DownloadIcon } from '../icons/icons';
 import styles from './model-sources.module.css';
 
-export function ModelSources({ model }: { model: Model }) {
-  const { file, pirateFace, sourceObservedAt } = model;
+export function ModelSources({ model, selectedFile }: { model: Model; selectedFile?: WeightDownload }) {
+  const { file, sourceObservedAt } = model;
+  // The Pirate Face archive was checked for the primary GGUF only. Some contain just that file.
+  const pirateFace = !selectedFile || selectedFile.sha256 === file?.sha256 ? model.pirateFace : undefined;
   if (model.kind === 'demo') {
     if (!pirateFace) return null;
     return (
@@ -14,11 +17,12 @@ export function ModelSources({ model }: { model: Model }) {
   }
   if (!file) return null;
   const files = [file, ...(model.otherFiles ?? [])];
+  const selected = selectedFile ?? file;
 
   return (
     <div className={styles.sources}>
-      <a className='button button-primary' href={file.https}>
-        <DownloadIcon /> Download {file.quantization} · {formatBytes(file.bytes)}
+      <a className='button button-primary' href={selected.https}>
+        <DownloadIcon /> Download {selected.quantization} · {formatBytes(selected.bytes)}
       </a>
       <p>
         Single GGUF from Hugging Face.{' '}
@@ -41,7 +45,7 @@ export function ModelSources({ model }: { model: Model }) {
           ))}
         </ul>
         <p>
-          Each magnet opens a torrent. Select <strong>{file.path}</strong> in your client to skip the other files.
+          Each magnet opens a torrent. Select <strong>{selected.path}</strong> in your client to skip the other files.
         </p>
         <ul className={styles.torrents}>
           {pirateFace && (
