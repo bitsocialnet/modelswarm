@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { RunReportFile, RunReportInput } from '../../lib/run-report';
+import { matchesRunReport, type RunReportFile, type RunReportInput } from '../../lib/run-report';
 import styles from './run-report-table.module.css';
 
 export type ReportRow = {
@@ -7,6 +7,7 @@ export type ReportRow = {
   report: RunReportInput;
   /** Where the row comes from: a signed or saved report, or the project's own test. */
   source: string;
+  origin?: 'project' | 'private';
   author?: string;
   cid?: string;
   date?: string;
@@ -43,27 +44,18 @@ function rate(value: number | undefined) {
   return value === undefined ? '—' : `${number.format(value)} tok/s`;
 }
 
-function matchesFilter({ report }: ReportRow, filter: Filter, words: string[]) {
-  if (filter === 'works' && report.verdict !== 'works') return false;
-  if (filter === 'problems' && report.verdict === 'works') return false;
-  const machine = `${report.hardware} ${report.runtime}`.toLowerCase();
-  return words.every((word) => machine.includes(word));
-}
-
 export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled, onAdd, children }: TableProps) {
   const [query, setQuery] = useState('');
+  const [maxPeak, setMaxPeak] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const matching = rows.filter(({ report }) => matchesRunReport(report, query, maxPeak));
   // Fastest first; reports without a speed go last in their original order.
-  const sorted = [...rows].sort((a, b) => (b.report.generation_tokens_per_second ?? -1) - (a.report.generation_tokens_per_second ?? -1));
-  const shown = sorted.filter((row) => matchesFilter(row, filter, words));
-  const fastest = Math.max(0, ...rows.map(({ report }) => report.generation_tokens_per_second ?? 0));
-  const counts: Record<Filter, number> = {
-    all: rows.length,
-    works: rows.filter(({ report }) => report.verdict === 'works').length,
-    problems: rows.filter(({ report }) => report.verdict !== 'works').length,
-  };
+  const sorted = matching.sort((a, b) => (b.report.generation_tokens_per_second ?? -1) - (a.report.generation_tokens_per_second ?? -1));
+  const shown = sorted.filter(({ report }) => filter === 'all' || (filter === 'works' ? report.verdict === 'works' : report.verdict !== 'works'));
+  const fastest = Math.max(0, ...shown.map(({ report }) => report.generation_tokens_per_second ?? 0));
+  const works = matching.filter(({ report }) => report.verdict === 'works').length;
+  const counts: Record<Filter, number> = { all: matching.length, works, problems: matching.length - works };
 
   function toggle(key: string) {
     setOpen((previous) => {
@@ -78,12 +70,20 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
   return (
     <div className={styles.wrapper}>
       <div className={styles.block}>
-        {rows.length > 1 && (
+        {rows.length > 0 && (
           <div className={styles.tools}>
             <label className={styles.search}>
               <span className='visually-hidden'>Filter run reports by hardware or app</span>
               <input type='search' placeholder='Filter by hardware or app' value={query} onChange={(event) => setQuery(event.target.value)} />
             </label>
+            <select aria-label='Maximum reported peak memory' value={maxPeak} onChange={(event) => setMaxPeak(event.target.value)}>
+              <option value=''>Any peak memory</option>
+              {[1, 2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128].map((size) => (
+                <option key={size} value={size}>
+                  Up to {size} GiB
+                </option>
+              ))}
+            </select>
             <div className={styles.segments} role='group' aria-label='Show reports'>
               {filters.map(({ value, label }) => (
                 <button key={value} type='button' aria-pressed={filter === value} onClick={() => setFilter(value)}>
@@ -128,7 +128,7 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
               </tr>
             </thead>
             <tbody>
-              {shown.map(({ key, report, source, author, cid, date }) => {
+              {shown.map(({ key, report, origin, source, author, cid, date }) => {
                 const expanded = open.has(key);
                 const speed = report.generation_tokens_per_second;
                 const detailsId = `report-details-${key}`;
@@ -136,6 +136,7 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
                   <tr key={key} className={styles.row} data-open={expanded || undefined}>
                     <th scope='row' className={styles.hardware}>
                       {report.hardware}
+                      {origin && <small className={styles.origin}>{origin === 'project' ? 'ModelSwarm test' : 'Your private run'}</small>}
                     </th>
                     <td className={styles.app}>{report.runtime}</td>
                     <td className={styles.metric} data-label='Speed'>
@@ -223,6 +224,7 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
                       className='button button-small'
                       onClick={() => {
                         setQuery('');
+                        setMaxPeak('');
                         setFilter('all');
                       }}
                     >
@@ -235,9 +237,11 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
                 <td className={styles.placeholder}>Your machine</td>
                 <td className={styles.placeholder}>Your app</td>
                 <td colSpan={5} className={styles.invite}>
-                  {rows.length
-                    ? 'Ran this file? Add your result, even if it failed. It helps the next person choose.'
-                    : 'No reports for this file yet. Add the first one, even if it failed.'}
+                  {rows.some(({ origin }) => origin === 'private')
+                    ? 'Your saved run is private. Sharing the link only shows public results.'
+                    : rows.length
+                      ? 'Ran this file? Save your result for comparison, even if the run failed.'
+                      : 'No reports for this file yet. You can record a failed run too.'}
                 </td>
                 <td className={styles.addCell}>
                   <button type='button' className='button button-create button-small' aria-expanded={addExpanded} onClick={onAdd} disabled={addDisabled}>
@@ -251,7 +255,7 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
         {children}
       </div>
       <details className={styles.identity}>
-        <summary>“Same file” means the report names this release’s SHA-256 and pieces root. Speed depends on settings and prompt length.</summary>
+        <summary>“Same file” means the report names this file’s SHA-256, pieces root and quantization. Speed depends on settings and prompt length.</summary>
         <dl>
           <div>
             <dt>File</dt>

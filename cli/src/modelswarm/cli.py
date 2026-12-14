@@ -115,6 +115,25 @@ def make(args):
             "flagged": [entry["path"] for entry in entries if is_flagged(entry["format"])], "signed": False}
 
 
+def pack(args):
+    from . import packing
+    directory = packing.source_root(args.directory)
+    output = args.output.absolute()
+    if output.resolve().is_relative_to(directory) or output.exists() or output.is_symlink():
+        raise ValueError("choose a new torrent output outside the input directory")
+    paths = packing.sources(directory, args.selection, args.file)
+    name = directory.name if args.name is None else validate_relative_path(args.name).rsplit("/", 1)[-1]
+    encoded, info = packing.build(name, paths, args.padding)
+    result = packing.identity(info, args.expect_v1, args.expect_v2)
+    write_new(output, encoded)
+    return {"command": "pack", "torrent": str(output), "padding": args.padding, **result}
+
+
+def transfer_torrent(args):
+    from .hybrid import transfer
+    return transfer(args, progress)
+
+
 def select(manifest, requested):
     known = {entry["path"] for entry in manifest["files"]}
     missing = set(requested) - known
@@ -293,6 +312,35 @@ def parser():
     command.add_argument("--http-base", action="append", default=[], help="HTTP(S) directory containing the release files")
     command.add_argument("--piece-size", type=int, default=MIB)
     command.set_defaults(function=make)
+    command = commands.add_parser("pack", help="create a deterministic unsigned hybrid torrent offline")
+    command.add_argument("directory", type=Path)
+    command.add_argument("--output", "-o", type=Path, required=True)
+    command.add_argument("--name", help="torrent root name or owner/model (default: directory basename)")
+    command.add_argument("--padding", choices=("indexed", "bare"), default="indexed",
+                         help="pad filenames .pad/N-length (default) or .pad/length")
+    selection = command.add_mutually_exclusive_group()
+    selection.add_argument("--selection", choices=("staged", "unstaged"), default="staged",
+                           help="exclude hidden and sensitive paths (default) or include all eligible files")
+    selection.add_argument("--file", action="append", default=[], help="pack only these exact relative paths (repeatable)")
+    command.set_defaults(function=pack)
+    torrent_commands = [command]
+    for name in ("seed-torrent", "pull-torrent"):
+        action = "seed" if name == "seed-torrent" else "download"
+        command = commands.add_parser(name, help=f"{action} an unsigned hybrid torrent on loopback only")
+        torrent_commands.append(command)
+        command.add_argument("torrent", type=Path)
+        command.add_argument("--timeout", type=float, default=300, help="network session duration in seconds (default: 300)")
+        command.add_argument("--allow-unsafe", action="store_true", help="permit flagged formats, never execute them")
+        if name == "seed-torrent":
+            command.add_argument("directory", type=Path, help="folder to copy into a private, verified temporary seed")
+            command.add_argument("--listen", default="127.0.0.1:0", help="127.0.0.1:port (default: automatic port)")
+        else:
+            command.add_argument("--output", "-o", type=Path, required=True, help="new directory for the files")
+            command.add_argument("--peer", action="append", required=True, help="127.0.0.1:port (repeatable)")
+        command.set_defaults(function=transfer_torrent)
+    for command in torrent_commands:
+        command.add_argument("--expect-v1", help="require this exact 40-character lowercase v1 infohash")
+        command.add_argument("--expect-v2", help="require this exact 64-character lowercase v2 infohash")
     for name, function in (("verify", verify), ("pull", pull)):
         command = commands.add_parser(name, help="verify local files" if name == "verify" else "download a manifest into the model cache")
         command.add_argument("manifest", type=Path if name == "verify" else str)

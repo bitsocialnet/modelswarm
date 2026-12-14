@@ -6,6 +6,7 @@ export type DiscussionPhase = 'idle' | 'connecting' | 'loading' | 'identity' | '
 const shortKey = (value: string) => `${value.slice(0, 12)}…${value.slice(-6)}`;
 
 type ConnectionProps = {
+  allowCustom: boolean;
   snapshots: ReleaseDiscussionSnapshot[];
   source: string;
   community: string;
@@ -23,6 +24,7 @@ type ConnectionProps = {
 };
 
 export function DiscussionConnection({
+  allowCustom,
   snapshots,
   source,
   community,
@@ -54,7 +56,7 @@ export function DiscussionConnection({
                   {snapshot.preferred ? 'Qwen release thread' : `${shortKey(snapshot.community)} / ${shortKey(snapshot.postCid)}`}
                 </option>
               ))}
-              <option value='custom'>Another hub crosspost</option>
+              {allowCustom && <option value='custom'>Another hub crosspost</option>}
             </select>
           </div>
         ) : null}
@@ -93,6 +95,22 @@ export function DiscussionConnection({
         ) : null}
         {selected ? (
           <dl className={styles.identifiers}>
+            {!allowCustom && (
+              <>
+                <div>
+                  <dt>Release signer</dt>
+                  <dd>
+                    <code>{selected.publisher}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Release CID</dt>
+                  <dd>
+                    <code>{selected.releaseCid}</code>
+                  </dd>
+                </div>
+              </>
+            )}
             <div>
               <dt>Hub address</dt>
               <dd>

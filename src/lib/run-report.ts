@@ -104,3 +104,34 @@ export function readLocalRun(detail: unknown, expected: RunReportFile): RunRepor
     return null;
   }
 }
+
+export type WeightIdentity = Pick<RunReportFile, 'sha256' | 'pieces_root' | 'quantization'>;
+
+export function reportFileFor(file: { path: string; sha256: string; piecesRoot: string; quantization: string }): RunReportFile {
+  return { path: file.path, sha256: file.sha256, pieces_root: file.piecesRoot, quantization: file.quantization };
+}
+
+// Only the exporter can establish which release a file belongs to. Ignore cached threads for different bytes.
+export function threadsForFile<T extends { file: RunReportFile; community: string; postCid: string }>(
+  snapshot: { version: number; entries: T[] },
+  expected: WeightIdentity,
+) {
+  if (snapshot.version !== 1) throw new Error('Unsupported run report index.');
+  const threads = new Map<string, T>();
+  for (const entry of snapshot.entries) {
+    const { sha256, pieces_root, quantization } = entry.file;
+    if (sha256 === expected.sha256 && pieces_root === expected.pieces_root && quantization === expected.quantization)
+      threads.set(`${entry.community}:${entry.postCid}`, entry);
+  }
+  return Array.from(threads.values());
+}
+
+export function matchesRunReport(report: RunReportInput, query: string, maxPeakGiB: string) {
+  if (maxPeakGiB && (report.peak_memory_gib === undefined || report.peak_memory_gib > Number(maxPeakGiB))) return false;
+  const machine = `${report.hardware} ${report.runtime}`.toLowerCase();
+  return query
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .every((word) => machine.includes(word));
+}

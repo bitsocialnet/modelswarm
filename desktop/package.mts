@@ -72,8 +72,11 @@ function bundleRuntime(native: string, llamaDir: string) {
       "\nimport sys\nfor key, value in build_time_vars.items():\n    if isinstance(value, str):\n        build_time_vars[key] = value.replace('@python@', sys.base_prefix)\n",
   );
   for (const name of ['libtorrent', 'libtorrent.dylibs']) cpSync(join(modules, name), join(native, name), { recursive: true, verbatimSymlinks: true });
-  for (const file of ['__init__', 'engine', 'formats', 'manifest', 'cache']) cpSync(`../cli/src/modelswarm/${file}.py`, join(native, 'modelswarm', file + '.py'));
+  for (const file of ['__init__', 'engine', 'formats', 'manifest', 'cache', 'upstream'])
+    cpSync(`../cli/src/modelswarm/${file}.py`, join(native, 'modelswarm', file + '.py'));
   cpSync('worker.py', join(native, 'worker.py'));
+  cpSync('cache_seeding.py', join(native, 'cache_seeding.py'));
+  cpSync('../src/data/openface.json', join(native, 'openface.json'));
   execFileSync(runtime, ['-IB', 'prepare_models.py', join(native, 'weights')]);
   cpSync('../public/demo/qwen-q4-k-m.json', join(native, 'qwen-q4-k-m.json'));
   cpSync('../LICENSE', join(native, 'LICENSE'));

@@ -102,3 +102,15 @@ corepack yarn build
 ```
 
 This updates `src/data/qwen-thread.json`. Rerun the export to refresh the saved replies. Use `VITE_DISCUSSION_OFFLINE=1 corepack yarn build` to omit the one-click public peer and gateway connection. Manual node connections remain available under **Discussion settings**. See [Bitsocial discussion and run reports](../docs/reference/discussion.md) for hosting requirements, verification and privacy.
+
+### Connect a curated file to a signed discussion
+
+You can save a local run for any curated GGUF. To enable signed replies, first share a signed release in a Bitsocial community as above. A catalogue operator can then link that specific crosspost to each matching file.
+
+```sh
+cli/.venv/bin/python catalogue/community.py wire-curated COMMUNITY POST_CID
+```
+
+The exporter verifies the crosspost and signed announcement, fetches the manifest by its signed digest and checks its name and version. Only GGUFs with the exact path, size, SHA-256 and BitTorrent pieces root in the curated catalogue qualify. The catalogue supplies the quantization. A third party can sign a copy, so check the signing key separately from the upstream repository. Each refresh replaces only that crosspost and preserves other threads.
+
+The default export writes an ignored development preview in `src/data/curated-threads.local.json`. To include an **already public** thread in static builds, run the command again with `--public`. This writes `src/data/curated-threads.json` after a complete scan. Review the identifiers and reply text before distributing a build. No RPC credentials or signing keys belong in snapshots.

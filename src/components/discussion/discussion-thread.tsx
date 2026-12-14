@@ -1,10 +1,14 @@
 import type { ReleaseDiscussionSnapshot } from '../../data/catalogue';
 import measured from '../../data/qwen-llama-run.json';
+import smol from '../../data/smollm2-runs.json';
 import { demoModel } from '../../data/demo-model';
 import type { DiscussionReply, DiscussionSnapshot } from '../../lib/discussion-client';
-import { readRunReport, type RunReportFile } from '../../lib/run-report';
+import { readLocalRun, readRunReport, type RunReportFile } from '../../lib/run-report';
 import type { ReportRow } from './run-report-table';
 import styles from './discussion.module.css';
+
+// Identify the two published project measurements by immutable CID, never by text in an author's note.
+const projectReports = new Set(['QmPviQ82Sh58cw1gn3b5Szy3UzhZ3amFc2ukNALBi9jFLx', 'QmTZiaraqtMd8BRPdVTPw62A4dFnmKYE6RBWcVz6Yk8g9x']);
 
 function timestamp(value: number) {
   const date = new Date(value * 1000);
@@ -13,15 +17,37 @@ function timestamp(value: number) {
 
 // Replies that parse as run reports for this exact file become table rows; everything else is conversation.
 // With no reports yet, the project's own offline test of the same file is the one row.
-export function splitThread(live: DiscussionSnapshot | null, snapshot: ReleaseDiscussionSnapshot | undefined, releaseCid: string, reportFile: RunReportFile) {
+export function splitThread(live: DiscussionSnapshot | null, snapshot: ReleaseDiscussionSnapshot | undefined, releaseCid: string | undefined, reportFile: RunReportFile) {
   const replies = live?.replies ?? snapshot?.replies ?? [];
   const rows: ReportRow[] = [];
   const comments: DiscussionReply[] = [];
   for (const reply of replies) {
     const report = readRunReport(reply.text, reportFile);
     if (report)
-      rows.push({ key: reply.cid, report, source: live ? 'Signed report' : 'Saved report', author: reply.author, cid: reply.cid, date: timestamp(reply.timestamp) });
+      rows.push({
+        key: reply.cid,
+        report,
+        origin: projectReports.has(reply.cid) ? 'project' : undefined,
+        source: live ? 'Signed report' : 'Saved report',
+        author: reply.author,
+        cid: reply.cid,
+        date: timestamp(reply.timestamp),
+      });
     else comments.push(reply);
+  }
+  for (const test of smol.runs) {
+    const report = readLocalRun(test, reportFile);
+    if (report) {
+      rows.push({
+        key: 'smollm2-' + test.file.sha256,
+        origin: 'project',
+        source: `ModelSwarm test · ${smol.date}`,
+        report: {
+          ...report,
+          note: 'One offline run per file with the same short prompt. Peak memory is the process’s resident size. Longer prompts can change both measurements.',
+        },
+      });
+    }
   }
   const hasMeasurement =
     measured.releaseCid === releaseCid &&
@@ -31,6 +57,7 @@ export function splitThread(live: DiscussionSnapshot | null, snapshot: ReleaseDi
   if (!rows.length && hasMeasurement) {
     rows.push({
       key: 'modelswarm-test',
+      origin: 'project',
       source: `ModelSwarm test · ${measured.date}`,
       report: {
         hardware: measured.hardware,

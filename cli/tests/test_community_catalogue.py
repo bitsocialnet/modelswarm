@@ -74,6 +74,51 @@ class CommunityExportTests(unittest.TestCase):
                         exporter.wire_qwen(args, "ws://localhost/sensitive")
                     self.assertEqual(output.read_text(), original)
 
+    def test_curated_threads_require_matching_signed_files_and_refresh_one_crosspost(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            catalogue = json.loads((ROOT / "src/data/openface.json").read_bytes())
+            (data / "openface.json").write_text(json.dumps(catalogue))
+            files = [f for repo in catalogue["entries"] for f in repo["files"]]
+            args = SimpleNamespace(community="hub", post_cid="post", max_posts=None, rpc_timeout=30, public=False)
+            release = {"name": "mirror/release", "version": "1", "manifest": {"sha256": "signed"}}
+            manifest = {**release, "files": [{"format": "gguf", "path": f["path"], "size": f["bytes"],
+                                              "sha256": f["sha256"], "pieces_root": f["piecesRoot"]} for f in files]}
+            reply = {"cid": "reply", "author": "author", "text": "works", "timestamp": 1, "extra": "sensitive"}
+            post = {"postCid": "post", "releaseCid": "release", "publisher": "mirror", "replies": [reply], "release": release}
+            feed = {"entries": [post], "community": "hub", "truncated": False}
+            rpc = "ws://localhost/sensitive"
+            with patch.object(exporter, "SITE_DATA", data), patch.object(exporter, "bridge", return_value=feed), \
+                    patch.object(exporter, "manifest_from_reference", return_value=(manifest, "digest")) as fetch:
+                result = exporter.wire_curated(args, rpc)
+                fetch.assert_called_once_with(release["manifest"], rpc=rpc, timeout=20, allow_local=False)
+                output = Path(result["output"])
+                self.assertEqual(output.name, "curated-threads.local.json")
+                self.assertEqual(result["files"], len(files))
+                self.assertNotIn("sensitive", output.read_text())
+                self.assertEqual([e["file"]["quantization"] for e in json.loads(output.read_bytes())["entries"]],
+                                 [f["quantization"] for f in files])
+                manifest["files"] = [manifest["files"][0]]
+                post["postCid"] = args.post_cid = "second"
+                exporter.wire_curated(args, rpc)
+                exporter.wire_curated(args, rpc)
+                original = output.read_bytes()
+                self.assertEqual(len(json.loads(original)["entries"]), len(files) + 1)
+                for field in ("size", "sha256", "path", "pieces_root", "format"):
+                    with self.subTest(field=field), patch.dict(manifest["files"][0], {field: "changed"}):
+                        with self.assertRaisesRegex(ValueError, "No curated"):
+                            exporter.wire_curated(args, rpc)
+                with patch.dict(manifest, {"name": "different"}), self.assertRaisesRegex(ValueError, "announcement"):
+                    exporter.wire_curated(args, rpc)
+                self.assertEqual(output.read_bytes(), original)
+                args.public = True
+                with patch.dict(feed, {"truncated": True}), self.assertRaisesRegex(ValueError, "incomplete"):
+                    exporter.wire_curated(args, rpc)
+                self.assertFalse((data / "curated-threads.json").exists())
+                public = Path(exporter.wire_curated(args, rpc)["output"])
+                self.assertEqual(public.name, "curated-threads.json")
+                self.assertEqual(len(json.loads(public.read_bytes())["entries"]), 1)
+
     def test_incomplete_scan_preserves_existing_snapshot(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "community-index.json"

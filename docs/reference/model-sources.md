@@ -14,14 +14,30 @@ The main download points to a pinned Hugging Face revision. The first choice is 
 
 These checks compare metadata. They do not establish model safety, authenticate the original publisher, download weights, confirm active peers or measure inference. Only the ModelSwarm demo release carries a ModelSwarm publisher signature. Browser downloads use the upstream HTTPS address. Anyone can compare the file on disk with the displayed SHA-256.
 
+## NostrFace listings
+
+The [NostrFace snapshot](../../src/data/nostrface.json) records signed archive listings alongside the existing files. On 14 December 2026, each of the 53 curated GGUFs matched the same OpenFace swarm and revision. For [Qwen](https://nostrface.co/model/2ab681c54d698ba1056a86913d802bd988ed09e1), the archive offered a different swarm. Its 5.37 GB total includes the signed demo’s 491 MB GGUF. Select `qwen2.5-0.5b-instruct-q4_k_m.gguf` to download only that file.
+
+The [importer](../../catalogue/nostrface.py) reads the [public catalogue](https://nostrface.co/api/catalog.json) and selects kind 2003 events for the curated repositories and revisions. It pins the [NostrFace indexer's public key](https://github.com/nostrface/nostrface/blob/1c7fd7d1ab94154daf815bfb6b1e02b35a46cd05/apps/web/public/.well-known/nostr.json). The [verifier](../../scripts/verify-nostr.ts) recomputes each [NIP-01 event ID](https://github.com/nostr-protocol/nips/blob/master/01.md) and checks its Schnorr signature. This identifies the indexer. Upstream authorship is separate.
+
+Each match requires the same path, size, SHA-256 and pieces root. Existing torrents must match both infohashes and total size. Pirate Face alternatives are shown only for the primary GGUF checked by the original importer. A separate torrent may include only some files from the pinned revision. If it contains a curated GGUF, the importer checks the entire listed archive against Hugging Face and verifies both hashes and the full file tree using OpenFace torrent metadata. It skips archives with no curated file in common. The importer keeps one record per swarm, discards event-supplied URLs and saves the event ID and signature for reference. To repeat the full check, use the original signed event from the catalogue or a relay. The snapshot alone omits the full event.
+
+The website shows a link for a shared listing and an additional trackerless magnet only for a distinct swarm. It drops a match if the selected file or pinned source changes. It does not contact NostrFace or Nostr relays when you browse.
+
+## Sharing a local file
+
+The [Mac packager](../../desktop/prepare_models.py) also checks the pinned Pirate Face archive for other curated GGUFs in that repository. A secondary variant can join only when its path, byte length and v2 pieces root match the archive tree. The worker verifies local bytes against the curated SHA-256 and counts the file once toward the storage limit, even when several swarms match. A listing in another index adds no new swarm when the torrent identity is already present. See the [cross-client transfer results](../../cli/interop/README.md).
+
 ## Refresh
 
-From the repository root, use the [CLI Python environment](../../cli/README.md) with its pinned libtorrent dependency.
+From the repository root, use the [CLI Python environment](../../cli/README.md) with its pinned libtorrent dependency. NostrFace verification also needs the site's Node dependencies. Run `corepack yarn install --immutable` once. To update just the NostrFace links, keep the current OpenFace snapshot and run only the second import.
 
 ```sh
 cli/.venv/bin/python catalogue/openface.py
+cli/.venv/bin/python catalogue/nostrface.py
 cli/.venv/bin/python -m unittest discover -s catalogue -p test_openface.py
-node --test scripts/__tests__/model-sources.node-test.ts scripts/__tests__/catalogue-selection.node-test.ts
+cli/.venv/bin/python -m unittest discover -s catalogue -p test_nostrface.py
+node --test scripts/__tests__/nostrface.node-test.ts scripts/__tests__/model-sources.node-test.ts scripts/__tests__/catalogue-selection.node-test.ts
 ```
 
 Edit `PICKS` in [the importer](../../catalogue/openface.py) to change the curated set. A refresh reads public JSON and torrent metadata only. It replaces the snapshot atomically after all required checks pass. A missing or ineligible alternative is omitted. A failed download or mismatched torrent stops the refresh. Review changes to names, licenses, revisions, sizes, digests, descriptions and swarms before distributing the new static site. No archive service is contacted by the website until the reader follows a link.

@@ -16,7 +16,31 @@ async function withSeed(check) {
 const op=process.argv[4];
 const log=msg=>require('node:fs').appendFileSync('operations',msg+'\\n');
 log(op);
-if(op==='status') console.log(JSON.stringify({event:'status',phase:'ready'}));
+const {existsSync, readFileSync}=require('node:fs');
+const match={id:'a'.repeat(64),name:'test.gguf',bytes:2**31,source:'Ollama',license:'mit',seeders:0,observedAt:'2026-12-12'};
+if(op==='status') console.log(JSON.stringify({event:'status',phase:existsSync('idle')?'idle':'ready'}));
+if(op==='swarm') setInterval(()=>{},50);
+if(op==='pull') console.log(JSON.stringify({event:'status',phase:'ready'}));
+if(op==='scan-cache') {
+  if(existsSync('fail-scan')) process.exit(1);
+  console.log(JSON.stringify({event:'matches',matches:existsSync('empty-cache')?[]:[match]}));
+}
+if(op==='share-cache') {
+  const req=JSON.parse(readFileSync(0,'utf8'));
+  if(req.uploadMiB!==2||req.storageGiB!==4) process.exit(1);
+  if(req.auto ? req.ids.length||typeof req.preserve!=='boolean' : req.ids[0]!==match.id||req.preserve) process.exit(1);
+  process.once('SIGTERM',()=>{log('sharing-stopped');process.exit(0)});
+  const report=update=>console.log(JSON.stringify({event:'shared',uploaded:100,active:[match],swarms:2,failed:0,downloaded:0,scanning:false,checking:false,...update}));
+  if(req.auto) {
+    report({active:[],swarms:0,...(req.preserve ? {checking:true,fetching:match.name,downloaded:256} : {scanning:true})});
+    const scan=setInterval(()=>{
+      if(!existsSync('next-scan'))return;
+      clearInterval(scan);
+      report(req.preserve ? {failed:1,downloaded:512} : {});
+    },10);
+  } else report({});
+  setInterval(()=>{},50);
+}
 if(op==='seed'){
   setInterval(()=>{if(require('node:fs').existsSync('fail-seed'))process.exit(1)},10);
   process.once('SIGTERM',()=>setTimeout(()=>{log('stopped');process.exit(0)},50));
@@ -67,4 +91,156 @@ test('a background Qwen seeder failure preserves another model’s error', () =>
     runner.dispatch({ action: 'select', id: 'demo' });
     await until(() => current().phase === 'ready');
     assert.match(current().error, /seed Qwen/);
+  }));
+
+test('cache uploads require a verified match and budget, stop on demand and quit', () =>
+  withSeed(async ({ runner, dir, until, current }) => {
+    const request = { action: 'share-cache', ids: ['a'.repeat(64)], uploadMiB: 2, storageGiB: 4 };
+    const sharing = () => current().sharing;
+    runner.dispatch(request);
+    runner.dispatch({ action: 'scan-cache' });
+    await until(() => sharing().phase === 'ready');
+    runner.dispatch(request);
+    assert.match(sharing().error, /Stop seeding/);
+    assert.equal(sharing().blocked, true);
+    runner.dispatch({ action: 'seed', enabled: false });
+    await until(() => current().seed === 'off');
+    assert.equal(sharing().error, undefined);
+    assert.equal(sharing().blocked, undefined);
+    runner.dispatch({ ...request, ids: ['b'.repeat(64)] });
+    runner.dispatch({ ...request, storageGiB: 1 });
+    assert.equal(sharing().phase, 'ready');
+    runner.dispatch(request);
+    await until(() => sharing().phase === 'on');
+    assert.equal(sharing().uploaded, 100);
+    assert.equal(sharing().activity.active[0].seeders, 0);
+    assert.equal(sharing().activity.swarms, 2);
+    runner.dispatch({ action: 'seed', enabled: true });
+    assert.equal(current().seed, 'off');
+    runner.dispatch({ action: 'stop-cache' });
+    await until(() => sharing().phase === 'ready');
+    runner.dispatch(request);
+    await until(() => sharing().phase === 'on');
+    await runner.close();
+    assert.equal(readFileSync(join(dir, 'operations'), 'utf8'), 'status\nseed\nscan-cache\nstopped\nshare-cache\nsharing-stopped\nshare-cache\nsharing-stopped\n');
+  }));
+
+const automatic = { action: 'share-cache', ids: [], uploadMiB: 2, storageGiB: 4, auto: true };
+
+test('only a successful scan enables automatic sharing, including with an empty cache', () =>
+  withSeed(async ({ runner, dir, until, current }) => {
+    const sharing = () => current().sharing;
+    runner.dispatch({ action: 'seed', enabled: false });
+    await until(() => current().seed === 'off');
+    writeFileSync(join(dir, 'fail-scan'), '');
+    runner.dispatch({ action: 'scan-cache' });
+    await until(() => sharing().phase === 'failed');
+    runner.dispatch(automatic);
+    assert.equal(sharing().phase, 'failed');
+    rmSync(join(dir, 'fail-scan'));
+    writeFileSync(join(dir, 'empty-cache'), '');
+    runner.dispatch({ action: 'scan-cache' });
+    await until(() => sharing().phase === 'ready');
+    assert.deepEqual(sharing().matches, []);
+    runner.dispatch(automatic);
+    await until(() => sharing().phase === 'on');
+    assert.equal(sharing().selection.preserve, false);
+    assert.equal(sharing().activity.scanning, true);
+    assert.equal(sharing().activity.fetching, undefined);
+    assert.equal(sharing().activity.downloaded, 0);
+    writeFileSync(join(dir, 'next-scan'), '');
+    await until(() => !sharing().activity.scanning);
+    assert.equal(sharing().activity.active[0].name, 'test.gguf');
+    assert.equal(sharing().activity.swarms, 2);
+    runner.dispatch({ action: 'stop-cache' });
+    await until(() => sharing().phase === 'ready');
+    assert.equal(sharing().activity, undefined);
+    assert.equal(sharing().selection.auto, undefined);
+  }));
+
+test('preservation needs a separate opt-in and reports progress until stopped or closed', () =>
+  withSeed(async ({ runner, dir, until, current }) => {
+    const sharing = () => current().sharing;
+    runner.dispatch({ action: 'seed', enabled: false });
+    await until(() => current().seed === 'off');
+    runner.dispatch({ action: 'scan-cache' });
+    await until(() => sharing().phase === 'ready');
+    const request = { ...automatic, preserve: true };
+    runner.dispatch({ ...request, ids: ['a'.repeat(64)] });
+    runner.dispatch({ ...request, ids: ['a'.repeat(64)], auto: false });
+    assert.equal(sharing().phase, 'ready');
+    runner.dispatch(request);
+    await until(() => sharing().phase === 'on');
+    assert.equal(sharing().selection.preserve, true);
+    assert.equal(sharing().activity.checking, true);
+    assert.equal(sharing().activity.active.length, 0);
+    assert.equal(sharing().activity.fetching, 'test.gguf');
+    assert.equal(sharing().activity.downloaded, 256);
+    writeFileSync(join(dir, 'next-scan'), '');
+    await until(() => sharing().activity.failed === 1);
+    assert.equal(sharing().activity.fetching, undefined);
+    assert.equal(sharing().activity.downloaded, 512);
+    assert.equal(sharing().activity.checking, false);
+    assert.equal(sharing().activity.active.length, 1);
+    runner.dispatch({ action: 'stop-cache' });
+    await until(() => sharing().phase === 'ready');
+    assert.equal(sharing().selection.preserve, undefined);
+    runner.dispatch(request);
+    await until(() => sharing().phase === 'on');
+    await runner.close();
+    runner.dispatch(request);
+    assert.equal(readFileSync(join(dir, 'operations'), 'utf8'), 'status\nseed\nstopped\nscan-cache\nshare-cache\nsharing-stopped\nshare-cache\nsharing-stopped\n');
+  }));
+
+test('Qwen and automatic sharing cannot start competing peer sessions outside the upload cap', () =>
+  withSeed(async ({ runner, dir, until, current }) => {
+    runner.dispatch({ action: 'seed', enabled: false });
+    await until(() => current().seed === 'off');
+    writeFileSync(join(dir, 'idle'), '');
+    runner.dispatch({ action: 'select', id: 'b'.repeat(64) });
+    runner.dispatch({ action: 'select', id: 'demo' });
+    await until(() => current().phase === 'idle');
+    runner.dispatch({ action: 'scan-cache' });
+    await until(() => current().sharing.phase === 'ready');
+    const request = { action: 'run', id: 'demo', peers: true, prompt: 'Which model?' };
+    runner.dispatch(request);
+    runner.dispatch(automatic);
+    assert.match(current().sharing.error, /Pause the Qwen peer download/);
+    assert.equal(current().sharing.blocked, true);
+    runner.dispatch({ action: 'pause' });
+    await until(() => current().phase === 'paused');
+    assert.equal(current().sharing.error, undefined);
+    assert.equal(current().sharing.blocked, undefined);
+    runner.dispatch(automatic);
+    await until(() => current().sharing.phase === 'on');
+    runner.dispatch(request);
+    assert.match(current().error, /Stop sharing/);
+    assert.equal(current().phase, 'paused');
+    writeFileSync(join(dir, 'next-scan'), '');
+    await until(() => !current().sharing.activity.scanning);
+    assert.match(current().error, /Stop sharing/);
+    runner.dispatch({ ...request, peers: false });
+    assert.equal(current().error, undefined);
+    await until(() => current().phase === 'ready');
+  }));
+
+test('the Qwen seed conflict survives cache updates and clears on a successful retry', () =>
+  withSeed(async ({ runner, dir, until, current }) => {
+    runner.dispatch({ action: 'seed', enabled: false });
+    await until(() => current().seed === 'off');
+    runner.dispatch({ action: 'scan-cache' });
+    await until(() => current().sharing.phase === 'ready');
+    runner.dispatch(automatic);
+    await until(() => current().sharing.phase === 'on');
+    runner.dispatch({ action: 'seed', enabled: true });
+    assert.match(current().error, /Stop sharing/);
+    writeFileSync(join(dir, 'next-scan'), '');
+    await until(() => !current().sharing.activity.scanning);
+    runner.subscribe();
+    assert.match(current().error, /Stop sharing/);
+    runner.dispatch({ action: 'stop-cache' });
+    await until(() => current().sharing.phase === 'ready');
+    runner.dispatch({ action: 'seed', enabled: true });
+    await until(() => current().seed === 'on');
+    assert.equal(current().error, undefined);
   }));

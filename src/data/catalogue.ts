@@ -1,3 +1,4 @@
+import { threadsForFile, type RunReportFile, type WeightIdentity } from '../lib/run-report';
 import { demoModel } from './demo-model';
 import release from './demo-release.json';
 import curated from './openface.json';
@@ -75,6 +76,8 @@ export async function loadCatalogue() {
 }
 
 export type ReleaseDiscussionSnapshot = {
+  publisher: string;
+  releaseCid: string;
   preferred?: boolean;
   publicThread?: boolean;
   community: string;
@@ -83,10 +86,31 @@ export type ReleaseDiscussionSnapshot = {
   observedAt?: string;
 };
 
-type PinnedDiscussion = ReleaseDiscussionSnapshot & { publisher: string; releaseCid: string };
+type CuratedThreads = IndexSnapshot<ReleaseDiscussionSnapshot & { file: RunReportFile }>;
 // A local preview can contain private identifiers and replies. Keep it out of production builds.
-const localThread = import.meta.env.DEV ? import.meta.glob<PinnedDiscussion>('./qwen-thread.local.json', { import: 'default' })['./qwen-thread.local.json'] : undefined;
-const publicThread = import.meta.glob<PinnedDiscussion>('./qwen-thread.json', { import: 'default' })['./qwen-thread.json'];
+const localThread = import.meta.env.DEV
+  ? import.meta.glob<ReleaseDiscussionSnapshot>('./qwen-thread.local.json', { import: 'default' })['./qwen-thread.local.json']
+  : undefined;
+const publicThread = import.meta.glob<ReleaseDiscussionSnapshot>('./qwen-thread.json', { import: 'default' })['./qwen-thread.json'];
+
+const localCurated = import.meta.env.DEV
+  ? import.meta.glob<CuratedThreads>('./curated-threads.local.json', { import: 'default' })['./curated-threads.local.json']
+  : undefined;
+const publicCurated = import.meta.glob<CuratedThreads>('./curated-threads.json', { import: 'default' })['./curated-threads.json'];
+
+export async function loadCuratedDiscussions(file: WeightIdentity): Promise<ReleaseDiscussionSnapshot[]> {
+  const index = await (localCurated ?? publicCurated)?.();
+  if (!index) return [];
+  return threadsForFile(index, file).map(({ publisher, releaseCid, community, postCid, observedAt, replies }) => ({
+    publisher,
+    releaseCid,
+    community,
+    postCid,
+    observedAt,
+    replies,
+    publicThread: !localCurated && import.meta.env.VITE_DISCUSSION_OFFLINE !== '1',
+  }));
+}
 
 // Release discussion needs only the exported hub files, not the imported torrent catalogue.
 export async function loadReleaseDiscussions(publisher: string, releaseCid: string): Promise<ReleaseDiscussionSnapshot[]> {
@@ -102,6 +126,8 @@ export async function loadReleaseDiscussions(publisher: string, releaseCid: stri
       const key = `${snapshot.community}:${entry.postCid}`;
       if (threads.has(key)) continue;
       threads.set(key, {
+        publisher,
+        releaseCid,
         community: snapshot.community,
         postCid: entry.postCid,
         replies: entry.replies,

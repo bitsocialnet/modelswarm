@@ -22,8 +22,8 @@ const POINTS: Point[] = [
     today: true,
   },
   {
-    title: 'Discuss and report on the demo',
-    body: 'Open a hub’s Qwen demo thread through a Bitsocial node you choose. Reply with your own key or report how the Q4_K_M GGUF ran on your hardware.',
+    title: 'Collect feedback on a file',
+    body: 'Link a hub’s discussion to a signed release. Readers can compare results for the exact GGUF and report slow runs or failures. Try the public Qwen thread.',
     today: true,
   },
   {

@@ -1,0 +1,73 @@
+"""Check which archived torrents a cached file is permitted to join."""
+from contextlib import redirect_stderr
+import io
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+import libtorrent as lt
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import prepare_models as prepare
+from cache_seeding_test import archive_fixture, record
+
+
+class SwarmPackaging(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        _, raw, self.file, _, _ = archive_fixture(self.root)
+        torrent = lt.torrent_info(raw)
+        self.v2 = str(torrent.info_hashes().v2)
+        self.identity = {"infohash": str(torrent.info_hashes().v1), "infohashV2": self.v2}
+        self.cache = self.root / "weights"
+        self.output = self.root / "clean"
+        self.output.mkdir()
+        self.name = self.v2 + ".torrent"
+        tree = lt.bdecode(raw)[b"info"][b"file tree"]
+        variant = "unselected.gguf"
+        self.variant = dict(record((self.root / "archive" / variant).read_bytes(), variant),
+                            piecesRoot=tree[variant.encode()][b""][b"pieces root"].hex())
+        self.repo = {"name": "studio/test", "revision": "d" * 40, "infohashV2": "a" * 64,
+                     "files": [self.file, self.variant], "pirateFace": self.identity}
+        self.snapshot = {"demo": {"name": "demo"}, "entries": [self.repo]}
+
+    def test_distinct_verified_variants_and_duplicate_listing(self):
+        envelope = lt.bdecode((self.cache / self.name).read_bytes())
+        envelope.update({b"announce": b"https://example.invalid", b"url-list": [b"https://example.invalid/file"]})
+        (self.cache / self.name).write_bytes(lt.bencode(envelope))
+        matching = {**self.repo, **self.identity}
+        result = prepare.package_alternatives(self.snapshot, [matching], self.output, self.cache)
+        self.assertEqual(result, {item["sha256"]: [self.v2] for item in self.repo["files"]})
+        clean = lt.bdecode((self.output / self.name).read_bytes())
+        self.assertEqual(set(clean), {b"info", b"piece layers"})
+        self.variant["piecesRoot"] = "f" * 64
+        self.assertEqual(prepare.package_alternatives(self.snapshot, [], self.output, self.cache),
+                         {self.file["sha256"]: [self.v2]})
+
+    def test_archive_mismatch_rejected_and_optional_absence_is_offline(self):
+        self.identity["infohash"] = "0" * 40
+        with self.assertRaisesRegex(ValueError, "Unexpected hybrid"):
+            prepare.package_alternatives(self.snapshot, [], self.output, self.cache)
+        self.identity["infohashV2"] = "1" * 64
+        with redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(prepare.package_alternatives(self.snapshot, [], self.output, self.cache), {})
+        self.assertIn("Skipping unavailable", errors.getvalue())
+        (self.cache / ("1" * 64 + ".torrent")).write_bytes((self.cache / self.name).read_bytes())
+        with self.assertRaisesRegex(ValueError, "Archive hash"):
+            prepare.package_alternatives(self.snapshot, [], self.output, self.cache)
+        self.assertFalse(list(self.output.iterdir()))
+
+    def test_nostrface_requires_same_revision_and_file(self):
+        del self.repo["pirateFace"]
+        listing = {**self.repo, **self.identity, "files": [self.file]}
+        wrong = [dict(listing, revision="b" * 40), dict(listing, files=[dict(self.file, sha256="c" * 64)])]
+        self.assertEqual(list(prepare.alternatives(self.snapshot, wrong)), [])
+        result = prepare.package_alternatives(self.snapshot, [listing, listing], self.output, self.cache)
+        self.assertEqual(result, {self.file["sha256"]: [self.v2]})
+
+
+if __name__ == "__main__":
+    unittest.main()

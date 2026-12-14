@@ -48,56 +48,58 @@ export const FAQ: Question[] = [
   },
 ];
 
-export const COMPARE_COLUMNS = ['Hugging Face', 'Pirate Face', 'ModelSwarm'] as const;
+export const COMPARE_COLUMNS = ['Hugging Face', 'Pirate Face', 'OpenFace', 'NostrFace', 'ModelSwarm'] as const;
 
-// Pirate Face as its own site describes it (pirateface.co, and its CLI README, checked 2026-11-17).
-export const COMPARE_SOURCE = 'Pirate Face as described on pirateface.co and in its CLI README on 17 November 2026.';
-
-export const COMPARE_ROWS: { label: string; cells: [string, string, string] }[] = [
+export const COMPARE_ROWS: { label: string; cells: [string, string, string, string, string] }[] = [
   {
-    label: 'Where the files are',
-    cells: ["Hugging Face's servers", 'Seeders, with Hugging Face as a web seed', 'Seeders, plus any HTTP mirror, including Hugging Face'],
-  },
-  {
-    label: 'Who can delist a model',
+    label: 'Find a model',
     cells: [
-      'Hugging Face',
-      'Pirate Face, which runs the list. A copy of its index synced earlier still finds the model',
-      'Nobody across the network. A hub can only drop it from its own board',
+      'Hub search and model cards',
+      'Torrent directory and a local index',
+      'Archive mirrors and signed DHT records',
+      'Signed listings on Nostr relays',
+      'Bundled catalogue and Bitsocial communities',
     ],
   },
   {
-    label: 'Who published this file',
+    label: 'Get the files',
     cells: [
-      'A Hugging Face account',
-      'A Pirate Face handle, verified through the matching Hugging Face account',
-      'A signing key, the same across every release by that publisher',
+      'Download from the Hub',
+      'BitTorrent and web seeds',
+      'BitTorrent and web seeds',
+      'BitTorrent and web seeds',
+      'Direct download or BitTorrent. The Mac alpha can share cached files across swarms.',
     ],
   },
   {
-    label: 'When a swapped file is caught',
+    label: 'Check the source',
     cells: [
-      'The host is trusted',
-      "Each piece against the listed torrent's hashes, then each whole file against Hugging Face's SHA-256",
-      'During the download, piece by piece, against the release its publisher signed',
+      'Repository owner and commit',
+      'Upstream checksums and verified handles',
+      'File hashes and signed archive attestations',
+      'Nostr signer and published file hashes',
+      'Bitsocial signing key on releases. Imports show their source',
     ],
   },
-  { label: 'Where discussion happens', cells: ['Hugging Face', 'On Pirate Face', 'Peer-to-peer communities, each with its own rules'] },
   {
-    label: 'Works with existing tools',
-    cells: ['Yes', 'Yes, through its pip package for Python tools', 'Hugging Face SDK through a local endpoint; Ollama, LM Studio and llama.cpp planned'],
-  },
-];
-
-// What no project that only moves files can add (how-it-could-work.md#why-modelswarm).
-export const ONLY_HERE: { title: string; body: string }[] = [
-  {
-    title: 'Nobody runs the list',
-    body: "A release is a signed post in its publisher's own profile. No hub, indexer or company can remove it from there, and anyone can run an indexer over the same public data.",
+    label: 'Run locally',
+    cells: [
+      'Use a compatible library or app',
+      'Download into the Hugging Face cache',
+      'Pick a quantization or use the local Hub endpoint',
+      'Launch an installed runtime with nf run',
+      'Try Qwen in the browser or run selected GGUFs in the Mac alpha',
+    ],
   },
   {
-    title: 'Nobody owns the communities',
-    body: 'Hubs are Bitsocial communities. Anyone can create one, each sets its own rules, and the discussion about a model does not depend on one website staying online.',
+    label: 'Community activity',
+    cells: [
+      'Repository discussions',
+      'Model discussions',
+      'Archive health and replication data',
+      'Comments on signed listings',
+      'Signed reports for an exact file in a Bitsocial thread',
+    ],
   },
 ];
 
@@ -126,7 +128,7 @@ export const STEPS: Step[] = [
   },
   {
     title: 'Run reports and discussion',
-    body: 'Bring the Qwen demo’s discussions and file-matched run reports to other releases. Find reports from hardware like yours.',
+    body: 'Connect more verified releases to public threads and collect results from people using different hardware.',
     estimate: '2–3 weeks',
   },
   {

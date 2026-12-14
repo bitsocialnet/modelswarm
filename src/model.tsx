@@ -5,10 +5,14 @@ import { ArrowRightIcon, DownloadIcon } from './components/icons/icons';
 import { SeederCells } from './components/seeder-cells/seeder-cells';
 import { SideBox } from './components/side-box/side-box';
 import { ModelSources } from './components/model-sources/model-sources';
-import { isDesktop } from './lib/desktop';
+import { isDesktop, useDesktopBusy } from './lib/desktop';
+import { isEndangered } from './lib/preservation';
+import { ReleaseDiscussion } from './components/discussion/discussion';
+import { reportFileFor } from './lib/run-report';
+import { findWeight, importedModelPage } from './data/catalogue-links';
 import { DesktopRun } from './components/desktop/desktop-run';
-import { openFaceListing } from './lib/model-sources';
-import { useSearchParams } from 'react-router-dom';
+import { openFaceListing, type WeightDownload } from './lib/model-sources';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { catalogueSearch, catalogueSnapshot, findImport, formatBytes, formatLicense, formatSeeders, isTrackerlessMagnet, type Model } from './data/catalogue';
 import { SuspenseBones } from './components/bones/bones';
 import modelPage from './bones/model-page.bones.json';
@@ -36,7 +40,19 @@ function Loaded() {
   if (!snapshot) return <p className={styles.status}>The index could not load. Reload to try again.</p>;
   const model = findImport(snapshot.models, name, infohash);
   if (!model) return <NotFound name={name} infohash={infohash} />;
-  return <Imported key={model.id} model={model} observedAt={model.sourceObservedAt ?? snapshot.observedAt} />;
+  const selected = findWeight(model, params.get('file'));
+  if (params.has('file') && (!selected || params.getAll('file').length !== 1)) {
+    return (
+      <section className={styles.missing}>
+        <h1>File unavailable</h1>
+        <p>This exact GGUF isn’t in the selected archive. Check the original link or choose another file.</p>
+        <a className='link-arrow' href={importedModelPage(model)}>
+          View this archive <ArrowRightIcon size={14} />
+        </a>
+      </section>
+    );
+  }
+  return <Imported key={model.id} model={model} file={selected} observedAt={model.sourceObservedAt ?? snapshot.observedAt} />;
 }
 
 function NotFound({ name, infohash }: { name: string; infohash: string | null }) {
@@ -56,10 +72,15 @@ function NotFound({ name, infohash }: { name: string; infohash: string | null })
   );
 }
 
-function Imported({ model, observedAt }: { model: Model; observedAt?: string }) {
+function Imported({ model, file, observedAt }: { model: Model; file?: WeightDownload; observedAt?: string }) {
+  const navigate = useNavigate();
+  const busy = useDesktopBusy();
+  const page = importedModelPage(model, file?.sha256);
+  const weights = model.file ? [model.file, ...(model.otherFiles ?? [])] : [];
+  const variant = file?.quantization ?? model.variant;
   useEffect(() => {
-    document.title = `${model.name}${model.variant ? ` · ${model.variant}` : ''} · ModelSwarm`;
-  }, [model.name, model.variant]);
+    document.title = `${model.name}${variant ? ` · ${variant}` : ''} · ModelSwarm`;
+  }, [model.name, variant]);
   const source = model.source ?? 'Pirate Face';
   const slash = model.name.indexOf('/');
   const owner = slash > 0 ? model.name.slice(0, slash) : null;
@@ -85,7 +106,7 @@ function Imported({ model, observedAt }: { model: Model; observedAt?: string }) 
         <ul className='meta' aria-label='Details'>
           <li>{source}</li>
           <li>{model.format}</li>
-          <li>{formatBytes(model.file?.bytes ?? model.bytes)}</li>
+          <li>{formatBytes(file?.bytes ?? model.bytes)}</li>
           <li>{formatLicense(model.license)}</li>
         </ul>
         {!model.file && (
@@ -97,14 +118,46 @@ function Imported({ model, observedAt }: { model: Model; observedAt?: string }) 
             </p>
           </div>
         )}
-        {model.file ? isDesktop() ? <DesktopRun key={model.id} model={model} /> : <ModelSources model={model} /> : <TorrentDownload model={model} />}
+        {file ? (
+          <>
+            <div className={styles.fileChoice}>
+              <label htmlFor='weight'>Choose a file</label>
+              <select id='weight' disabled={busy} value={file.sha256} onChange={(event) => void navigate(importedModelPage(model, event.target.value).slice(1))}>
+                {weights.map((item) => (
+                  <option key={item.sha256} value={item.sha256}>
+                    {item.quantization} · {formatBytes(item.bytes)}
+                  </option>
+                ))}
+              </select>
+              <a href={`${page}#run-reports`}>View run reports</a>
+            </div>
+            {isDesktop() ? <DesktopRun key={file.sha256} selected={file} page={page} /> : <ModelSources key={file.sha256} model={model} selectedFile={file} />}
+          </>
+        ) : (
+          <TorrentDownload model={model} />
+        )}
       </header>
 
+      {file && (
+        <div className={styles.flow}>
+          <ReleaseDiscussion
+            page={page}
+            reportFile={reportFileFor(file)}
+            variants={busy ? undefined : weights.map((item) => ({ page: importedModelPage(model, item.sha256), label: item.quantization }))}
+          />
+        </div>
+      )}
       <div className={styles.layout}>
         <div className={styles.primary}>
           <section className={styles.section} aria-labelledby='source'>
             <h2 id='source'>Where it comes from</h2>
             <p>{source} indexed this torrent. Check the original publisher and license before you use or redistribute the files.</p>
+            {isEndangered(model.seeders) && (
+              <p>
+                <strong>Endangered swarm</strong> · {formatSeeders(model.seeders)} on {source}
+                {observed ? ` on ${observed}` : ' at the last check'}. Other torrents and direct downloads can still be available.
+              </p>
+            )}
             <dl className={styles.facts}>
               {upstream && (
                 <div>
@@ -127,10 +180,10 @@ function Imported({ model, observedAt }: { model: Model; observedAt?: string }) 
                 <dt>Format</dt>
                 <dd>{model.format}</dd>
               </div>
-              {model.variant && (
+              {variant && (
                 <div>
-                  <dt>Files include</dt>
-                  <dd>{model.variant}</dd>
+                  <dt>{file ? 'Selected file' : 'Files include'}</dt>
+                  <dd>{file?.path ?? variant}</dd>
                 </div>
               )}
               {model.infohash && (
@@ -173,10 +226,12 @@ function Imported({ model, observedAt }: { model: Model; observedAt?: string }) 
               </a>
             )}
           </SideBox>
-          <SideBox id='signed' title='Looking for run reports?'>
-            <p>The signed Qwen release has results from local runs and a public discussion.</p>
-            <a href='#/release#run-reports'>View Qwen reports</a>
-          </SideBox>
+          {!file && (
+            <SideBox id='signed' title='Looking for run reports?'>
+              <p>The signed Qwen release has results from local runs and a public discussion.</p>
+              <a href='#/release#run-reports'>View Qwen reports</a>
+            </SideBox>
+          )}
         </aside>
       </div>
     </>

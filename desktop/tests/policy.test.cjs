@@ -73,3 +73,56 @@ test('Finder can only receive a model selector and never a renderer path', () =>
   assert.equal(validAction({ action: 'reveal', id: 'demo', path: '/tmp' }), false);
   assert.equal(validAction({ action: 'reveal', id: '../../Library' }), false);
 });
+
+test('cache actions accept bounded selection and limits, never paths or peers', () => {
+  const id = 'b'.repeat(64);
+  const valid = { action: 'share-cache', ids: [id], uploadMiB: 2, storageGiB: 16 };
+  assert.ok(validAction(valid));
+  assert.ok(validAction({ action: 'scan-cache' }));
+  assert.ok(validAction({ action: 'stop-cache' }));
+  assert.ok(webLink('https://nostrface.co/model/' + id));
+  assert.equal(validAction({ action: 'scan-cache', root: '/' }), false);
+  for (const bad of [
+    { ids: [] },
+    { ids: ['demo'] },
+    { ids: ['../weight'] },
+    { ids: [id, id] },
+    { ids: [id + '\n'] },
+    { ids: [1] },
+    { uploadMiB: 0 },
+    { uploadMiB: 1.5 },
+    { uploadMiB: 101 },
+    { storageGiB: 0 },
+    { storageGiB: 1025 },
+    { storageGiB: Infinity },
+    { peers: [] },
+    { preserve: true },
+    { auto: true },
+    { auto: false, preserve: true },
+    { ids: [], auto: false, preserve: true },
+  ]) {
+    assert.equal(validAction({ ...valid, ...bad }), false);
+  }
+});
+
+test('automatic sharing cannot inject model paths, sources or unbounded preservation options', () => {
+  const automatic = { action: 'share-cache', auto: true, ids: [], uploadMiB: 1, storageGiB: 1 };
+  assert.ok(validAction(automatic));
+  assert.ok(validAction({ ...automatic, preserve: false }));
+  assert.ok(validAction({ ...automatic, preserve: true, uploadMiB: 100, storageGiB: 1024 }));
+  for (const bad of [
+    { ids: ['a'.repeat(64)] },
+    { auto: 1 },
+    { auto: 'true' },
+    { preserve: null },
+    { preserve: 'yes' },
+    { uploadMiB: 0 },
+    { storageGiB: NaN },
+    { storageGiB: 1025 },
+    { path: '/tmp' },
+    { url: 'https://example.org' },
+    { seeders: 2 },
+  ]) {
+    assert.equal(validAction({ ...automatic, ...bad }), false);
+  }
+});

@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
-import { useDesktopState } from '../../lib/desktop';
+import { isBusyPhase, useDesktopState } from '../../lib/desktop';
 import { demoModel } from '../../data/demo-model';
-import { formatBytes, type Model } from '../../data/catalogue';
+import type { WeightDownload } from '../../lib/model-sources';
+import { reportFileFor } from '../../lib/run-report';
+import { formatBytes } from '../../data/catalogue';
 import release from '../../data/demo-release.json';
 import styles from './desktop-run.module.css';
 
-const file = { path: release.weights.path, sha256: release.weights.sha256, pieces_root: demoModel.piecesRoot, quantization: demoModel.quantization };
+const demoFile = { path: release.weights.path, sha256: release.weights.sha256, pieces_root: demoModel.piecesRoot, quantization: demoModel.quantization };
 const prompts = {
   checking: 'Checking local files…',
   idle: 'Download & run',
@@ -16,17 +18,15 @@ const prompts = {
   running: 'Generating…',
 };
 
-export function DesktopRun({ model }: { model?: Model }) {
-  const files = model?.file ? [model.file, ...(model.otherFiles ?? [])] : [];
-  const [index, setIndex] = useState(0);
-  const selected = files[index];
+export function DesktopRun({ selected, page = '#/release' }: { selected?: WeightDownload; page?: string }) {
+  const file = selected ? reportFileFor(selected) : demoFile;
   const id = selected?.sha256 ?? 'demo';
   const { id: active, phase, completed, total, seed, uploaded, error, result } = useDesktopState(id);
   const [prompt, setPrompt] = useState('Which planet is the largest in our solar system? Answer in one sentence.');
   const [peers, setPeers] = useState(false);
   const [previousRun, setPreviousRun] = useState<number>();
   const showNewAnswer = useRef(false);
-  const busy = phase === 'checking' || phase === 'downloading' || phase === 'pausing' || phase === 'running';
+  const busy = isBusyPhase(phase);
   const cached = phase === 'ready' || phase === 'running';
   const send = window.modelSwarmDesktop?.send;
   const pause = phase === 'downloading' && (
@@ -51,23 +51,7 @@ export function DesktopRun({ model }: { model?: Model }) {
 
   return (
     <div className={styles.runner}>
-      {selected && (
-        <>
-          {files.length > 1 && (
-            <label>
-              Choose a file
-              <select value={index} onChange={(event) => setIndex(Number(event.target.value))} disabled={busy}>
-                {files.map((item, number) => (
-                  <option key={item.sha256} value={number}>
-                    {item.quantization} · {formatBytes(item.bytes)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <p>{selected.path}</p>
-        </>
-      )}
+      {selected && <p>{selected.path}</p>}
       {phase === 'unavailable' ? (
         <div className={styles.actions}>
           <button type='button' className='button' onClick={() => send?.({ action: 'select', id })}>
@@ -165,16 +149,14 @@ export function DesktopRun({ model }: { model?: Model }) {
             {result.metrics.generation_tokens_per_second !== undefined && <>{result.metrics.generation_tokens_per_second} tokens/s · </>}
             {result.metrics.peak_memory_gib} GiB peak memory · {result.metrics.context_tokens} context
           </p>
-          {!selected && (
-            <a
-              href='#/release#run-reports'
-              onClick={() => {
-                window.dispatchEvent(new CustomEvent('modelswarm:review-report', { detail: { file, report: { ...result.metrics, verdict: 'works' } } }));
-              }}
-            >
-              Review run report before sharing
-            </a>
-          )}
+          <a
+            href={`${page}#run-reports`}
+            onClick={() => {
+              window.dispatchEvent(new CustomEvent('modelswarm:review-report', { detail: { file, report: { ...result.metrics, verdict: 'works' } } }));
+            }}
+          >
+            {selected ? 'Review run report' : 'Review run report before sharing'}
+          </a>
         </div>
       )}
       {((!selected && cached) || seed !== 'off') && (

@@ -19,11 +19,25 @@ const subscribe = (update: () => void) =>
     update();
   }) ?? (() => {});
 
+export function useDesktopSnapshot() {
+  return useSyncExternalStore(subscribe, snapshot);
+}
+
+export function isBusyPhase(phase: DesktopState['phase']) {
+  return phase === 'checking' || phase === 'downloading' || phase === 'pausing' || phase === 'running';
+}
+
+const busySnapshot = () => isDesktop() && isBusyPhase(state.phase);
+
+export function useDesktopBusy() {
+  return useSyncExternalStore(subscribe, busySnapshot);
+}
+
 export function useDesktopState(id: string) {
-  const current = useSyncExternalStore(subscribe, snapshot);
+  const current = useDesktopSnapshot();
   const { id: active, phase } = current;
   useEffect(() => {
-    if (active !== id && (!active || phase === 'unavailable' || phase === 'idle' || phase === 'paused' || phase === 'ready')) {
+    if (active !== id && (!active || !isBusyPhase(phase))) {
       window.modelSwarmDesktop?.send({ action: 'select', id });
     }
   }, [id, active, phase]);
