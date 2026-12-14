@@ -32,6 +32,7 @@ type ComposerProps = {
   onChallengeAnswer: (index: number, value: string) => void;
   onDisconnect: () => void;
   reportFile: RunReportFile;
+  discussionHref?: string;
   reportDraft: RunReportDraft;
   onReportChange: (draft: RunReportDraft) => void;
   onPublishReport: (event: FormEvent<HTMLFormElement>) => Promise<void>;
@@ -61,6 +62,7 @@ export function DiscussionComposer({
   onChallengeAnswer,
   onDisconnect,
   reportFile,
+  discussionHref,
   reportDraft,
   onReportChange,
   onPublishReport,
@@ -119,6 +121,7 @@ export function DiscussionComposer({
       {scope === 'report' && (
         <RunReportForm
           file={reportFile}
+          discussionHref={discussionHref}
           draft={reportDraft}
           busy={reportBusy}
           publishing={phase === 'reporting'}

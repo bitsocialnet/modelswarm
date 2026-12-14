@@ -30,6 +30,27 @@
   gap: 1.125rem;
 }
 
+.variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.625rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.variants a {
+  padding: 0.55rem 0.875rem;
+  border-radius: 7px;
+  color: var(--dim);
+}
+
+.variants a[aria-current] {
+  background: var(--rule);
+  color: var(--text);
+  text-decoration: none;
+}
+
 .reportForm {
   padding: 1rem 0.75rem 0.75rem;
 }
@@ -221,6 +242,15 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.625rem;
+}
+
+.actions > input {
+  min-width: 0;
+  width: 100%;
+  padding: 0.625rem;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--rule-strong);
 }
 
 .actions > button[aria-expanded='true'] {

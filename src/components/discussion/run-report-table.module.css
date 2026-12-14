@@ -31,6 +31,10 @@
 
 .search input {
   width: 100%;
+}
+
+.tools select,
+.search input {
   min-height: 2.5rem;
   padding: 0 0.85rem;
   border: 0;
@@ -39,6 +43,13 @@
   color: var(--text);
   font: inherit;
   font-size: 0.875rem;
+}
+
+.origin {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--dim);
 }
 
 .search input::placeholder {
@@ -79,6 +90,7 @@
 }
 
 .scroller {
+  overflow-x: auto;
   min-width: 0;
   border-radius: var(--radius);
   background: var(--panel);
@@ -93,6 +105,7 @@
 
 .table th,
 .table td {
+  overflow-wrap: anywhere;
   padding: 0.8rem 0.75rem;
   border-bottom: 1px solid var(--rule);
   text-align: left;

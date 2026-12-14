@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findImport, importedModelPage } from '../../src/data/catalogue-links.ts';
+import snapshot from '../../src/data/openface.json' with { type: 'json' };
+import { findImport, findWeight, importedModelPage } from '../../src/data/catalogue-links.ts';
 
 const name = 'publisher/model + GGUF';
 const first = { kind: 'import', name, infohash: 'a'.repeat(40) };
@@ -15,6 +16,25 @@ test('variant URLs round-trip to the exact torrent, independently of catalogue o
     assert.equal(route.searchParams.get('m'), name);
     assert.equal(route.searchParams.get('hash'), model.infohash);
     assert.equal(findImport([second, first], route.searchParams.get('m')!, route.searchParams.get('hash')), model);
+  }
+});
+
+test('each curated file link selects the exact GGUF in the chosen torrent, even after reordering', () => {
+  for (const { files, ...model } of snapshot.entries) {
+    const [file, ...otherFiles] = files.toReversed();
+    const source = { file, otherFiles };
+    assert.equal(findWeight(source, null), file);
+    assert.equal(findWeight(source, ''), undefined);
+    for (const weight of files) {
+      const url = new URL(importedModelPage(model, weight.sha256) + '#run-reports', 'https://example.com/nested/');
+      assert.equal(url.pathname, '/nested/');
+      const route = new URL(url.hash.slice(1), url);
+      assert.equal(route.hash, '#run-reports');
+      assert.equal(route.searchParams.get('hash'), model.infohash);
+      assert.equal(findWeight(source, route.searchParams.get('file')), weight);
+      assert.equal(findWeight(source, weight.sha256.toUpperCase()), weight);
+      assert.equal(findWeight({ otherFiles: files.filter((entry) => entry !== weight) }, weight.sha256), undefined);
+    }
   }
 });
 

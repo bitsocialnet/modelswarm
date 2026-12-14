@@ -11,6 +11,14 @@ test('shared links can encode the section separator without changing the mirror 
   assert.equal(legacyRoute(next), null);
 });
 
+test('a formatter can escape the reports anchor after an exact file without changing an encoded model name', () => {
+  const base = '#/model?m=org%2Fname%23tag&hash=' + 'b'.repeat(40) + '&file=' + 'a'.repeat(64);
+  const nested = new URL('https://gateway.example/ipfs/CID/' + base + '%23run-reports');
+  assert.equal(legacyRoute(nested), base + '#run-reports');
+  assert.equal(legacyRoute(new URL(base + '#run-reports', nested)), null);
+  assert.equal(legacyRoute(new URL(base + '%23misc', nested)), null);
+});
+
 test('leave search terms, already valid anchors and unrelated routes alone', () => {
   for (const hash of ['#/models?q=C%23', '#/release?file=one%23two', '#/release#run-reports', '#/release%2523run-reports', '#/other%23run-reports']) {
     assert.equal(legacyRoute(new URL('https://modelswarm.org/' + hash)), null, hash);

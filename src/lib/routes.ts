@@ -12,5 +12,6 @@ export function legacyRoute({ pathname, search, hash }: Pick<URL, 'pathname' | '
   if (hash === '#faq') return '#/how#faq';
   // Link formatters may escape the second #. Never decode a literal %23 in search data.
   if (/^#\/(?:release|how)%23[a-z][a-z0-9-]*$/.test(hash)) return hash.replace('%23', '#');
+  if (/^#\/model\?[^#]+&file=[a-f0-9]{64}%23(run-reports|discussion-title)$/.test(hash)) return hash.replace(/%23([^%]+)$/, '#$1');
   return null;
 }

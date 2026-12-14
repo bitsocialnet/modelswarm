@@ -33,6 +33,7 @@ const measurements = [
 
 export function RunReportForm({
   file,
+  discussionHref,
   draft,
   busy,
   publishing,
@@ -46,6 +47,7 @@ export function RunReportForm({
   onSubmit,
 }: {
   file: RunReportFile;
+  discussionHref?: string;
   draft: RunReportDraft;
   busy: boolean;
   publishing: boolean;
@@ -60,12 +62,19 @@ export function RunReportForm({
 }) {
   return (
     <div className={styles.reportForm}>
-      <form className={styles.replyForm} method='post' onSubmit={(event) => void onSubmit(event)} aria-label='Publish a run report'>
+      <form
+        className={styles.replyForm}
+        method='post'
+        onSubmit={(event) => void onSubmit(event)}
+        aria-label={discussionHref ? 'Publish a run report' : 'Save a private run report'}
+      >
         <p>
           Report your experience with <code>{file.path}</code>.{' '}
           {sharedGateway
             ? 'On this gateway your draft lasts only until you leave the page.'
-            : 'You can save a private copy before posting. Only publish hardware details you want others to see.'}
+            : discussionHref
+              ? 'You can save a private copy before posting. Only publish hardware details you want others to see.'
+              : 'Your measurements stay on this device.'}
         </p>
         {saved && (
           <div className={styles.actions}>
@@ -95,7 +104,7 @@ export function RunReportForm({
           <input
             id='run-report-runtime'
             name='runtime'
-            placeholder='For example, llama.cpp b13171'
+            placeholder='LM Studio, Ollama or llama.cpp'
             value={draft.runtime}
             onChange={(event) => onChange({ ...draft, runtime: event.target.value })}
             required
@@ -170,9 +179,9 @@ export function RunReportForm({
             <button className='button button-create' type='submit' name='intent' value='publish' disabled={busy || !identityReady}>
               {publishing ? 'Publishing…' : 'Publish run report'}
             </button>
-          ) : !sharedGateway ? (
+          ) : !sharedGateway && discussionHref ? (
             <p>
-              To publish, <a href='#/release#discussion-title'>check live replies</a> in the conversation below.
+              To publish, <a href={discussionHref}>check live replies</a> in the conversation below.
             </p>
           ) : null}
         </div>

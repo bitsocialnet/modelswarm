@@ -32,6 +32,26 @@
   text-wrap: initial;
 }
 
+.fileChoice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.625rem 1rem;
+  font-size: 0.875rem;
+}
+
+.fileChoice select {
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--console);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
 .description {
   max-width: 44ch;
   color: var(--dim);
