@@ -49,6 +49,8 @@ def validate_files(files):
             elif key in leaves or directories.setdefault(key, spelling) != spelling:
                 raise ValueError(f"colliding directory path: {spelling}")
     total = sum(size for _, size in files)
+    if not total:
+        raise ValueError("hybrid torrent requires at least one nonempty file")
     if total > MAX_TOTAL_BYTES:
         raise ValueError("torrent total file size exceeds 4 TiB")
     return total

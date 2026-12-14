@@ -101,6 +101,14 @@ class PackingTests(unittest.TestCase):
                          [[b".pad", b"1-262143"], [b".pad", b"2-262143"]])
         self.assertEqual(len(info[b"pieces"]), 3 * 20)
 
+    def test_all_empty_selection_never_writes_an_unusable_torrent(self):
+        (self.source / "empty.txt").touch()
+        (self.source / "other.txt").touch()
+        self.assertIn("nonempty", self.pack(ok=False)["error"])
+        (self.source / "other.txt").write_text("data")
+        self.assertIn("nonempty", self.pack("--file", "empty.txt", ok=False)["error"])
+        self.assertFalse(self.torrent.exists())
+
     def test_selection_modes(self):
         excluded = [".gitattributes", ".hidden/a", "sub/.secret", "sub/__pycache__/tmp", "id_rsa.pub",
                     "cert.pem", "test.key", "tmp.incomplete", "test.lock", "model.part"]
@@ -110,10 +118,12 @@ class PackingTests(unittest.TestCase):
             target.touch()
         self.assertEqual(set(packing.sources(self.source)), {"config.json"})
         self.assertEqual(set(packing.sources(self.source, "unstaged")), {*excluded, "config.json"})
+        (self.source / "config.json").write_text("{}")
         self.pack("--file", "config.json", "--file", ".gitattributes")
         info = lt.bdecode(self.torrent.read_bytes())[b"info"]
         self.assertEqual(set(info[b"file tree"]), {b".gitattributes", b"config.json"})
-        self.assertEqual(info[b"pieces"], b"")
+        self.assertEqual(info[b"file tree"][b".gitattributes"], {b"": {b"length": 0}})
+        self.assertEqual(len(info[b"pieces"]), 20)
 
     def test_file_links_must_stay_in_tree_and_respect_staging(self):
         target = self.source / "file.txt"
@@ -131,8 +141,8 @@ class PackingTests(unittest.TestCase):
     def test_path_collisions_and_unsafe_selections(self):
         for paths in (("A/a", "a/b"), ("a", "A/b"), ("a/b", "A"), ("é", "e\u0301"), ("a", "a")):
             with self.subTest(paths=paths), self.assertRaises(ValueError):
-                packing.validate_files([(name, 0) for name in paths])
-        (self.source / "safe.txt").touch()
+                packing.validate_files([(name, 1) for name in paths])
+        (self.source / "safe.txt").write_text("safe")
         for name in ("../other", "/absolute", ".pad/payload", ".git/config", "a\\b", "missing"):
             self.pack("--file", name, ok=False)
         self.pack("--file", "safe.txt", "--file", "safe.txt", ok=False)

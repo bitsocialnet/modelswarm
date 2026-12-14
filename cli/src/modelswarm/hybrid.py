@@ -1,11 +1,14 @@
 """Loopback-only exchange of complete, unsigned hybrid torrents."""
 
 from contextlib import nullcontext
+import ctypes
+from itertools import pairwise
 import math
 import os
 from pathlib import Path
 import re
 import signal
+import sys
 import tempfile
 import threading
 import time
@@ -44,12 +47,15 @@ def layout(info, layers):
         if not isinstance(entry[b"path"], list) or any(b"/" in part for part in entry[b"path"]):
             raise ValueError("invalid torrent path")
         files.append((b"/".join(entry[b"path"]).decode(), entry[b"length"]))
-    if not packing.validate_files(files):
-        raise ValueError("no nonempty files to transfer")
+    packing.validate_files(files)
     for padding in ("indexed", "bare"):
         expected = packing.file_list(files, length, padding)
-        # Some existing hybrid swarms omit the final pad. Retain their original info bytes.
-        if entries == expected or (expected[-1].get(b"attr") == b"p" and entries == expected[:-1]):
+        if entries == expected:
+            break
+        # Only the pad at the end of the byte stream may be omitted. Empty
+        # files can follow it, but an aligned nonempty file cannot.
+        tail = next(i for i in reversed(range(len(expected))) if expected[i][b"length"])
+        if expected[tail].get(b"attr") == b"p" and entries == expected[:tail] + expected[tail + 1:]:
             break
     else:
         raise ValueError("unexpected file attributes or padding")
@@ -110,7 +116,8 @@ def read_torrent(path):
 def verify(directory, info, files, allow_unsafe, cancel, snapshot=None):
     paths = packing.sources(directory, requested=[name for name, _ in files])
     pieces, layers = bytearray(), {}
-    for i, (name, size) in enumerate(files):
+    padded = {tuple(entry[b"path"]) for entry, following in pairwise(info[b"files"]) if following.get(b"attr") == b"p"}
+    for name, size in files:
         if cancel.is_set():
             raise InterruptedDownload("hybrid verification interrupted")
         if paths[name].stat().st_size != size:
@@ -119,14 +126,14 @@ def verify(directory, info, files, allow_unsafe, cancel, snapshot=None):
         if snapshot is not None:
             checked = snapshot / name
             checked.parent.mkdir(parents=True, exist_ok=True)
-        padded = i < len(files) - 1 or info[b"files"][-1].get(b"attr") == b"p"
+        parts = tuple(packing.path_parts(name))
         with (checked.open("xb") if snapshot is not None else nullcontext()) as copy:
-            root = packing.hash_file(paths[name], size, info[b"piece length"], padded, pieces, layers,
+            root = packing.hash_file(paths[name], size, info[b"piece length"], parts in padded, pieces, layers,
                                      snapshot=copy, cancel=cancel)
         if not allow_unsafe and is_flagged(detect_format(checked)):
             raise ValueError(f"flagged file requires --allow-unsafe: {name}")
         branch = info[b"file tree"]
-        for part in packing.path_parts(name):
+        for part in parts:
             branch = branch[part]
         if root != branch[b""].get(b"pieces root"):
             raise ValueError(f"v2 pieces root mismatch: {name}")
@@ -198,6 +205,38 @@ def exchange(torrent, directory, listen, peers, timeout, emit, cancel):
         session.remove_torrent(handle)
 
 
+def publish_directory(directory, output, cancel):
+    """Atomically publish a complete directory without replacing a competing entry."""
+    if sys.platform == "win32":
+        # On Windows os.rename always fails if the destination exists.
+        rename, args = os.rename, (directory, output)
+    else:
+        # POSIX rename can replace an empty directory. Fail closed if the
+        # platform or filesystem lacks a no-replace operation.
+        libc = ctypes.CDLL(None, use_errno=True)
+        source, target = os.fsencode(directory), os.fsencode(output)
+        if b"\0" in source or b"\0" in target:
+            raise ValueError("embedded null in directory path")
+        if sys.platform == "darwin" and hasattr(libc, "renamex_np"):
+            rename = libc.renamex_np
+            rename.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint)
+            args = (source, target, 0x4)  # RENAME_EXCL
+        elif sys.platform == "linux" and hasattr(libc, "renameat2"):
+            rename = libc.renameat2
+            rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+            args = (-100, source, -100, target, 1)  # AT_FDCWD, RENAME_NOREPLACE
+        else:
+            raise OSError("atomic no-replace directory rename is unavailable")
+
+    if os.path.lexists(output):
+        raise ValueError("output appeared during transfer")
+    if cancel.is_set():
+        raise InterruptedDownload("hybrid transfer interrupted before publication")
+    if rename(*args):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), output)
+
+
 def transfer(args, emit):
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         raise ValueError("timeout must be finite and positive")
@@ -232,9 +271,7 @@ def transfer(args, emit):
                         (directory / name).parent.mkdir(parents=True, exist_ok=True)
                         (directory / name).touch(exist_ok=True)
                 verify(directory, info, files, args.allow_unsafe, cancel)
-                if os.path.lexists(output):
-                    raise ValueError("output appeared during transfer")
-                directory.rename(output)
+                publish_directory(directory, output, cancel)
             result["directory"] = str(output)
     finally:
         for sig, handler in handlers.items():

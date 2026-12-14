@@ -4,10 +4,12 @@ from contextlib import redirect_stdout
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -117,6 +119,49 @@ class HybridTests(unittest.TestCase):
         self.assertFalse(self.dest.exists())
         self.assertEqual(list(self.root.glob(".modelswarm-*")), [])
 
+    def pull_with_publication_race(self, after_check):
+        self.build()
+        lexists = os.path.lexists
+
+        def download(torrent, directory, *args):
+            (directory / "model").mkdir()
+            (directory / "model" / self.weights.name).write_bytes(self.payload)
+            return {}
+
+        def race(path):
+            exists = lexists(path)
+            if path == self.dest and exchange.called:
+                after_check(exchange.call_args.args[-1])
+            return exists
+
+        with patch.object(hybrid, "exchange", side_effect=download) as exchange, \
+                patch("os.path.lexists", side_effect=race), redirect_stdout(io.StringIO()) as out:
+            code = main(["pull-torrent", str(self.torrent), "-o", str(self.dest), "--peer", "127.0.0.1:1"])
+        self.assertEqual(list(self.root.glob(".modelswarm-*")), [])
+        return code, json.loads(out.getvalue())
+
+    def test_cancel_after_final_output_check_prevents_publication(self):
+        code, result = self.pull_with_publication_race(lambda cancel: cancel.set())
+        self.assertEqual(code, 130, result)
+        self.assertFalse(self.dest.exists())
+
+    def test_competing_empty_directory_is_preserved_after_final_output_check(self):
+        def create_competitor(cancel):
+            self.dest.mkdir()
+            self.competitor = self.dest.stat()
+
+        code, result = self.pull_with_publication_race(create_competitor)
+        self.assertEqual(code, 1, result)
+        self.assertTrue(os.path.samestat(self.competitor, self.dest.stat()))
+        self.assertEqual(list(self.dest.iterdir()), [])
+
+    def test_unavailable_no_replace_fails_closed(self):
+        with patch.object(sys, "platform", "linux"), patch.object(hybrid.ctypes, "CDLL", return_value=object()), \
+                self.assertRaisesRegex(OSError, "no-replace"):
+            hybrid.publish_directory(self.source, self.dest, threading.Event())
+        self.assertTrue(self.source.is_dir())
+        self.assertFalse(self.dest.exists())
+
     def exchange(self):
         command = [sys.executable, "-B", "-m", "modelswarm"]
         args = [*command, "seed-torrent", self.torrent, self.source, "--timeout", "15"]
@@ -146,6 +191,28 @@ class HybridTests(unittest.TestCase):
         self.torrent.write_bytes(lt.bencode(data))
         self.exchange()
         self.assertEqual(list(self.dest.iterdir()), [self.dest / self.weights.name])
+
+    def test_real_omitted_tail_pad_before_trailing_empty_files(self):
+        for name in ("z1.txt", "z2.txt"):
+            (self.source / name).touch()
+        data = self.build()
+        info = data[b"info"]
+        self.assertEqual(info[b"files"].pop(1)[b"attr"], b"p")
+        tail = len(self.payload) % info[b"piece length"]
+        info[b"pieces"] = info[b"pieces"][:-20] + hashlib.sha1(self.payload[-tail:]).digest()
+        self.torrent.write_bytes(lt.bencode(data))
+        self.exchange()
+        for name in ("z1.txt", "z2.txt"):
+            self.assertEqual((self.dest / name).read_bytes(), b"")
+
+    def test_omitted_interior_pad_rejected_before_aligned_file_and_empty_tail(self):
+        (self.source / "z1.txt").write_bytes(bytes(262144))
+        (self.source / "z2.txt").touch()
+        data = self.build("bare")
+        info = data[b"info"]
+        self.assertEqual(info[b"files"].pop(1)[b"attr"], b"p")
+        with self.assertRaisesRegex(ValueError, "padding"):
+            hybrid.layout(info, data[b"piece layers"])
 
     def test_real_bare_multifile_with_link_empty_file_and_no_final_pad(self):
         (self.source / "model").mkdir()

@@ -30,23 +30,38 @@ def run(command, env):
     return result.stdout
 
 
+def wait_for_peer(stream, command, timeout):
+    # Readability guarantees bytes, not a complete line. A partial event must
+    # not keep a stalled child alive beyond the original deadline.
+    deadline = time.monotonic() + timeout
+    pending = bytearray()
+    os.set_blocking(stream.fileno(), False)
+    with selectors.DefaultSelector() as events:
+        events.register(stream, selectors.EVENT_READ)
+        while (remaining := deadline - time.monotonic()) > 0 and events.select(remaining):
+            try:
+                chunk = os.read(stream.fileno(), 65536)
+            except BlockingIOError:
+                continue
+            if not chunk:
+                raise RuntimeError(f"Seeder exited early: {command}")
+            pending.extend(chunk)
+            lines = pending.split(b"\n")
+            pending = lines.pop()
+            for line in lines:
+                if line.startswith(b"{") and (event := json.loads(line)).get("event") == "seeding":
+                    return event["peer"]
+                print(line.decode().strip(), flush=True)
+            if len(pending) > 1024 * 1024:
+                raise RuntimeError(f"Seeder output line too long: {command}")
+    raise TimeoutError(f"Seeder not ready: {command}")
+
+
 @contextmanager
-def seeder(command, env):
+def seeder(command, env, *, ready_timeout=60):
     process = subprocess.Popen(command, env=env, stdin=subprocess.PIPE, stderr=subprocess.STDOUT, stdout=subprocess.PIPE, bufsize=0)
     try:
-        with selectors.DefaultSelector() as events:
-            events.register(process.stdout, selectors.EVENT_READ)
-            deadline = time.monotonic() + 60
-            while events.select(deadline - time.monotonic()):
-                line = process.stdout.readline()
-                if not line:
-                    raise RuntimeError(f"Seeder exited early: {command}")
-                if line.startswith(b"{") and (event := json.loads(line)).get("event") == "seeding":
-                    yield event["peer"]
-                    break
-                print(line.decode().strip(), flush=True)
-            else:
-                raise TimeoutError(f"Seeder not ready: {command}")
+        yield wait_for_peer(process.stdout, command, ready_timeout)
         if command[0] == sys.executable:
             process.terminate()
         output = process.communicate(timeout=10)[0]
@@ -56,6 +71,8 @@ def seeder(command, env):
         if process.poll() is None:
             process.kill()
         process.wait()
+        process.stdin.close()
+        process.stdout.close()
 
 
 def verify(folder, files):
