@@ -9,7 +9,8 @@ function CacheOptions({ sharing }: { sharing: CacheSharing }) {
   const [ids, setIds] = useState<string[]>(selection?.ids ?? []);
   const [uploadMiB, setUpload] = useState(selection?.uploadMiB ?? 2);
   const [storageGiB, setStorage] = useState(selection?.storageGiB ?? 16);
-  const size = matches.reduce((bytes, match) => bytes + (ids.includes(match.id) ? match.bytes : 0), 0);
+  const selected = new Set(ids);
+  const size = matches.reduce((bytes, match) => bytes + (selected.has(match.id) ? match.bytes : 0), 0);
   const tooLarge = size > storageGiB * 2 ** 30;
 
   return (
@@ -20,7 +21,7 @@ function CacheOptions({ sharing }: { sharing: CacheSharing }) {
           <label key={match.id} className={styles.file}>
             <input
               type='checkbox'
-              checked={ids.includes(match.id)}
+              checked={selected.has(match.id)}
               onChange={(event) => setIds(event.target.checked ? [...ids, match.id] : ids.filter((id) => id !== match.id))}
             />
             <span>{match.name}</span>
@@ -72,6 +73,22 @@ function CacheOptions({ sharing }: { sharing: CacheSharing }) {
   );
 }
 
+function sharingStatus(sharing: CacheSharing) {
+  switch (sharing.phase) {
+    case 'scanning':
+      return 'Checking local files against the catalogue’s SHA-256 hashes…';
+    case 'checking':
+      return 'Verifying your selection and preparing the swarms…';
+    case 'stopping':
+      return 'Stopping…';
+    case 'on':
+      return `Sharing · ${formatBytes(sharing.uploaded)} uploaded`;
+    case 'ready':
+      if (sharing.error) return <span className={styles.error}>{sharing.error}</span>;
+      return sharing.matches.length > 0 ? 'File hashes match the catalogue. Sharing uses temporary APFS clones.' : 'No matching files found in readable caches.';
+  }
+}
+
 export function CacheSharingPanel() {
   const { sharing } = useDesktopSnapshot();
   const busy = sharing && sharing.phase !== 'ready';
@@ -94,20 +111,7 @@ export function CacheSharingPanel() {
       </div>
       {sharing && (
         <>
-          <p role='status'>
-            {sharing.phase === 'scanning' && 'Checking local files against the catalogue’s SHA-256 hashes…'}
-            {sharing.phase === 'checking' && 'Verifying your selection and preparing the swarms…'}
-            {sharing.phase === 'stopping' && 'Stopping…'}
-            {sharing.phase === 'on' && `Sharing · ${formatBytes(sharing.uploaded)} uploaded`}
-            {sharing.phase === 'ready' &&
-              (sharing.error ? (
-                <span className={styles.error}>{sharing.error}</span>
-              ) : sharing.matches.length > 0 ? (
-                'File hashes match the catalogue. Sharing uses temporary APFS snapshots.'
-              ) : (
-                'No matching files found in readable caches.'
-              ))}
-          </p>
+          <p role='status'>{sharingStatus(sharing)}</p>
           {sharing.matches.length > 0 && <CacheOptions sharing={sharing} />}
         </>
       )}

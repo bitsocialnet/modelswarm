@@ -99,7 +99,8 @@ export class Runner {
         const { sharing } = this.state;
         if (this.cacheWorker || sharing?.phase !== 'ready') return;
         const { ids, uploadMiB, storageGiB } = request;
-        const selected = sharing.matches.filter(({ id }) => ids.includes(id));
+        const requested = new Set(ids);
+        const selected = sharing.matches.filter(({ id }) => requested.has(id));
         if (selected.length !== ids.length || selected.reduce((total, match) => total + match.bytes, 0) > storageGiB * 2 ** 30) return;
         if (this.seeder) {
           this.update({ ...this.state, sharing: { ...sharing, error: 'Stop seeding on the Qwen page before sharing cached models.' } });

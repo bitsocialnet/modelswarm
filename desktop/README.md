@@ -8,6 +8,8 @@ HTTPS is the default. On Qwen, you can opt into BitTorrent v2 during transfer or
 
 For a curated GGUF, choose a size and download just that file over HTTPS. You can download and run these files inside the Mac app without an external tool. The client checks pieces, the full SHA-256 and the file format before offering a separate run button. Those files are pinned to catalogue hashes and upstream revisions. They have no ModelSwarm publisher signature. Large files need enough free space and memory. The alpha handles one text prompt at a time, up to 500 characters, a 2,048-token context and 128 generated tokens. Some model architectures may need a newer runtime. Text-only use excludes image inputs and adapters.
 
+For a curated file, choose **Review run report** after a successful run to inspect its measurements. Save privately on your Mac or submit to a verified thread if the catalogue includes one. Qwen is the bundled public thread.
+
 ## Share models you already have
 
 1. Open **Models** and choose **Scan caches**. This offline scan reads regular files in the default Hugging Face (`~/.cache/huggingface/hub`), LM Studio (`~/.lmstudio/models` and `~/.cache/lm-studio/models`) and Ollama (`~/.ollama/models/blobs`) folders. It skips symlinks and inaccessible files. A size match triggers a SHA-256 check against Qwen and the 53 curated GGUFs. Duplicate copies appear once. Custom cache locations are outside this scan.
@@ -49,7 +51,7 @@ Run these from `desktop/` after building. The cache test validates every bundled
 node tests/cache.mjs
 QWEN_FILE="/path/to/qwen2.5-0.5b-instruct-q4_k_m.gguf" node tests/recheck.mjs
 build/ModelSwarm-darwin-arm64/ModelSwarm.app/Contents/Resources/native/python/bin/python3.11 -IBS tests/loopback.py
-build/ModelSwarm-darwin-arm64/ModelSwarm.app/Contents/Resources/native/python/bin/python3.11 -IBS tests/cache_seeding_test.py
+build/ModelSwarm-darwin-arm64/ModelSwarm.app/Contents/Resources/native/python/bin/python3.11 -IBS tests/cache_seeding_test.py -v
 QWEN_FILE="/path/to/qwen2.5-0.5b-instruct-q4_k_m.gguf" corepack yarn smoke
 ```
 
