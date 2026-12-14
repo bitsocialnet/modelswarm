@@ -19,7 +19,8 @@ Last reviewed 14 December 2026. The current priority is repeat use by people run
 - [x] A local [Apple Silicon alpha](desktop/README.md) with a bundled transfer engine and runtime. This milestone is a tested local build.
 - [x] Exact links, local reports, filters and Mac measurement review across 53 curated GGUFs. A catalogue operator can [attach a verified crosspost](catalogue/README.md#connect-a-curated-file-to-a-signed-discussion). Qwen remains the bundled public thread.
 - [x] [NostrFace source matching](docs/reference/model-sources.md) with signature checks, shared torrents and an extra Qwen source.
-- [x] [Opt-in Mac cache sharing](desktop/README.md#share-models-you-already-have) in existing swarms with aggregate limits. The transfer test covers a loopback peer.
+- [x] [PACKING_SPEC v1](cli/interop/README.md) for standalone hybrid torrents alongside signed v0 releases. Verified matching infohashes and bidirectional transfers with Pirate Face and NostrFace over loopback.
+- [x] [Opt-in Mac cache sharing](desktop/README.md#share-models-you-already-have) with automatic rescans, multiple swarms per file, dated seeder counts and optional capped preservation downloads.
 
 ## Next
 
@@ -41,7 +42,7 @@ Use the [30-day product plan](docs/pmf-plan.md) to decide what earns another mon
 
 ### 3. Expand only where people return
 
-- [ ] Extend the desktop transfer queue, per-file limits and disk management. Check cache sharing with independent peers. Test native clients on Linux and Windows before claiming support.
+- [ ] Extend the desktop transfer queue, per-file limits and disk management. Measure real availability from a second network and the age of seeder counts before expanding automatic preservation. Test native clients on Linux and Windows before claiming support.
 - [ ] Make a signed publisher release possible without operating a node. Keep Forge RPC an optional default for hosted workflows, allow another compatible provider or self-hosting, and test migration with the publisher's key. Add signed sponsor links with the stable release format.
 - [ ] Add a live, selectable catalogue of hubs with the static fallback. Use indexers only for search. Test a mirror hub that indexes existing files, attributes the upstream repository, and reconciles signed records with matching file hashes.
 - [ ] Package the CLI for a one-line install. Support `pull owner/repo` and test hand-offs to Ollama, LM Studio and llama.cpp. Retain the local Hugging Face endpoint and distinguish SDK compatibility from support for each downstream app.

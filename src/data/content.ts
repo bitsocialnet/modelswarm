@@ -63,7 +63,13 @@ export const COMPARE_ROWS: { label: string; cells: [string, string, string, stri
   },
   {
     label: 'Get the files',
-    cells: ['Download from the Hub', 'BitTorrent and web seeds', 'BitTorrent and web seeds', 'BitTorrent and web seeds', 'Direct download or BitTorrent'],
+    cells: [
+      'Download from the Hub',
+      'BitTorrent and web seeds',
+      'BitTorrent and web seeds',
+      'BitTorrent and web seeds',
+      'Direct download or BitTorrent. The Mac alpha can share cached files across swarms.',
+    ],
   },
   {
     label: 'Check the source',

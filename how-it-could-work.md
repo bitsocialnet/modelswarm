@@ -239,8 +239,8 @@ The mirror hub lists what is popular; pieces roots appear only when someone seed
 
 - **Sources are used together.** The client downloads from torrent peers and HTTP mirrors at once and verifies everything against the manifest.
 - **Torrents carry web seeds.** A torrent that lists HTTP mirrors as web seeds can be downloaded when it has no peers yet, so a new release is available from its first minute without anyone re-hosting it.
-- **Hybrid torrents.** A torrent can carry both v1 and v2 metadata, so older clients can still join the swarm. Whether that is worth the cost is [open](open-questions.md#torrents).
-- **Downloaders seed.** The Mac alpha lets a user opt into seeding verified Qwen or [sharing matching cached files](desktop/README.md#share-models-you-already-have) while the app is open. A ratio setting is planned. Today `modelswarm pull` uploads verified pieces only while it runs; seeding after it exits is planned.
+- **Hybrid torrents.** The CLI can [pack an unsigned archive](cli/interop/README.md) following Pirate Face’s PACKING_SPEC v1. Matching the exact file set, root name, layout and hashes preserves swarm identity. Retain older torrents with their original IDs. Signed v0 releases still use one v2 torrent per file.
+- **Downloaders seed.** The Mac alpha can [share verified files](desktop/README.md#share-models-you-already-have) across compatible swarms, rescan four local caches and optionally download scarce files under a session budget. Each action requires opt-in. An endangered label describes one swarm at its last observation.
 - **Into the tools people use.** After a download, a hand-off makes the verified files usable in Ollama, LM Studio and llama.cpp without copying them by hand.
 - **Browsers mostly browse.** A browser cannot join an ordinary BitTorrent swarm. The website is for finding, reading and discussing; large downloads happen in a BitTorrent client or the command line.
 - **When there are no seeders and no mirror, the file is gone.** The release, the manifest and the discussion remain, so anyone who still has the file can seed it again and every reader can verify it is the same file.

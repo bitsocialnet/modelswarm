@@ -24,6 +24,10 @@ Each match requires the same path, size, SHA-256 and pieces root. Existing torre
 
 The website shows a link for a shared listing and an additional trackerless magnet only for a distinct swarm. It drops a match if the selected file or pinned source changes. It does not contact NostrFace or Nostr relays when you browse.
 
+## Sharing a local file
+
+The [Mac packager](../../desktop/prepare_models.py) also checks the pinned Pirate Face archive for other curated GGUFs in that repository. A secondary variant can join only when its path, byte length and v2 pieces root match the archive tree. The worker verifies local bytes against the curated SHA-256 and counts the file once toward the storage limit, even when several swarms match. A listing in another index adds no new swarm when the torrent identity is already present. See the [cross-client transfer results](../../cli/interop/README.md).
+
 ## Refresh
 
 From the repository root, use the [CLI Python environment](../../cli/README.md) with its pinned libtorrent dependency. NostrFace verification also needs the site's Node dependencies. Run `corepack yarn install --immutable` once. To update just the NostrFace links, keep the current OpenFace snapshot and run only the second import.
