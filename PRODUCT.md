@@ -20,7 +20,7 @@ Help people choose a specific model file using real observations from similar ma
 
 ## Positioning
 
-Use existing sources, including OpenFace, Pirate Face and Hugging Face. A file can occur in several distinct torrents. Check identities before associating a result. A publisher signs a release under their own key and communities can carry the same conversation across independently hosted clients.
+Use existing sources, including OpenFace, Pirate Face, NostrFace and Hugging Face. A file can occur in several distinct torrents. Check identities before associating a result. A publisher signs a release under their own key and communities can carry the same conversation across independently hosted clients.
 
 ## Operating Context
 
@@ -28,8 +28,8 @@ People have limited disk, RAM, bandwidth and time. Start with a small working GG
 
 ## Capabilities and Constraints
 
-- A static React and Vite app uses strict TypeScript and hash routes. It bundles catalogue data and Qwen reports. Check live replies through browser peers, with a read-only gateway fallback and optional compatible RPC settings. Local keys and drafts belong to the current origin.
-- The browser runs the signed Qwen GGUF through WebAssembly. The Mac alpha bundles llama.cpp, verified HTTPS delivery, resume and opt-in Qwen torrents. Other curated files can be tried on the Mac. General archive magnets require an external client.
+- A static React and Vite app uses strict TypeScript and hash routes. It bundles catalogue data, the Qwen discussion and per-file SmolLM2 project measurements. Check live replies through browser peers, with a read-only gateway fallback and optional compatible RPC settings. Local keys and drafts belong to the current origin.
+- The browser runs the signed Qwen GGUF through WebAssembly. The Mac alpha bundles llama.cpp, verified HTTPS delivery, resume and opt-in Qwen torrents. Selected curated files can run on the Mac. The Mac alpha can share verified files from local caches on request. General archive magnets require an external client.
 - Separate signed releases from imports, self-reported numbers from verified file identity, and a local build from a distributable app. Never infer demand from the number of files or project tests. See the [roadmap](roadmap.md).
 - Money never affects ranking. Forge RPC is an optional default for hosted workflows. Preserve compatible provider choice and self-hosting.
 

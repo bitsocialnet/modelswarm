@@ -122,7 +122,7 @@ export const STEPS: Step[] = [
   },
   {
     title: 'Run reports and discussion',
-    body: 'Bring the Qwen demo’s discussions and file-matched run reports to other releases. Find reports from hardware like yours.',
+    body: 'Connect more verified releases to public threads and collect results from people using different hardware.',
     estimate: '2–3 weeks',
   },
   {

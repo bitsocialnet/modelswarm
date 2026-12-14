@@ -185,6 +185,8 @@ Discussion is a core feature, not an extra. Every release, crosspost and mirror 
 
 The [Qwen thread](docs/reference/discussion.md) opens with two saved project measurements. A reader can request live replies via pkc-js, fall back to a verified read-only gateway or choose a compatible PKC node. The web client checks the signed file's SHA-256 before loading the bundled WebAssembly runtime. The [Mac alpha](desktop/README.md) uses libtorrent and llama.cpp. Either can prefill a report. Publishing requires an explicit user action. Save and publish are separate. The thread stays the same across [static mirrors](docs/reference/mirrors.md), while local storage and drafts are specific to each origin.
 
+Each curated GGUF has a report link and private drafts. Operators can attach a [verified discussion](catalogue/README.md#connect-a-curated-file-to-a-signed-discussion) to matching files. Readers can filter individual reports by hardware, runtime, peak memory and outcome.
+
 A **run report** is a structured reply that says how a model ran on one machine. It is the headline social feature: the question people ask most about a model is whether it runs on what they have.
 
 | Field | Example |
@@ -238,7 +240,7 @@ The mirror hub lists what is popular; pieces roots appear only when someone seed
 - **Sources are used together.** The client downloads from torrent peers and HTTP mirrors at once and verifies everything against the manifest.
 - **Torrents carry web seeds.** A torrent that lists HTTP mirrors as web seeds can be downloaded when it has no peers yet, so a new release is available from its first minute without anyone re-hosting it.
 - **Hybrid torrents.** A torrent can carry both v1 and v2 metadata, so older clients can still join the swarm. Whether that is worth the cost is [open](open-questions.md#torrents).
-- **Downloaders seed.** The Mac alpha lets a user opt into seeding verified Qwen while the app is open. A ratio setting is planned. Today `modelswarm pull` uploads verified pieces only while it runs; seeding after it exits is planned.
+- **Downloaders seed.** The Mac alpha lets a user opt into seeding verified Qwen or [sharing matching cached files](desktop/README.md#share-models-you-already-have) while the app is open. A ratio setting is planned. Today `modelswarm pull` uploads verified pieces only while it runs; seeding after it exits is planned.
 - **Into the tools people use.** After a download, a hand-off makes the verified files usable in Ollama, LM Studio and llama.cpp without copying them by hand.
 - **Browsers mostly browse.** A browser cannot join an ordinary BitTorrent swarm. The website is for finding, reading and discussing; large downloads happen in a BitTorrent client or the command line.
 - **When there are no seeders and no mirror, the file is gone.** The release, the manifest and the discussion remain, so anyone who still has the file can seed it again and every reader can verify it is the same file.

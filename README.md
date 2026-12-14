@@ -7,14 +7,14 @@
 ## Getting Started
 
 1. [Try Qwen](https://modelswarm.org/#/release). Choose **Download & run** for the 491 MB GGUF, or select an existing copy. The browser verifies its SHA-256 and runs it locally on the CPU. A recent desktop browser with free memory works best. Your prompt and answer stay on your device.
-2. [Compare run reports](https://modelswarm.org/#/release#run-reports). Start with the saved results. Choose **Check live replies** for the public Bitsocial thread. Peers and network services may see your IP address. You can review your measurements and choose whether to publish. Only Qwen has this full flow today.
+2. [Compare run reports](https://modelswarm.org/#/release#run-reports). Start with the saved results. Choose **Check live replies** for the public Bitsocial thread. Peers and network services may see your IP address. You can review your measurements and choose whether to publish. Qwen has a public thread. Each curated GGUF supports private reports and can use a [verified discussion](catalogue/README.md#connect-a-curated-file-to-a-signed-discussion).
 3. [Find another model](https://modelswarm.org/#/models). Filter by download size and format. Choose one GGUF file or open a torrent with a compatible client. Check the license before sharing. The signed Qwen torrent requires BitTorrent v2 support, such as qBittorrent with libtorrent 2.x.
 
 ## What You Can Do
 
-- **Select a file.** The bundled catalogue contains one signed Qwen release, twenty curated repositories with 53 single-file options, and 104 imported torrent records. Some entries share a model family. [Source matching](docs/reference/model-sources.md) preserves upstream authorship, revision and distinct swarms.
-- **Compare the same bytes.** A report names the file's SHA-256, BitTorrent pieces root and quantization. A verified signature identifies the key that made a claim. Check its hardware and settings before relying on the numbers. The two initial reports are project measurements. See [discussion](docs/reference/discussion.md).
-- **Keep a local copy.** The [Apple Silicon desktop alpha](desktop/README.md) bundles the site, libtorrent and llama.cpp. It supports resume, local inference and opt-in seeding of signed Qwen. The additional curated GGUF files use HTTPS. This is a source build. Public installers are pending.
+- **Select a file.** The bundled catalogue contains one signed Qwen release, twenty curated repositories with 53 single-file options, and 104 imported torrent records. Verified NostrFace listings link to the same twenty swarms and one additional Qwen torrent. Some entries share a model family. [Source matching](docs/reference/model-sources.md) preserves upstream authorship, revision and distinct swarms.
+- **Compare the same bytes.** A report names the file's SHA-256, BitTorrent pieces root and quantization. A verified signature identifies the key that made a claim. Check its hardware and settings before relying on the numbers. Qwen and the three [SmolLM2 variants](src/data/smollm2-runs.json) have project measurements. Use the hardware, runtime and peak memory filters to compare results. See [discussion](docs/reference/discussion.md).
+- **Keep a local copy.** The [Apple Silicon desktop alpha](desktop/README.md) bundles the site, libtorrent and llama.cpp. It supports resume, local inference and optional seeding. It can also [share existing files](desktop/README.md#share-models-you-already-have) from compatible Hugging Face, LM Studio and Ollama caches. The additional curated GGUF downloads use HTTPS. This is a source build. Public installers are pending.
 - **Sign a release.** The [CLI](cli/RELEASES.md) currently requires a publisher-operated Bitsocial node. A hub can crosspost the signed release and moderate its own thread. Readers and other hubs can choose different listings.
 - **Host a mirror.** Download the [static site archive](https://modelswarm.org/modelswarm.zip) and [checksum](https://modelswarm.org/modelswarm.zip.sha256). See [hosting and IPFS](docs/reference/mirrors.md). A copy includes saved reports. New replies require a reachable community and new downloads need peers or an HTTP source.
 
@@ -59,7 +59,7 @@ Releases will carry sponsor links in a `funding` field, starting with the first 
 
 - Each hub has its own moderators, rules and anti-spam challenge, and you choose which hubs you follow. A moderator can remove anything from their hub.
 - Only the publisher can post in their own profile.
-- Every release is signed. Anyone can publish a model called `llama-5`, but only the real publisher's key signs releases in the real publisher's profile. Check the key against the publisher's website or model card. Readable `.bso` names come later.
+- ModelSwarm releases are signed. Imported listings may instead identify a third-party indexer. Anyone can publish a model called `llama-5`, but only the real publisher's key signs releases in the real publisher's profile. Check the key against the publisher's website or model card. Readable `.bso` names come later.
 
 ### Is it legal?
 
@@ -87,7 +87,7 @@ A signature connects a release to a key. A checksum tells you whether bytes matc
 
 ### Does it work with my tools?
 
-Today the CLI runs a local endpoint for the Hugging Face Python library: set `HF_ENDPOINT` and download as usual (see the [endpoint guide](cli/ENDPOINT.md)). A hand-off to Ollama, LM Studio and llama.cpp is planned. GGUF files you download can already be loaded into those tools by hand.
+Today the CLI runs a local endpoint for the Hugging Face Python library: set `HF_ENDPOINT` and download as usual (see the [endpoint guide](cli/ENDPOINT.md)). The Mac alpha can share matching files from local caches. Direct hand-off to another app is planned. GGUF files you download can already be loaded into those tools by hand.
 
 ### Does it run models for me?
 

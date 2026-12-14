@@ -14,7 +14,7 @@ const POINTS = [
   },
   {
     title: 'Nobody runs the list',
-    body: 'This catalogue is one of many possible. Anyone can host one from the same torrents and hubs, and the swarms are the same ones Pirate Face uses.',
+    body: 'Anyone can host a catalogue. Identical torrent links let people share files across ModelSwarm, Pirate Face, OpenFace and NostrFace.',
     link: { label: 'Run your own catalogue', href: doc('catalogue/README.md') },
   },
 ];
