@@ -1,18 +1,69 @@
 import { formatBytes, formatSeeders, type Model } from '../../data/catalogue';
-import type { WeightDownload } from '../../lib/model-sources';
+import { demoModel } from '../../data/demo-model';
+import release from '../../data/demo-release.json';
+import { nostrFaceListings, type WeightDownload } from '../../lib/model-sources';
 import { DownloadIcon } from '../icons/icons';
 import styles from './model-sources.module.css';
+
+const demoFile = {
+  path: release.weights.path,
+  bytes: release.weights.size,
+  sha256: release.weights.sha256,
+  piecesRoot: demoModel.piecesRoot,
+  https: demoModel.https,
+};
+
+function NostrFaceSources({ file, openFace, pirateFace }: { file: typeof demoFile; openFace?: string | null; pirateFace?: string }) {
+  return nostrFaceListings(file, { openFace, pirateFace }).map((source) => (
+    <div key={source.eventId}>
+      <p>
+        {source.magnet ? (
+          <>
+            <a href={source.magnet}>NostrFace magnet · {formatBytes(source.bytes)}</a>. Select <strong>{file.path}</strong> to download just this file.{' '}
+            <a href={source.url}>View the archive</a>
+          </>
+        ) : (
+          <>
+            The <a href={source.url}>NostrFace listing</a> points to the same torrent as {source.shared}.
+          </>
+        )}
+      </p>
+      <details>
+        <summary>Indexer signature checked on {source.observedAt}</summary>
+        <p>The NostrFace indexer signed this listing. Check the original model card for authorship.</p>
+        <ul className={styles.files}>
+          <li>
+            Indexer key
+            <span>
+              <code>{source.indexer}</code>
+            </span>
+          </li>
+          <li>
+            Nostr event ID
+            <span>
+              <code>{source.eventId}</code>
+            </span>
+          </li>
+        </ul>
+      </details>
+    </div>
+  ));
+}
 
 export function ModelSources({ model, selectedFile }: { model: Model; selectedFile?: WeightDownload }) {
   const { file, sourceObservedAt } = model;
   // The Pirate Face archive was checked for the primary GGUF only. Some contain just that file.
   const pirateFace = !selectedFile || selectedFile.sha256 === file?.sha256 ? model.pirateFace : undefined;
   if (model.kind === 'demo') {
-    if (!pirateFace) return null;
     return (
-      <p className={styles.alternative}>
-        Prefer a magnet link? <a href={pirateFace.magnet}>Get the same GGUF from Pirate Face peers</a>.
-      </p>
+      <div className={styles.sources}>
+        {pirateFace && (
+          <p>
+            Prefer a magnet link? <a href={pirateFace.magnet}>Get the same GGUF from Pirate Face peers</a>.
+          </p>
+        )}
+        <NostrFaceSources file={demoFile} pirateFace={pirateFace?.magnet} />
+      </div>
     );
   }
   if (!file) return null;
@@ -62,6 +113,7 @@ export function ModelSources({ model, selectedFile }: { model: Model; selectedFi
           )}
         </ul>
         <p>Sizes cover the full torrent. Seeder counts as of {sourceObservedAt}.</p>
+        <NostrFaceSources file={selected} openFace={model.download} pirateFace={pirateFace?.magnet} />
         <details>
           <summary>Check file hashes</summary>
           <ul className={styles.files}>

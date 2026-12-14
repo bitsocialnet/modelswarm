@@ -1,5 +1,4 @@
-.sources,
-.alternative {
+.sources {
   max-width: var(--measure);
   margin-top: 1rem;
   color: var(--dim);
@@ -8,7 +7,6 @@
 }
 
 .sources a,
-.alternative a,
 .sources summary {
   color: var(--text);
 }

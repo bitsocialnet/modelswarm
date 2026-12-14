@@ -1,3 +1,5 @@
+import nostrFace from '../data/nostrface.json' with { type: 'json' };
+
 type FileIdentity = { path: string; bytes: number; sha256: string; piecesRoot: string };
 type Weight = FileIdentity & { quantization: string };
 type Repository = { name: string; revision: string };
@@ -16,11 +18,9 @@ export type CuratedSources = {
 
 export const openFaceListing = (name: string) => `https://openface.co/?repo=${encodeURIComponent(`model/${name}`)}`;
 
-// Derive all links from pinned identities. No trackers, web seeds or arbitrary URLs from either mirror.
-const mirror = (swarm: Swarm) => ({
-  ...swarm,
-  magnet: `magnet:?xt=urn:btih:${swarm.infohash}&xt=urn:btmh:1220${swarm.infohashV2}`,
-});
+// Derive all links from pinned identities. No trackers, web seeds or arbitrary URLs from any mirror.
+const magnet = (swarm: Pick<Swarm, 'infohash' | 'infohashV2'>) => `magnet:?xt=urn:btih:${swarm.infohash}&xt=urn:btmh:1220${swarm.infohashV2}`;
+const mirror = (swarm: Swarm) => ({ ...swarm, magnet: magnet(swarm) });
 
 const direct = (repo: Repository, path: string) => `https://huggingface.co/${repo.name}/resolve/${repo.revision}/${encodeURIComponent(path)}`;
 
@@ -62,4 +62,28 @@ export function demoMirror(
   )
     return undefined;
   return mirror(entry.pirateFace);
+}
+
+// A refreshed catalogue or demo may have moved on since this independent snapshot was built.
+export function nostrFaceListings(file: FileIdentity & { https: string }, known: { openFace?: string | null; pirateFace?: string }, snapshot = nostrFace) {
+  const listings = [];
+  for (const archive of snapshot.entries) {
+    if (direct(archive, file.path) !== file.https || !/^[a-f0-9]{40}$/.test(archive.infohash) || !/^[a-f0-9]{64}$/.test(archive.infohashV2)) continue;
+    const matching = archive.files.some(
+      (item) => item.path === file.path && item.bytes === file.bytes && item.sha256 === file.sha256 && item.piecesRoot === file.piecesRoot,
+    );
+    if (!matching) continue;
+    const link = magnet(archive);
+    const shared = link === known.openFace ? 'OpenFace' : link === known.pirateFace ? 'Pirate Face' : undefined;
+    listings.push({
+      url: `https://nostrface.co/model/${archive.infohash}`,
+      shared,
+      magnet: shared ? undefined : link,
+      bytes: archive.bytes,
+      eventId: archive.eventId,
+      indexer: snapshot.indexer,
+      observedAt: snapshot.observedAt,
+    });
+  }
+  return listings;
 }
