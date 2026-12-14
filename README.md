@@ -77,9 +77,9 @@ Not across the network. A release is a signed post in its publisher's own profil
 
 Use it: ModelSwarm can download from it. But one company holds the files, the list of what exists and the discussion, and it can remove a model or be made to. Hugging Face restricted [GPT-4chan](https://thegradient.pub/gpt-4chan-lessons/) in 2022, and a [DMCA notice from Meta](https://github.com/github/dmca/blob/master/2023/03/2023-03-21-meta.md) had GitHub take down repositories for downloading the leaked LLaMA weights in 2023. In September 2026 Nvidia [agreed to buy Hugging Face](https://techcrunch.com/2026/09/03/nvidia-confirms-it-will-buy-hugging-face-for-12-9-billion/). In ModelSwarm, Hugging Face is one mirror among many.
 
-### How is it different from Pirate Face?
+### How does ModelSwarm compare with other catalogues?
 
-Pirate Face supplies model torrents. ModelSwarm can reuse their magnets. Our experiment links an exact file to signed reports that different hosts can read. [OpenFace](https://github.com/openface-ai/openface) adds an archive and seeder network. See [how we compare](docs/pmf-plan.md#what-the-alternatives-do-well).
+[Pirate Face](https://pirateface.co/) and [OpenFace](https://github.com/openface-ai/openface) list torrents that ModelSwarm can reuse. [NostrFace](https://github.com/nostrface/nostrface) also supports signed listings and discussion through Nostr relays. ModelSwarm uses Bitsocial communities to collect results for the exact file you want to run. [Compare the five projects](https://modelswarm.org/#/how#compare) or [see the Qwen reports](https://modelswarm.org/#/release#run-reports).
 
 ### Is a signed model safe to run?
 

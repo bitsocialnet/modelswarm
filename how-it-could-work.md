@@ -13,37 +13,33 @@ That company can remove a model, and others can make it do so:
 - Hugging Face restricted access to [GPT-4chan](https://thegradient.pub/gpt-4chan-lessons/) in 2022.
 - Meta's [DMCA notice of March 2023](https://github.com/github/dmca/blob/master/2023/03/2023-03-21-meta.md) had GitHub take down repositories for downloading the leaked LLaMA weights.
 
-Torrents already solve the storage half. [Academic Torrents](https://academictorrents.com/) and [Pirate Face](https://pirateface.co/) publish models as magnet links, and a file with seeders cannot be deleted by any host. Each list is still run by one website, which also hosts the discussion, and a magnet link says nothing about who published the file. Pirate Face's CLI can keep a copy of its magnet index on the user's machine, so listed models stay reachable when the site is down; what gets listed is still Pirate Face's decision.
+A BitTorrent swarm can keep a file available while someone seeds it. Finding a release, verifying who signed it and learning whether it runs on your hardware are separate problems. Two catalogues can point to the very same swarm.
 
-ModelSwarm splits the hub into parts that no single party holds:
+ModelSwarm uses [Bitsocial](https://bitsocial.net) for two jobs:
 
-- **Nobody runs the list.** A release is a signed post in its publisher's own profile. No hub, indexer or company can remove it from there, and anyone can run an indexer over the same public data.
-- **Nobody owns the communities.** Hubs are Bitsocial communities. Anyone can create one, each sets its own rules, and the discussion about a model does not depend on one website staying online.
-
-A project that only moves files cannot add these two without first building a peer-to-peer social network. [Bitsocial](https://bitsocial.net) is that network.
+- **Publishing.** Publishers can sign releases in a profile they control. Anyone can index those posts. A catalogue operator decides what appears in their copy.
+- **Discussion.** A community can crosspost a release and moderate its own thread. Independent clients can read the same replies. Run reports link a result to a file by SHA-256, BitTorrent pieces root and quantization. The hardware and measurements are self-reported.
 
 ## Compared With Other Projects
 
-The [product comparison](docs/pmf-plan.md#what-the-alternatives-do-well) covers OpenFace and the adoption experiment. Its archive, Pirate Face and Hugging Face can all be sources. An upstream revision or repository name alone does not identify a torrent. Keep each swarm separate, and associate observations with exact file identities. [Source checks](docs/reference/model-sources.md) describe the current implementation.
+| | Hugging Face | Pirate Face | OpenFace | NostrFace | ModelSwarm |
+|---|---|---|---|---|---|
+| Find a model | Hub search and model cards | Torrent directory and a local index | Archive mirrors and signed DHT records | Signed listings on Nostr relays | Bundled catalogue and Bitsocial communities |
+| Get the files | Download from the Hub | BitTorrent and web seeds | BitTorrent and web seeds | BitTorrent and web seeds | Direct download or BitTorrent |
+| Check the source | Repository owner and commit | Upstream checksums and verified handles | File hashes and signed archive attestations | Nostr signer and published file hashes | Bitsocial signing key on releases. Imports show their source |
+| Run locally | Use a compatible library or app | Download into the Hugging Face cache | Pick a quantization or use the local Hub endpoint | Launch an installed runtime with nf run | Try Qwen in the browser or run selected GGUFs in the Mac alpha |
+| Community activity | Repository discussions | Model discussions | Archive health and replication data | Comments on signed listings | Signed reports for an exact file in a Bitsocial thread |
 
-| | Hugging Face | Pirate Face | ModelSwarm |
-|---|---|---|---|
-| Where the files are | Hugging Face's servers | Seeders, with Hugging Face as a web seed | Seeders, plus any HTTP mirror, including Hugging Face |
-| Who can delist a model | Hugging Face | Pirate Face, which runs the list. A copy of its index synced earlier still finds the model | Nobody across the network. A hub can drop a release from its own board, not from the publisher's profile |
-| Who published this file | A Hugging Face account | A Pirate Face handle, verified through the matching Hugging Face account | A signing key, the same across every release by that publisher |
-| When a corrupted or swapped file is caught | The host is trusted | Each piece against the listed torrent's hashes during the download, then each whole file against Hugging Face's SHA-256 | During the download, piece by piece, against the release its publisher signed |
-| Where discussion happens | Hugging Face | On Pirate Face | Peer-to-peer communities, each with its own rules |
-| Works with existing tools | Yes | Yes, through its `pirateface` pip package for Python tools | Hugging Face SDK through a local endpoint; Ollama, LM Studio and llama.cpp planned |
+Checked 14 December 2026 against [Hugging Face](https://huggingface.co/docs/hub/models-downloading), [Pirate Face](https://pirateface.co/how-it-works), [OpenFace](https://github.com/openface-ai/openface) and [NostrFace](https://github.com/nostrface/nostrface). These are examples of each workflow. The [Qwen demo](https://modelswarm.org/#/release) has a public thread. The Apple Silicon app is a local build.
 
-Pirate Face as described on [pirateface.co](https://pirateface.co/) and in its [CLI README](https://github.com/pirateface/pirateface_cli) on 17 November 2026.
+NostrFace also decentralizes discovery and discussion. Its clients exchange signed listings and comments through Nostr relays. An archive indexer can sign a listing for somebody else’s model. Check the signing key separately from the upstream attribution. ModelSwarm uses publisher profiles and community threads instead. See the [adoption plan](docs/pmf-plan.md#what-the-alternatives-do-well) and [file matching rules](docs/reference/model-sources.md).
 
-Moving model files over torrents is a solved problem, and several projects do it well. Each of them still runs the list:
+### Other distribution approaches
 
-- [Pirate Face](https://pirateface.co/) lists models as magnet links with Hugging Face web seeds, checks files against Hugging Face's SHA-256 and offers a `pip` package and [CLI](https://github.com/pirateface/pirateface_cli) that download, seed and build torrents without changes to existing Python code. The CLI can keep a local copy of the magnet index for when the site is down, and can submit a model that was never on Hugging Face. Pirate Face still decides what is listed, verifies creators through their Hugging Face accounts and hosts discussion on its own website.
 - [Academic Torrents](https://academictorrents.com/) indexes models as torrents on its own website.
 - [Tensorseed](https://tensorseed.dev/) mirrors Hugging Face models and datasets over BitTorrent v2 with HTTP and S3 mirrors, and checks every file against a signed catalog anchored on the Chia blockchain. Clients pin the key of the catalog's publisher, and the project serves its own catalog (nine entries in November 2026). In ModelSwarm each publisher signs their own releases from their own profile, and no blockchain is involved.
 - [Hippius Hub](https://hippius.com/hippius-hub) is a registry for models and containers with a drop-in replacement for `huggingface_hub`. Files are split across independent storage miners on a Bittensor subnet; accounts, namespaces and the search index are run by Hippius.
-- [Radicle](https://radicle.xyz/) is peer-to-peer Git in which repositories are signed by their maintainers' keys and no company holds the list. It is the nearest design: Radworks [said in November 2026](https://x.com/radworks_/status/2122279596402061811) that model weight distribution over Radicle is being worked on; nothing had shipped at the time.
+- [Radicle](https://radicle.xyz/) is peer-to-peer Git in which repositories are signed by their maintainers' keys and no company holds the list. Radworks [said in November 2026](https://x.com/radworks_/status/2122279596402061811) that model weight distribution over Radicle is being worked on; nothing had shipped at the time.
 
 ModelSwarm is not:
 
