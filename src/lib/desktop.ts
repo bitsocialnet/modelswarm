@@ -19,8 +19,12 @@ const subscribe = (update: () => void) =>
     update();
   }) ?? (() => {});
 
+export function useDesktopSnapshot() {
+  return useSyncExternalStore(subscribe, snapshot);
+}
+
 export function useDesktopState(id: string) {
-  const current = useSyncExternalStore(subscribe, snapshot);
+  const current = useDesktopSnapshot();
   const { id: active, phase } = current;
   useEffect(() => {
     if (active !== id && (!active || phase === 'unavailable' || phase === 'idle' || phase === 'paused' || phase === 'ready')) {

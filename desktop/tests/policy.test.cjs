@@ -73,3 +73,30 @@ test('Finder can only receive a model selector and never a renderer path', () =>
   assert.equal(validAction({ action: 'reveal', id: 'demo', path: '/tmp' }), false);
   assert.equal(validAction({ action: 'reveal', id: '../../Library' }), false);
 });
+
+test('cache actions accept bounded selection and limits, never paths or peers', () => {
+  const id = 'b'.repeat(64);
+  const valid = { action: 'share-cache', ids: [id], uploadMiB: 2, storageGiB: 16 };
+  assert.ok(validAction(valid));
+  assert.ok(validAction({ action: 'scan-cache' }));
+  assert.ok(validAction({ action: 'stop-cache' }));
+  assert.ok(webLink('https://nostrface.co/model/' + id));
+  assert.equal(validAction({ action: 'scan-cache', root: '/' }), false);
+  for (const bad of [
+    { ids: [] },
+    { ids: ['demo'] },
+    { ids: ['../weight'] },
+    { ids: [id, id] },
+    { ids: [id + '\n'] },
+    { ids: [1] },
+    { uploadMiB: 0 },
+    { uploadMiB: 1.5 },
+    { uploadMiB: 101 },
+    { storageGiB: 0 },
+    { storageGiB: 1025 },
+    { storageGiB: Infinity },
+    { peers: [] },
+  ]) {
+    assert.equal(validAction({ ...valid, ...bad }), false);
+  }
+});

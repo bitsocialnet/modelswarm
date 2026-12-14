@@ -10,9 +10,10 @@ import sys
 import libtorrent as lt
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "cli/src"), str(ROOT / "catalogue")]
+sys.path[:0] = [str(ROOT / "cli/src"), str(ROOT / "catalogue"), str(ROOT / "desktop")]
 from modelswarm.manifest import SCHEMA, encode_manifest, validate_manifest
 from openface import read_torrent
+from cache_seeding import upload_params
 
 
 def prepare(repo, archive, output):
@@ -20,8 +21,13 @@ def prepare(repo, archive, output):
     info = envelope[b"info"]
     if hashlib.sha256(lt.bencode(info)).hexdigest() != repo["infohashV2"]:
         raise ValueError("Archive hash differs from the catalogue")
-    # Only this file's authenticated pieces are reused. Keep the archive's own
-    # magnet intact on the web. These per-file torrents never join a new swarm.
+    # Cache sharing joins the existing hybrid swarm. Strip trackers, web
+    # seeds and nodes. Per-file metadata below remains HTTPS-only.
+    clean = lt.bencode({b"info": info, b"piece layers": envelope[b"piece layers"]})
+    if str(lt.torrent_info(clean).info_hashes().v1) != repo["infohash"]:
+        raise ValueError("Unexpected hybrid archive")
+    upload_params(clean, repo["files"], output, repo["infohashV2"])
+    (output / (repo["infohashV2"] + ".torrent")).write_bytes(clean)
     for item in repo["files"]:
         if not re.fullmatch(r"[A-Za-z0-9_.-]+\.gguf", item["path"]):
             raise ValueError("Expected a single GGUF filename")

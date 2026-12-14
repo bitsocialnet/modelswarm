@@ -3,16 +3,17 @@ import type { ChildProcess } from 'node:child_process';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { DesktopAction, DesktopState, RunMetrics } from './api';
+import type { CacheMatch, DesktopAction, DesktopState, RunMetrics } from './api';
 
-type Operation = 'status' | 'run' | 'pull' | 'swarm' | 'seed' | 'download';
+type Operation = 'status' | 'run' | 'pull' | 'swarm' | 'seed' | 'download' | 'scan-cache' | 'share-cache';
 type Update =
   | { event: 'file'; digest: string; name: string }
   | { event: 'status'; phase: 'idle' | 'paused' | 'ready' }
   | { event: 'progress'; completed: number; total: number }
   | { event: 'running' }
   | { event: 'result'; answer: string; metrics: RunMetrics }
-  | { event: 'seed'; uploaded: number };
+  | { event: 'seed' | 'shared'; uploaded: number }
+  | { event: 'matches'; matches: CacheMatch[] };
 
 export class Runner {
   private state: DesktopState = { id: '', phase: 'checking', completed: 0, total: 0, seed: 'off', uploaded: 0 };
@@ -21,6 +22,7 @@ export class Runner {
   private closing?: Promise<void>;
   private task?: ChildProcess;
   private seeder?: ChildProcess;
+  private cacheWorker?: ChildProcess;
   private seedError?: string;
   private readonly native: string;
   private readonly cache: string;
@@ -88,11 +90,41 @@ export class Runner {
           this.task.kill();
         }
         break;
+      case 'scan-cache':
+        if (this.cacheWorker) return;
+        this.change({ sharing: { phase: 'scanning', matches: [], uploaded: 0 } });
+        this.start('scan-cache');
+        break;
+      case 'share-cache': {
+        const { sharing } = this.state;
+        if (this.cacheWorker || sharing?.phase !== 'ready') return;
+        const { ids, uploadMiB, storageGiB } = request;
+        const selected = sharing.matches.filter(({ id }) => ids.includes(id));
+        if (selected.length !== ids.length || selected.reduce((total, match) => total + match.bytes, 0) > storageGiB * 2 ** 30) return;
+        if (this.seeder) {
+          this.update({ ...this.state, sharing: { ...sharing, error: 'Stop seeding on the Qwen page before sharing cached models.' } });
+          return;
+        }
+        const selection = { ids, uploadMiB, storageGiB };
+        this.change({ sharing: { phase: 'checking', matches: sharing.matches, uploaded: 0, selection } });
+        this.start('share-cache', JSON.stringify(selection));
+        break;
+      }
+      case 'stop-cache':
+        if (this.cacheWorker && this.state.sharing) {
+          this.change({ sharing: { ...this.state.sharing, phase: 'stopping' } });
+          this.cacheWorker.kill();
+        }
+        break;
       case 'seed':
         if (!request.enabled && this.seeder) {
           this.change({ seed: 'stopping' });
           this.seeder.kill();
         } else if (request.enabled && !this.seeder && this.state.id === 'demo' && this.state.phase === 'ready') {
+          if (this.cacheWorker && this.state.sharing?.selection) {
+            this.update({ ...this.state, error: 'Stop sharing cached files on the Models page before seeding Qwen here.' });
+            return;
+          }
           this.seedError = undefined;
           this.change({ seed: 'starting', uploaded: 0 });
           this.start('seed');
@@ -102,8 +134,8 @@ export class Runner {
 
   close() {
     if (this.closing) return this.closing;
-    const pending = [this.task, this.seeder].filter((worker): worker is ChildProcess => !!worker);
-    // Mark the runner closed before signalling either child. In particular,
+    const pending = [this.task, this.seeder, this.cacheWorker].filter((worker): worker is ChildProcess => !!worker);
+    // Mark the runner closed before signalling any child. In particular,
     // the seeder's exit must not start a verification worker during shutdown.
     this.closing = Promise.resolve().then(async () => {
       await Promise.all(
@@ -144,7 +176,10 @@ export class Runner {
       stdio: ['pipe', 'pipe', 'ignore'],
     });
     if (operation === 'seed') this.seeder = child;
+    else if (operation === 'scan-cache' || operation === 'share-cache') this.cacheWorker = child;
     else this.task = child;
+
+    let matches: CacheMatch[] | undefined;
 
     let result: DesktopState['result'];
     let status: DesktopState['phase'] | undefined;
@@ -186,12 +221,41 @@ export class Runner {
         case 'result':
           result = { run: ++this.completedRuns, answer: update.answer, metrics: update.metrics };
           break;
+        case 'matches':
+          matches = update.matches;
+          break;
+        case 'shared': {
+          const { sharing } = this.state;
+          if (sharing && sharing.phase !== 'stopping') this.change({ sharing: { ...sharing, phase: 'on', uploaded: update.uploaded } });
+          break;
+        }
         case 'seed':
           if (this.state.seed !== 'stopping') this.change({ seed: 'on', uploaded: update.uploaded });
       }
     });
     child.once('close', (code) => {
       if (this.closing) return;
+      if (operation === 'scan-cache' || operation === 'share-cache') {
+        this.cacheWorker = undefined;
+        const { sharing } = this.state;
+        if (!sharing) return;
+        const stopped = sharing.phase === 'stopping';
+        if (operation === 'scan-cache' && stopped) this.change({ sharing: undefined });
+        else if (operation === 'scan-cache' && code === 0 && matches) this.change({ sharing: { ...sharing, phase: 'ready', matches } });
+        else
+          this.change({
+            sharing: {
+              ...sharing,
+              phase: 'ready',
+              error: stopped
+                ? undefined
+                : operation === 'scan-cache'
+                  ? 'Scan failed. Check cache permissions and try again.'
+                  : 'Sharing stopped. Scan again and make sure the files are on the same APFS volume as your app data.',
+            },
+          });
+        return;
+      }
       if (operation === 'seed') {
         this.seeder = undefined;
         const stopped = this.state.seed === 'stopping';

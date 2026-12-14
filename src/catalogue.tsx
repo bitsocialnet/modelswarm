@@ -1,3 +1,4 @@
+import { CacheSharingPanel } from './components/cache-sharing/cache-sharing';
 import { isDesktop } from './lib/desktop';
 import { Suspense, use, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Topbar } from './components/topbar/topbar';
@@ -51,6 +52,7 @@ export default function Catalogue() {
               </header>
             </div>
           </Bones>
+          {isDesktop() && <CacheSharingPanel />}
         </div>
         <section className={`wrap ${styles.browse}`} aria-labelledby='browse-title'>
           <Suspense fallback={<ModelDirectory models={[demoEntry]} loading />}>

@@ -169,8 +169,14 @@ def infer(path, prompt):
 
 def main():
     command, root, selected = sys.argv[1:]
+    if command in ("scan-cache", "share-cache"):
+        from cache_seeding import share as share_cache
+        signal.signal(signal.SIGTERM, terminate)
+        request = None if command == "scan-cache" else json.loads(sys.stdin.read(8192))
+        share_cache(ROOT, Path(root), model("demo"), request, emit)
+        return
     if selected != "demo" and command not in ("download", "status", "run"):
-        raise ValueError("Only the Qwen release supports public peers")
+        raise ValueError("Only the Qwen release supports public peer downloads")
     if selected == "demo" and command == "download":
         raise ValueError("Use pull for Qwen")
     cancel = threading.Event()
