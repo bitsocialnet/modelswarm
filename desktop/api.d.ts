@@ -7,10 +7,20 @@ export type RunMetrics = {
   generation_tokens_per_second?: number;
 };
 
-export type CacheMatch = { id: string; name: string; bytes: number; source: string; license: string };
-export type CacheSelection = { ids: string[]; uploadMiB: number; storageGiB: number };
+export type CacheMatch = { id: string; name: string; bytes: number; source: string; license: string; seeders?: number | null; observedAt?: string };
+export type CacheSelection = { ids: string[]; uploadMiB: number; storageGiB: number; auto?: boolean; preserve?: boolean };
+export type CacheActivity = {
+  active: CacheMatch[];
+  swarms: number;
+  fetching?: string;
+  failed: number;
+  downloaded: number;
+  scanning: boolean;
+};
 export type CacheSharing = {
-  phase: 'scanning' | 'ready' | 'checking' | 'on' | 'stopping';
+  phase: 'scanning' | 'ready' | 'checking' | 'on' | 'stopping' | 'failed';
+  blocked?: boolean;
+  activity?: CacheActivity;
   matches: CacheMatch[];
   selection?: CacheSelection;
   uploaded: number;

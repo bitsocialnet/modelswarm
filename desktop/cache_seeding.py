@@ -1,16 +1,20 @@
-"""Share only verified, selected GGUFs in existing swarms on macOS."""
+"""Share verified GGUFs from local caches or a limited, opt-in preservation pass."""
 import base64
 import ctypes
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import stat
 import tempfile
 import time
 
 import libtorrent as lt
 from modelswarm.cache import ensure_directory
+from modelswarm.formats import validate_file_format
+from modelswarm.upstream import PublicHub, UpstreamError
 from modelswarm.engine import MIB, file_sha256, public_source_filter, session_settings
 
 
@@ -20,6 +24,7 @@ def roots(home):
         ("LM Studio", home / ".lmstudio/models"),
         ("LM Studio", home / ".cache/lm-studio/models"),
         ("Ollama", home / ".ollama/models/blobs"),
+        ("OpenAgents", home / ".openagents/models"),
     )
 
 
@@ -27,8 +32,12 @@ def catalogue(native, demo):
     snapshot = json.loads((native / "openface.json").read_text())
     records = {}
     for repo in snapshot["entries"]:
-        for item in repo["files"]:
-            records[item["sha256"]] = {**item, "archive": repo["infohashV2"], "license": repo["license"]}
+        for index, item in enumerate(repo["files"]):
+            records[item["sha256"]] = {
+                **item, "archive": repo["infohashV2"], "license": repo["license"], "primary": index == 0,
+                "repo": repo["name"], "revision": repo["revision"], "seeders": repo["seeders"],
+                "observedAt": snapshot["observedAt"],
+            }
     if snapshot["demo"]["sha256"] != demo["sha256"] or snapshot["demo"]["piecesRoot"] != demo["pieces_root"]:
         raise ValueError("Unexpected demo identity")
     records[demo["sha256"]] = {**snapshot["demo"], "archive": None, "license": "apache-2.0"}
@@ -46,7 +55,17 @@ def clone(source, destination):
         os.close(target)
 
 
-def scan(home, records, staging=None):
+def match_for(entry, source):
+    match = {"id": entry["sha256"], "name": entry["path"], "bytes": entry["bytes"],
+             "source": source, "license": entry["license"]}
+    if "observedAt" in entry:
+        match.update(seeders=entry["seeders"], observedAt=entry["observedAt"])
+    return match
+
+
+def scan(home, records, staging=None, room=None, misses=None):
+    if not records:
+        return []
     sizes = {entry["bytes"] for entry in records.values()}
     matches = {}
     for source, root in roots(home):
@@ -61,22 +80,37 @@ def scan(home, records, staging=None):
                     info = os.stat(name, dir_fd=directory, follow_symlinks=False)
                     if not stat.S_ISREG(info.st_mode) or info.st_size not in sizes:
                         continue
+                    if room is not None and info.st_size > room:
+                        continue
+                    # Don't keep rehashing the same unrelated multi-GB files.
+                    fingerprint = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                    if misses is not None and fingerprint in misses and misses[fingerprint] not in records:
+                        continue
                     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
                     with os.fdopen(fd, "rb") as stream:
                         opened = os.fstat(fd)
-                        if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(info, opened):
+                        if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(info, opened) or opened.st_size != info.st_size:
                             continue
                         digest = hashlib.file_digest(stream, "sha256").hexdigest()
                         entry = records.get(digest)
-                        if not entry or digest in matches or entry["bytes"] != opened.st_size:
+                        if not entry:
+                            if misses is not None:
+                                misses[fingerprint] = digest
+                            continue
+                        if digest in matches or entry["bytes"] != opened.st_size:
                             continue
                         if staging:
                             snapshot = staging / digest
                             clone(fd, snapshot)
-                            if file_sha256(snapshot) != digest:
-                                raise ValueError("Cache changed while preparing upload")
-                        matches[digest] = {"id": digest, "name": entry["path"], "bytes": entry["bytes"],
-                                           "source": source, "license": entry["license"]}
+                            try:
+                                if snapshot.stat().st_size != entry["bytes"] or file_sha256(snapshot) != digest:
+                                    raise ValueError("Cache changed while preparing upload")
+                            except (OSError, ValueError):
+                                snapshot.unlink(missing_ok=True)
+                                continue
+                        if room is not None:
+                            room -= entry["bytes"]
+                        matches[digest] = match_for(entry, source)
                 except OSError:
                     # An inaccessible or disappearing cache entry is not a match.
                     continue
@@ -110,63 +144,192 @@ def upload_params(raw, files, staging, archive):
     return params
 
 
-def serve(session, torrents, emit):
-    handles = []
-    try:
-        for params in torrents:
-            handles.append(session.add_torrent(params))
-        last = None
-        while os.getppid() != 1:
-            stats = [handle.status() for handle in handles]
-            if any(status.errc.value() or not status.upload_mode or status.total_payload_download for status in stats):
-                raise RuntimeError("Unexpected share state")
-            if all(status.state in (lt.torrent_status.finished, lt.torrent_status.seeding) for status in stats):
-                if last is None:
-                    for handle in handles:
-                        handle.force_dht_announce()
-                uploaded = sum(status.total_payload_upload for status in stats)
-                if uploaded != last:
-                    emit("shared", uploaded=uploaded)
-                    last = uploaded
-            elif any(status.state == lt.torrent_status.downloading for status in stats):
-                raise RuntimeError("Could not verify selected pieces")
-            time.sleep(0.5)
-    finally:
-        session.pause()
-        for handle in handles:
-            session.remove_torrent(handle)
+def preserve(entry, destination, progress):
+    # The same credential-free, DNS-pinned HTTPS transport used for release
+    # manifests. Only packaged catalogue fields can select a file or revision.
+    if not (re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", entry["repo"])
+            and re.fullmatch(r"[0-9a-f]{40}", entry["revision"])
+            and re.fullmatch(r"[A-Za-z0-9_.-]+\.gguf", entry["path"])):
+        raise ValueError("Expected a pinned GGUF")
+    if shutil.disk_usage(destination.parent).free < entry["bytes"] + 256 * MIB:
+        raise OSError("Insufficient storage")
+    hub = PublicHub(destination.parent, timeout=3600)
+    url = f"{hub.base_url}/{entry['repo']}/resolve/{entry['revision']}/{entry['path']}"
+    digest = hashlib.sha256()
+    remaining = entry["bytes"]
+    with hub._response(url, time.monotonic() + hub.timeout) as response, destination.open("xb") as output:
+        if hub._content_length(response) not in (None, remaining):
+            raise ValueError("Wrong file size")
+        while remaining:
+            if os.getppid() == 1:
+                raise SystemExit(130)
+            block = response.read(min(MIB, remaining))
+            if not block:
+                raise ValueError("Truncated file")
+            remaining -= len(block)
+            progress(len(block))
+            digest.update(block)
+            output.write(block)
+    if digest.hexdigest() != entry["sha256"]:
+        raise ValueError("Digest mismatch")
+    validate_file_format(destination, "gguf")
+
+
+class Sharing:
+    def __init__(self, native, demo, records, staging, rate, budget, emit):
+        self.native, self.demo, self.records = native, demo, records
+        self.staging, self.rate, self.emit = staging, rate, emit
+        self.room = self.allowance = budget
+        self.active, self.groups, self.handles = {}, {}, {}
+        self.session = None
+        self.sources = json.loads((native / "swarm-sources.json").read_text())
+        self.uploaded = self.downloaded = self.failed = 0
+        self.fetching = None
+        self.last = None
+        self.next_scan = self.next_report = 0
+        self.misses = {}
+
+    def adopt(self, matches):
+        changed = set()
+        for match in matches:
+            digest = match["id"]
+            entry = self.records[digest]
+            self.active[digest] = match
+            self.room -= entry["bytes"]
+            for archive in {entry["archive"], *self.sources["additional"].get(digest, [])}:
+                self.groups.setdefault(archive, []).append(entry)
+                changed.add(archive)
+        for archive in changed:
+            if os.getppid() == 1:
+                raise SystemExit(130)
+            if archive is None:
+                raw = base64.b64decode(self.demo["torrent"]["metadata"])
+                expected = self.demo["torrent"]["infohash_v2"]
+            else:
+                if not re.fullmatch(r"[a-f0-9]{64}", archive):
+                    raise ValueError("Unexpected swarm ID")
+                raw = (self.native / "weights" / (archive + ".torrent")).read_bytes()
+                expected = archive
+            params = upload_params(raw, self.groups[archive], self.staging, expected)
+            if not self.session:
+                self.session = lt.session({**session_settings(True, 0), "upload_rate_limit": self.rate * MIB})
+                self.session.set_ip_filter(public_source_filter())
+            # When a second quantization arrives in the same torrent, recheck
+            # only that swarm with the expanded set of mapped files.
+            if archive in self.handles:
+                previous = self.handles.pop(archive)
+                self.uploaded += previous.status().total_payload_upload
+                self.session.remove_torrent(previous)
+            self.handles[archive] = self.session.add_torrent(params)
+
+    def report(self, scanning=False):
+        stats = [handle.status() for handle in self.handles.values()]
+        if any(s.errc.value() or not s.upload_mode or s.total_payload_download for s in stats):
+            raise RuntimeError("Unexpected share state")
+        if any(s.state == lt.torrent_status.downloading for s in stats):
+            raise RuntimeError("Could not verify selected pieces")
+        ready = all(s.state in (lt.torrent_status.finished, lt.torrent_status.seeding) for s in stats)
+        if not ready:
+            self.last = None
+            return
+        if self.last is None or self.last["active"] != list(self.active.values()):
+            for handle in self.handles.values():
+                handle.force_dht_announce()
+        summary = dict(uploaded=self.uploaded + sum(s.total_payload_upload for s in stats),
+                       downloaded=self.downloaded, active=list(self.active.values()),
+                       swarms=len(stats), scanning=scanning, failed=self.failed)
+        if self.fetching:
+            summary["fetching"] = self.fetching["path"]
+        if summary != self.last:
+            self.emit("shared", **summary)
+            self.last = summary
+
+    def check_caches(self):
+        if os.getppid() == 1:
+            raise SystemExit(130)
+        if time.monotonic() >= self.next_scan and self.room:
+            self.report(scanning=True)
+            candidates = {key: entry for key, entry in self.records.items()
+                          if key not in self.active and entry is not self.fetching and entry["bytes"] <= self.room}
+            self.adopt(scan(Path.home(), candidates, self.staging, self.room, self.misses))
+            self.next_scan = time.monotonic() + 60
+        self.report()
+
+    def progress(self, count):
+        self.downloaded += count
+        if time.monotonic() >= self.next_report:
+            self.check_caches()
+            self.next_report = time.monotonic() + 1
+
+    def rescue(self):
+        for digest in dict.fromkeys(self.sources["scarce"]):
+            self.check_caches()
+            entry = self.records[digest]
+            if (digest in self.active or entry["bytes"] > min(self.room, self.allowance)
+                    or entry["license"] not in ("apache-2.0", "mit") or not entry.get("primary")
+                    or type(entry.get("seeders")) is not int or not 0 <= entry["seeders"] < 3):
+                continue
+            self.fetching = entry
+            # Reserve space before the transfer. Even a failed attempt spends
+            # the full file allowance and is never retried in this session.
+            self.room -= entry["bytes"]
+            self.allowance -= entry["bytes"]
+            path = self.staging / digest
+            self.report()
+            try:
+                preserve(entry, path, self.progress)
+            except (OSError, ValueError, UpstreamError):
+                path.unlink(missing_ok=True)
+                self.failed += 1
+            finally:
+                self.room += entry["bytes"]
+                self.fetching = None
+            if path.exists():
+                self.adopt([match_for(entry, "Hugging Face HTTPS")])
+            self.report()
+
+    def close(self):
+        if self.session:
+            self.session.pause()
+            for handle in self.handles.values():
+                self.session.remove_torrent(handle)
 
 
 def share(native, root, demo, request, emit):
     records = catalogue(native, demo)
-    home = Path.home()
     if request is None:
-        emit("matches", matches=scan(home, records))
+        emit("matches", matches=scan(Path.home(), records))
         return
-    ids, rate, cap = request["ids"], request["uploadMiB"], request["storageGiB"]
+    if not isinstance(request, dict) or request.keys() - {"ids", "uploadMiB", "storageGiB", "auto", "preserve"}:
+        raise ValueError("Unexpected cache sharing options")
+    ids, rate, cap = request.get("ids"), request.get("uploadMiB"), request.get("storageGiB")
+    auto, rescue = request.get("auto", False), request.get("preserve", False)
     if not (type(rate) is int and 1 <= rate <= 100 and type(cap) is int and 1 <= cap <= 1024
-            and isinstance(ids, list) and 0 < len(ids) <= len(records) and len(set(ids)) == len(ids)):
+            and type(auto) is bool and type(rescue) is bool and (not rescue or auto)
+            and isinstance(ids, list) and auto == (not ids)
+            and all(isinstance(digest, str) and digest in records for digest in ids) and len(set(ids)) == len(ids)):
         raise ValueError("Invalid cache sharing request")
     chosen = {digest: records[digest] for digest in ids}
-    if sum(entry["bytes"] for entry in chosen.values()) > cap * 1024 * MIB:
+    budget = cap * 1024 * MIB
+    if sum(entry["bytes"] for entry in chosen.values()) > budget:
         raise ValueError("Selection exceeds the sharing limit")
     with tempfile.TemporaryDirectory(prefix="share-", dir=ensure_directory(root)) as directory:
-        staging = Path(directory)
-        if len(scan(home, chosen, staging)) != len(chosen):
-            raise ValueError("Selected files missing or unavailable")
-        groups = {}
-        for entry in chosen.values():
-            groups.setdefault(entry["archive"], []).append(entry)
-        torrents = []
-        for archive, entries in groups.items():
-            if archive:
-                raw = (native / "weights" / (archive + ".torrent")).read_bytes()
+        sharing = Sharing(native, demo, records, Path(directory), rate, budget, emit)
+        try:
+            if auto:
+                sharing.check_caches()
+                if rescue:
+                    sharing.rescue()
             else:
-                raw = base64.b64decode(demo["torrent"]["metadata"])
-                archive = demo["torrent"]["infohash_v2"]
-            torrents.append(upload_params(raw, entries, staging, archive))
-        if os.getppid() == 1:
-            return
-        session = lt.session({**session_settings(True, 0), "upload_rate_limit": rate * MIB})
-        session.set_ip_filter(public_source_filter())
-        serve(session, torrents, emit)
+                matches = scan(Path.home(), chosen, sharing.staging, budget)
+                if len(matches) != len(chosen):
+                    raise ValueError("Selected files missing or unavailable")
+                sharing.adopt(matches)
+            while os.getppid() != 1:
+                if auto:
+                    sharing.check_caches()
+                else:
+                    sharing.report()
+                time.sleep(0.5)
+        finally:
+            sharing.close()

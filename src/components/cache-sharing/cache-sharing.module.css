@@ -27,7 +27,9 @@
 }
 
 .panel p,
-.file span:last-child {
+.file > span:last-child,
+.row > span:last-child,
+.hint {
   color: var(--dim);
 }
 
@@ -48,31 +50,58 @@
   font-weight: 600;
 }
 
+.hint {
+  display: block;
+}
+
+.row,
 .file {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.25rem 0.75rem;
   align-items: center;
   padding-block: 0.7rem;
   border-top: 1px solid var(--rule-strong);
+}
+
+.file {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.panel input,
+.panel label,
+.panel summary {
   cursor: pointer;
 }
 
-.file input {
+.panel input {
+  flex-shrink: 0;
   margin: 0;
   width: 1.125rem;
   height: 1.125rem;
   accent-color: var(--accent);
 }
 
-.controls {
-  margin-top: 0.875rem;
+.panel summary {
+  padding-block: 0.625rem;
+  font-weight: 600;
 }
 
+.panel ol,
+.panel ul {
+  padding: 0;
+  margin-block: 0.5rem 0;
+}
+
+.preserve,
 .controls label {
   display: flex;
   gap: 0.5rem;
   align-items: center;
+}
+
+.preserve {
+  font-weight: 600;
 }
 
 .controls select {
@@ -99,7 +128,11 @@
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .file span:last-child {
+  .file > span:last-child {
     grid-column: 2;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

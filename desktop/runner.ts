@@ -3,7 +3,7 @@ import type { ChildProcess } from 'node:child_process';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { CacheMatch, DesktopAction, DesktopState, RunMetrics } from './api';
+import type { CacheActivity, CacheMatch, CacheSelection, DesktopAction, DesktopState, RunMetrics } from './api';
 
 type Operation = 'status' | 'run' | 'pull' | 'swarm' | 'seed' | 'download' | 'scan-cache' | 'share-cache';
 type Update =
@@ -12,7 +12,8 @@ type Update =
   | { event: 'progress'; completed: number; total: number }
   | { event: 'running' }
   | { event: 'result'; answer: string; metrics: RunMetrics }
-  | { event: 'seed' | 'shared'; uploaded: number }
+  | { event: 'seed'; uploaded: number }
+  | ({ event: 'shared'; uploaded: number } & CacheActivity)
   | { event: 'matches'; matches: CacheMatch[] };
 
 export class Runner {
@@ -22,6 +23,7 @@ export class Runner {
   private closing?: Promise<void>;
   private task?: ChildProcess;
   private seeder?: ChildProcess;
+  private peerTransfer = false;
   private cacheWorker?: ChildProcess;
   private seedError?: string;
   private readonly native: string;
@@ -43,8 +45,12 @@ export class Runner {
     if (this.closing) return;
     // Seeding outlives navigation. Surface its failure only on Qwen and
     // never replace an error from the foreground model operation.
-    const { id, error } = this.state;
-    this.update(id === 'demo' && this.seedError && !error ? { ...this.state, error: this.seedError } : this.state);
+    const { id, error, sharing, seed } = this.state;
+    const snapshot = id === 'demo' && this.seedError && !error ? { ...this.state, error: this.seedError } : this.state;
+    if (sharing?.phase === 'ready' && (seed !== 'off' || this.peerTransfer)) {
+      const reason = seed !== 'off' ? 'Stop seeding on the Qwen page before sharing cached models.' : 'Pause the Qwen peer download before sharing cached models.';
+      this.update({ ...snapshot, sharing: { ...sharing, blocked: true, error: reason } });
+    } else this.update(snapshot);
   }
 
   dispatch(request: DesktopAction) {
@@ -79,9 +85,14 @@ export class Runner {
         if (this.task || request.id !== this.state.id || !['idle', 'paused', 'ready'].includes(this.state.phase)) return;
         if (request.id !== 'demo' && this.state.phase !== 'ready') return;
         const local = this.state.phase === 'ready';
+        if (!local && request.peers && this.cacheWorker && this.state.sharing?.selection) {
+          this.update({ ...this.state, error: 'Stop sharing on the Models page or uncheck BitTorrent to use HTTPS.' });
+          return;
+        }
+        this.peerTransfer = !local && request.peers;
         // Only the worker may acknowledge that the file was reverified for this run.
         this.change({ phase: local ? 'checking' : 'downloading', error: undefined, result: undefined });
-        this.start(local ? 'run' : request.peers ? 'swarm' : 'pull', request.prompt.trim());
+        this.start(local ? 'run' : this.peerTransfer ? 'swarm' : 'pull', request.prompt.trim());
         break;
       }
       case 'pause':
@@ -98,21 +109,24 @@ export class Runner {
       case 'share-cache': {
         const { sharing } = this.state;
         if (this.cacheWorker || sharing?.phase !== 'ready') return;
-        const { ids, uploadMiB, storageGiB } = request;
+        const { ids, uploadMiB, storageGiB, auto, preserve } = request;
+        if ((auto ? ids.length !== 0 : ids.length === 0) || (preserve && !auto)) return;
         const requested = new Set(ids);
         const selected = sharing.matches.filter(({ id }) => requested.has(id));
         if (selected.length !== ids.length || selected.reduce((total, match) => total + match.bytes, 0) > storageGiB * 2 ** 30) return;
-        if (this.seeder) {
-          this.update({ ...this.state, sharing: { ...sharing, error: 'Stop seeding on the Qwen page before sharing cached models.' } });
-          return;
+        // A second peer session could upload outside the aggregate cap.
+        if (this.seeder || this.peerTransfer) return;
+        const selection: CacheSelection = { ids, uploadMiB, storageGiB };
+        if (auto) {
+          selection.auto = true;
+          selection.preserve = preserve === true;
         }
-        const selection = { ids, uploadMiB, storageGiB };
         this.change({ sharing: { phase: 'checking', matches: sharing.matches, uploaded: 0, selection } });
         this.start('share-cache', JSON.stringify(selection));
         break;
       }
       case 'stop-cache':
-        if (this.cacheWorker && this.state.sharing) {
+        if (this.cacheWorker && this.state.sharing && this.state.sharing.phase !== 'stopping') {
           this.change({ sharing: { ...this.state.sharing, phase: 'stopping' } });
           this.cacheWorker.kill();
         }
@@ -151,7 +165,7 @@ export class Runner {
                 clearTimeout(deadline);
                 resolve();
               });
-              worker.kill();
+              if (!worker.killed) worker.kill();
             }),
         ),
       );
@@ -217,6 +231,8 @@ export class Runner {
           status = update.phase;
           break;
         case 'running':
+          // The peer transfer has finished before the worker starts local inference.
+          if (operation === 'swarm') this.peerTransfer = false;
           if (this.state.phase !== 'pausing') this.change({ phase: 'running' });
           break;
         case 'result':
@@ -227,7 +243,10 @@ export class Runner {
           break;
         case 'shared': {
           const { sharing } = this.state;
-          if (sharing && sharing.phase !== 'stopping') this.change({ sharing: { ...sharing, phase: 'on', uploaded: update.uploaded } });
+          if (operation !== 'share-cache' || !sharing || sharing.phase === 'stopping') break;
+          const { uploaded, active, swarms, fetching, failed, downloaded, scanning } = update;
+          const activity = { active, swarms, fetching, failed, downloaded, scanning };
+          this.change({ sharing: { ...sharing, phase: 'on', uploaded, activity } });
           break;
         }
         case 'seed':
@@ -246,13 +265,16 @@ export class Runner {
         else
           this.change({
             sharing: {
-              ...sharing,
-              phase: 'ready',
+              matches: sharing.matches,
+              uploaded: sharing.uploaded,
+              // Keep the chosen limits, but require new consent for automatic sharing.
+              selection: sharing.selection && { ids: sharing.selection.ids, uploadMiB: sharing.selection.uploadMiB, storageGiB: sharing.selection.storageGiB },
+              phase: operation === 'scan-cache' ? 'failed' : 'ready',
               error: stopped
                 ? undefined
                 : operation === 'scan-cache'
                   ? 'Scan failed. Check cache permissions and try again.'
-                  : 'Sharing stopped. Scan again and make sure the files are on the same APFS volume as your app data.',
+                  : 'Sharing stopped. Check free disk space and cache permissions, then scan again. Cached files need to be on the same APFS volume as app data.',
             },
           });
         return;
@@ -269,6 +291,7 @@ export class Runner {
         return;
       }
       this.task = undefined;
+      this.peerTransfer = false;
       if (this.state.phase === 'pausing') {
         this.change({ phase: 'paused' });
       } else if (code === 0 && result) {

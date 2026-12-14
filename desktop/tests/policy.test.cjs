@@ -96,7 +96,33 @@ test('cache actions accept bounded selection and limits, never paths or peers', 
     { storageGiB: 1025 },
     { storageGiB: Infinity },
     { peers: [] },
+    { preserve: true },
+    { auto: true },
+    { auto: false, preserve: true },
+    { ids: [], auto: false, preserve: true },
   ]) {
     assert.equal(validAction({ ...valid, ...bad }), false);
+  }
+});
+
+test('automatic sharing cannot inject model paths, sources or unbounded preservation options', () => {
+  const automatic = { action: 'share-cache', auto: true, ids: [], uploadMiB: 1, storageGiB: 1 };
+  assert.ok(validAction(automatic));
+  assert.ok(validAction({ ...automatic, preserve: false }));
+  assert.ok(validAction({ ...automatic, preserve: true, uploadMiB: 100, storageGiB: 1024 }));
+  for (const bad of [
+    { ids: ['a'.repeat(64)] },
+    { auto: 1 },
+    { auto: 'true' },
+    { preserve: null },
+    { preserve: 'yes' },
+    { uploadMiB: 0 },
+    { storageGiB: NaN },
+    { storageGiB: 1025 },
+    { path: '/tmp' },
+    { url: 'https://example.org' },
+    { seeders: 2 },
+  ]) {
+    assert.equal(validAction({ ...automatic, ...bad }), false);
   }
 });

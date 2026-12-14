@@ -1,5 +1,5 @@
 import { _electron as electron } from 'playwright-core';
-import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
@@ -152,6 +152,40 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await panel.screenshot({ path: 'build/sharing-smoke.png' });
   await cached.uncheck();
+  const automatic = panel.getByRole('radio', { name: 'Share matching files automatically' });
+  await automatic.check();
+  const preserve = panel.getByRole('checkbox', { name: 'Preserve endangered models' });
+  assert.equal(await preserve.isChecked(), false);
+  await panel.getByLabel('Shared file limit').selectOption('1');
+  await preserve.check();
+  await panel.getByText(/Download up to 1 GiB/).waitFor();
+  await panel.getByRole('button', { name: 'Start sharing and downloading' }).waitFor();
+  await panel.getByText(/eligible models/).click();
+  const sources = JSON.parse(readFileSync(join(app, 'Contents/Resources/native/swarm-sources.json')));
+  assert.deepEqual(
+    await panel.locator('ol li > span:first-child').allTextContents(),
+    sources.scarce.map((id) => entries.find(({ files }) => files[0].sha256 === id).files[0].path),
+  );
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await panel.getByText(/eligible models/).click();
+  await page.setViewportSize({ width: 1260, height: 960 });
+  await panel.evaluate((element) => element.scrollIntoView({ behavior: 'instant', block: 'center' }));
+  await panel.screenshot({ path: 'build/preservation-smoke.png' });
+  await page.setViewportSize({ width: 375, height: 810 });
+  // Exercise the real automatic worker with no data and no downloads. Only
+  // verified matches can start a peer session, so this stays entirely offline.
+  await preserve.uncheck();
+  renameSync(blobs, join(profile, 'offline-fixture'));
+  await panel.getByRole('button', { name: 'Scan again' }).click();
+  await panel.getByText(/No matching files found/).waitFor();
+  await automatic.check();
+  assert.equal(await preserve.isChecked(), false);
+  await panel.getByRole('button', { name: 'Start automatic sharing' }).click();
+  await panel.getByText(/Waiting for matching files/).waitFor();
+  await panel.getByRole('button', { name: 'Stop sharing' }).click();
+  await panel.getByText(/Sharing stopped/).waitFor();
+  assert.ok(await panel.getByRole('radio', { name: 'Choose files' }).isChecked());
+  console.log('Passed preservation preview, separate opt-in, automatic worker start and stop.');
   await page.evaluate(() => {
     location.hash = '#/release';
   });

@@ -1,5 +1,6 @@
 import { CacheSharingPanel } from './components/cache-sharing/cache-sharing';
 import { isDesktop } from './lib/desktop';
+import { isEndangered } from './lib/preservation';
 import { Suspense, use, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Topbar } from './components/topbar/topbar';
 import { Footer } from './sections/footer';
@@ -219,7 +220,8 @@ function ModelDirectory({
       )}
       <p className={styles.note}>
         Seeder counts are snapshots{observedAt ? ' · Pirate Face ' + observedAt.slice(0, 10) : ''}
-        {models.find((m) => m.file)?.sourceObservedAt ? ' · OpenFace ' + models.find((m) => m.file)?.sourceObservedAt : ''}.
+        {models.find((m) => m.file)?.sourceObservedAt ? ' · OpenFace ' + models.find((m) => m.file)?.sourceObservedAt : ''}. An endangered swarm had fewer than three
+        seeders at the last check. Other sources may still have the file.
       </p>
       {count ? (
         <>
@@ -323,6 +325,7 @@ function ModelRow({ model, groupName }: { model: Model; groupName?: string }) {
             {' · '}
             {model.license}
             {(model.file || model.kind === 'demo') && <> · Direct download</>}
+            {model.kind === 'import' && isEndangered(model.seeders) && <> · Endangered swarm</>}
           </p>
         </div>
         <p className={styles.metric}>

@@ -6,6 +6,7 @@ import { SeederCells } from './components/seeder-cells/seeder-cells';
 import { SideBox } from './components/side-box/side-box';
 import { ModelSources } from './components/model-sources/model-sources';
 import { isDesktop } from './lib/desktop';
+import { isEndangered } from './lib/preservation';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { reportFileFor } from './lib/run-report';
 import { findWeight, importedModelPage } from './data/catalogue-links';
@@ -150,6 +151,12 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
           <section className={styles.section} aria-labelledby='source'>
             <h2 id='source'>Where it comes from</h2>
             <p>{source} indexed this torrent. Check the original publisher and license before you use or redistribute the files.</p>
+            {isEndangered(model.seeders) && (
+              <p>
+                <strong>Endangered swarm</strong> · {formatSeeders(model.seeders)} on {source}
+                {observed ? ` on ${observed}` : ' at the last check'}. Other torrents and direct downloads can still be available.
+              </p>
+            )}
             <dl className={styles.facts}>
               {upstream && (
                 <div>

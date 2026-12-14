@@ -18,11 +18,14 @@ export function validAction(value: unknown): value is DesktopAction {
   if (!value || typeof value !== 'object' || !('action' in value)) return false;
   const count = Object.keys(value).length;
   if (value.action === 'share-cache') {
+    const automatic = 'auto' in value && value.auto === true;
     return (
-      count === 4 &&
+      Object.keys(value).every((key) => ['action', 'ids', 'uploadMiB', 'storageGiB', 'auto', 'preserve'].includes(key)) &&
+      (!('auto' in value) || typeof value.auto === 'boolean') &&
+      (!('preserve' in value) || (typeof value.preserve === 'boolean' && (automatic || !value.preserve))) &&
       'ids' in value &&
       Array.isArray(value.ids) &&
-      value.ids.length > 0 &&
+      (automatic ? value.ids.length === 0 : value.ids.length > 0) &&
       value.ids.length <= 64 &&
       value.ids.every((id) => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id)) &&
       new Set(value.ids).size === value.ids.length &&
