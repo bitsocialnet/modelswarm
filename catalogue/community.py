@@ -84,8 +84,7 @@ def load_previous_entries(output, community):
 SITE_DATA = Path(__file__).resolve().parents[1] / "src" / "data"
 
 
-def wire_qwen(args, rpc):
-    release = json.loads((SITE_DATA / "demo-release.json").read_bytes())
+def verified_crosspost(args, rpc):
     request = {"op": "community-list", "rpc": rpc, "community": args.community}
     if args.max_posts is not None:
         request["maxPosts"] = args.max_posts
@@ -95,19 +94,62 @@ def wire_qwen(args, rpc):
         if feed["truncated"]:
             raise ValueError("Crosspost not found within the scan limit. Increase --max-posts.")
         raise ValueError("Crosspost not found on this hub's new page. Check the CID and allow time for publication.")
-    if post["releaseCid"] != release["release_cid"] or post["publisher"] != release["publisher"]:
-        raise ValueError("The crosspost does not point to the signed Qwen demo release.")
     # The bridge verified the original release, the hub crosspost and each included reply.
     if feed["community"] != args.community:
         raise ValueError("The returned discussion belongs to another community.")
-    if args.public and feed["truncated"]:
+    if args.public and feed.get("truncated") is not False:
         raise ValueError("Cannot publish an incomplete hub scan. Increase --max-posts.")
     snapshot = {key: post[key] for key in ("publisher", "releaseCid", "postCid")}
     snapshot["replies"] = [{key: reply[key] for key in ("author", "cid", "text", "timestamp")} for reply in post["replies"]]
     snapshot.update(community=feed["community"], observedAt=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    return snapshot, post
+
+
+def wire_qwen(args, rpc):
+    release = json.loads((SITE_DATA / "demo-release.json").read_bytes())
+    snapshot, post = verified_crosspost(args, rpc)
+    if post["releaseCid"] != release["release_cid"] or post["publisher"] != release["publisher"]:
+        raise ValueError("The crosspost does not point to the signed Qwen demo release.")
     path = SITE_DATA / ("qwen-thread.json" if args.public else "qwen-thread.local.json")
     atomic_write(path, (json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-    return {"output": str(path), "community": feed["community"], "postCid": post["postCid"]}
+    return {"output": str(path), "community": args.community, "postCid": post["postCid"]}
+
+
+def verified_manifest(release, args, rpc):
+    manifest, _ = manifest_from_reference(
+        release["manifest"], rpc=rpc, timeout=min(20, args.rpc_timeout), allow_local=False,
+    )
+    if (manifest["name"], manifest["version"]) != (release["name"], release["version"]):
+        raise ValueError("manifest name/version differs from its signed announcement")
+    return manifest
+
+
+def wire_curated(args, rpc):
+    snapshot, post = verified_crosspost(args, rpc)
+    manifest = verified_manifest(post["release"], args, rpc)
+    catalogue = json.loads((SITE_DATA / "openface.json").read_bytes())
+    signed = {(f["path"], f["size"], f["sha256"], f["pieces_root"]) for f in manifest["files"] if f["format"] == "gguf"}
+    matches = [
+        {**snapshot, "file": {"path": f["path"], "sha256": f["sha256"],
+                              "pieces_root": f["piecesRoot"], "quantization": f["quantization"]}}
+        for entry in catalogue["entries"] for f in entry["files"]
+        if (f["path"], f["bytes"], f["sha256"], f["piecesRoot"]) in signed
+    ]
+    if not matches:
+        raise ValueError("No curated GGUF matches the signed manifest by path, size, SHA-256 and pieces root.")
+    path = SITE_DATA / ("curated-threads.json" if args.public else "curated-threads.local.json")
+    try:
+        previous = json.loads(path.read_bytes())
+    except FileNotFoundError:
+        previous = {"version": 1, "entries": []}
+    if not isinstance(previous, dict) or previous.get("version") != 1 or not isinstance(previous.get("entries"), list):
+        raise ValueError("Unsupported curated discussion snapshot. The file was not replaced.")
+    # Refresh only this crosspost. Other communities may discuss the same file.
+    keep = [entry for entry in previous["entries"]
+            if (entry["community"], entry["postCid"]) != (args.community, args.post_cid)]
+    result = {"version": 1, "entries": keep + matches}
+    atomic_write(path, (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    return {"output": str(path), "community": args.community, "postCid": args.post_cid, "files": len(matches)}
 
 
 def sync(args, rpc):
@@ -123,11 +165,7 @@ def sync(args, rpc):
     for post in feed["entries"]:
         release = post["release"]
         try:
-            manifest, _ = manifest_from_reference(
-                release["manifest"], rpc=rpc, timeout=min(20, args.rpc_timeout), allow_local=False,
-            )
-            if (manifest["name"], manifest["version"]) != (release["name"], release["version"]):
-                raise ValueError("manifest name/version differs from its signed announcement")
+            manifest = verified_manifest(release, args, rpc)
         except (ValueError, OSError, HTTPException) as error:
             if cached is None:
                 cached = load_previous_entries(args.output, feed["community"])
@@ -161,6 +199,8 @@ def run(args):
     rpc = rpc_url(args.rpc)
     if args.command == "wire-qwen":
         return wire_qwen(args, rpc)
+    if args.command == "wire-curated":
+        return wire_curated(args, rpc)
     if args.command == "sync":
         return sync(args, rpc)
     request = {"op": f"community-{args.command}", "rpc": rpc, "privateKey": read_key(args.key)}
@@ -194,11 +234,13 @@ def main():
     reply.add_argument("post_cid")
     reply.add_argument("--text", required=True)
     wire = commands.add_parser("wire-qwen", help="verify and set the default hub thread for the Qwen release page")
-    wire.add_argument("community")
-    wire.add_argument("post_cid")
-    wire.add_argument("--public", action="store_true",
-                      help="export an already public hub and its replies to qwen-thread.json for optional public peer access")
-    wire.add_argument("--max-posts", type=int, help="raise the scan limits for a larger hub")
+    curated = commands.add_parser("wire-curated", help="verify a signed release and link its thread to matching curated GGUFs")
+    for command in (wire, curated):
+        command.add_argument("community")
+        command.add_argument("post_cid")
+        command.add_argument("--public", action="store_true",
+                             help="export an already public hub and replies for optional public peer access")
+        command.add_argument("--max-posts", type=int, help="raise the scan limits for a larger hub")
     export = commands.add_parser("sync", help="export signed community releases and their latest replies")
     export.add_argument("community")
     export.add_argument("--output", type=Path, default=Path("src/data/community-index.json"))
@@ -207,7 +249,7 @@ def main():
                         help="torrent subdirectory under the site's public/ (default: public/community-torrents)")
     for command in (init, share, reply):
         command.add_argument("--key", type=Path, required=True)
-    for command in (init, share, reply, export, wire):
+    for command in (init, share, reply, export, wire, curated):
         command.add_argument("--rpc", help="use your PKC node (defaults to MODELSWARM_RPC)")
         command.add_argument("--rpc-timeout", type=float, default=120)
     try:
