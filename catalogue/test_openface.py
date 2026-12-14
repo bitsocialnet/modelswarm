@@ -65,6 +65,19 @@ class SourceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 openface.checked_files({**manifest, "files": [{**FILE, "path": path}]}, source)
 
+    def test_subsets_require_opt_in_and_verify_every_supplied_path(self):
+        siblings = [*SOURCE["siblings"], {**SOURCE["siblings"][0], "rfilename": "extra.gguf"}]
+        source = {**SOURCE, "siblings": siblings}
+        manifest = {"files": [FILE], "total_size_bytes": 4}
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            openface.checked_files(manifest, source)
+        self.assertEqual(openface.checked_files(manifest, source, allow_subset=True), [FILE])
+        for change in ({"path": "foreign.gguf"}, {"sha256": "7" * 64}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                openface.checked_files({**manifest, "files": [{**FILE, **change}]}, source, allow_subset=True)
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            openface.checked_files(manifest, {**SOURCE, "siblings": SOURCE["siblings"] * 2}, allow_subset=True)
+
     def test_quant_selection_rejects_ambiguous_or_auxiliary_only_files(self):
         for path in ["mmproj-test-Q4_K_M.gguf", "sub/test-Q4_K_M.gguf", "test-Q4_K_M-00001-of-00002.gguf"]:
             with self.assertRaises(ValueError):

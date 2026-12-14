@@ -87,11 +87,11 @@ def check_torrent(raw, v1, v2, files):
         raise ValueError("Unexpected v1 torrent file or attribute")
 
 
-def checked_files(manifest, source):
+def checked_files(manifest, source, *, allow_subset=False):
     """Cross-check the whole archive before linking it. Only offer individual weight files over HTTPS."""
     siblings = {file["rfilename"]: file for file in source["siblings"]}
     files = manifest["files"]
-    if len(files) != len(siblings) or len(siblings) != len(source["siblings"]):
+    if (not allow_subset and len(files) != len(siblings)) or len(siblings) != len(source["siblings"]):
         raise ValueError("Incomplete or duplicate archive paths")
     seen = set()
     for item in files:

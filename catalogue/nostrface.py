@@ -82,12 +82,17 @@ def match_files(entry, files, target):
             choices = choices[:1]
         break
     else:
+        # An independent archive can offer fewer quantizations than the full revision.
+        choices = [wanted for wanted in choices if wanted["path"] in files]
+        if not choices:
+            return []
         # A signature alone can't prove that a different torrent actually contains this file.
         # Only follow our own fixed metadata endpoints, never a URL from a Nostr event.
         source = pinned_source(entry["name"], entry["revision"])
         if source["cardData"]["license"] != target["license"]:
             raise ValueError("Different license for the same revision")
-        archive = checked_files({"files": list(files.values()), "total_size_bytes": entry["bytes"]}, source)
+        manifest = {"files": list(files.values()), "total_size_bytes": entry["bytes"]}
+        archive = checked_files(manifest, source, allow_subset=True)
         raw = read_torrent(f"https://openface.co/api/v1/torrents/{v2}.torrent")
         check_torrent(raw, v1, v2, archive)
 
@@ -114,6 +119,8 @@ def collect(catalogue, curated):
         if key in entries and entries[key]["eventId"] == entry["eventId"]:
             continue
         entry["files"] = match_files(entry, files, target)
+        if not entry["files"]:
+            continue
         # Keep the newest signature for repeated announcements of the same swarm.
         entries.setdefault(key, entry)
     return sorted(entries.values(), key=lambda row: (row["name"], row["infohash"]))

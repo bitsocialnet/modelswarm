@@ -71,3 +71,32 @@ class NostrFaceTests(unittest.TestCase):
             torrent.return_value = hybrid(b"another-swarm")[0]
             with self.assertRaisesRegex(ValueError, "identity"):
                 nostrface.collect({"models": [EVENT]}, data)
+
+    def test_distinct_swarm_can_offer_a_subset_of_the_pinned_revision(self):
+        other = {**WEIGHT, "path": "test-Q6_K.gguf"}
+        target = {**ARCHIVE, "infohash": "a" * 40, "infohashV2": "b" * 64, "bytes": 8,
+                  "files": [WEIGHT, other]}
+        siblings = [*SOURCE["siblings"], dict(SOURCE["siblings"][0], rfilename=other["path"])]
+        source = {**SOURCE, "siblings": siblings}
+        data = {"demo": DEMO, "entries": [target]}
+        with patch.object(nostrface, "pinned_source", return_value=source), \
+                patch.object(nostrface, "read_torrent", return_value=RAW) as torrent:
+            row, = nostrface.collect({"models": [EVENT]}, data)
+            self.assertEqual(row["files"], [WEIGHT])
+            self.assertEqual((row["infohash"], row["infohashV2"]), (V1, V2))
+            torrent.assert_called_once_with(f"https://openface.co/api/v1/torrents/{V2}.torrent")
+            target["files"] = [{**WEIGHT, "piecesRoot": "0" * 64}, other]
+            with self.assertRaisesRegex(ValueError, "File mismatch"):
+                nostrface.collect({"models": [EVENT]}, data)
+            target["files"] = [WEIGHT, other]
+            torrent.return_value = hybrid(b"another-swarm")[0]
+            with self.assertRaisesRegex(ValueError, "identity"):
+                nostrface.collect({"models": [EVENT]}, data)
+
+    def test_disjoint_swarm_is_omitted_without_metadata_lookups(self):
+        target = {**ARCHIVE, "infohash": "a" * 40, "infohashV2": "b" * 64,
+                  "files": [{**WEIGHT, "path": "other.gguf"}]}
+        with patch.object(nostrface, "pinned_source") as fetch:
+            rows = nostrface.collect({"models": [EVENT]}, {"demo": DEMO, "entries": [target]})
+            self.assertEqual(rows, [])
+            fetch.assert_not_called()
