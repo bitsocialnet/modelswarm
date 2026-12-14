@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import smol from '../../src/data/smollm2-runs.json' with { type: 'json' };
 import snapshot from '../../src/data/openface.json' with { type: 'json' };
 import { encodeRunReport, matchesRunReport, readLocalRun, readRunReport, reportFileFor, threadsForFile, type RunReportInput } from '../../src/lib/run-report.ts';
 
@@ -105,4 +106,14 @@ test('a local runner can only prefill reports for matching weights, with no prom
   assert.equal(readLocalRun({ ...detail, report: { ...result, peak_memory_gib: NaN } }, file), null);
   assert.equal(readLocalRun({ ...detail, report: { ...result, verdict: 'private' } }, file), null);
   assert.equal(readLocalRun(undefined, file), null);
+});
+
+test('each measured SmolLM2 result matches exactly one catalogue file and excludes private content', () => {
+  const weights = snapshot.entries.flatMap((row) => row.files).map(reportFileFor);
+  for (const run of smol.runs) {
+    const matches = weights.filter((file) => readLocalRun(run, file));
+    assert.deepEqual(matches, [run.file]);
+    assert.ok(run.report.generation_tokens_per_second > 0 && run.report.peak_memory_gib > 0);
+    assert.deepEqual(readLocalRun(run, run.file), run.report);
+  }
 });

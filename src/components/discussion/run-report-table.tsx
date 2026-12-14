@@ -240,7 +240,7 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
                   {rows.some(({ origin }) => origin === 'private')
                     ? 'Your saved run is private. Sharing the link only shows public results.'
                     : rows.length
-                      ? 'Ran this file? Add your result, even if it failed. It helps the next person choose.'
+                      ? 'Ran this file? Save your result for comparison, even if the run failed.'
                       : 'No reports for this file yet. You can record a failed run too.'}
                 </td>
                 <td className={styles.addCell}>

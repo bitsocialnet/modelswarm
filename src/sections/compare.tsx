@@ -1,8 +1,11 @@
+import { importedModelPage } from '../data/catalogue-links';
+import curated from '../data/openface.json';
 import { COMPARE_COLUMNS, COMPARE_ROWS } from '../data/content';
 import { SectionHead } from '../components/section-head/section-head';
 import section from './section.module.css';
 import styles from './compare.module.css';
 
+const example = curated.entries.find((entry) => entry.name === 'unsloth/SmolLM2-360M-Instruct-GGUF');
 const OURS = COMPARE_COLUMNS.length - 1;
 
 export function Compare() {
@@ -53,12 +56,17 @@ export function Compare() {
             <div className={styles.whyItem}>
               <dt>Choose a file for your machine</dt>
               <dd>
-                Compare speed, memory use and failures on similar hardware. Each <a href='#/release#run-reports'>Qwen report</a> identifies the exact file tested.
+                Compare speed, memory use and failures on similar hardware.{' '}
+                {example ? (
+                  <a href={`${importedModelPage(example, example.files[0].sha256)}#run-reports`}>See three SmolLM2 files tested on the same Mac.</a>
+                ) : (
+                  <a href='#/release#run-reports'>See the Qwen reports.</a>
+                )}
               </dd>
             </div>
             <div className={styles.whyItem}>
-              <dt>Check who signed it</dt>
-              <dd>Match the signing key to one the publisher shares. A mirror can sign its own copy, so check whose key you’re looking at.</dd>
+              <dt>Recognize the publisher</dt>
+              <dd>Check the publisher’s key once, then look for it on later releases. A mirror can sign a copy with its own key.</dd>
             </div>
             <div className={styles.whyItem}>
               <dt>Keep the conversation</dt>

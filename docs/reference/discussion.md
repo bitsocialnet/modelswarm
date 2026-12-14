@@ -2,9 +2,17 @@
 
 Open **Run reports** on the signed Qwen release at `#/release#run-reports`. The [bundled discussion](../../src/data/qwen-thread.json) gives every mirror an initial copy. The app waits for you to choose **Check live replies** before requesting updates. Public peers can see your IP address when you connect. Anyone serving the same release and hub crosspost can show the same conversation.
 
+### Curated GGUFs
+
+On a curated model page, choose a file or follow a quantization link under **Run reports**. **Copy report link** identifies the torrent and exact GGUF by hash. Private drafts stay on this device. You can filter by hardware, runtime, peak memory and outcome. A peak memory limit excludes results without a measurement. It does not predict how much RAM your computer needs.
+
+The three [SmolLM2 project runs](../../src/data/smollm2-runs.json) used the Mac worker on 14 December 2026. Each file was checked against its pinned SHA-256. We ran each once with the same short explanation prompt, a 2,048-token context, a 128-token output limit and temperature zero. Memory is peak process resident size. These observations are a starting point for comparison. They are separate from signed community reports.
+
+The default curated pages support local saves. An operator can [link a verified discussion](../../catalogue/README.md#connect-a-curated-file-to-a-signed-discussion) for each matching file. The release signer may be a mirror. Check the key when you want the original publisher.
+
 ## Share a result
 
-1. Run Qwen in the browser or desktop app and choose to review the result. You can also choose **Report a run** and enter observations from another runtime.
+1. Run Qwen in the browser or a supported GGUF in the Mac app and choose to review the result. You can also choose **Add your run** and enter observations from another runtime.
 2. Check the hardware, runtime and outcome. Add any context length, speeds, peak memory or notes you want to share. Leave unknown values blank. A failure report needs no benchmark numbers.
 3. **Save on this device** keeps one report for this file in local storage. You can save offline.
 4. To share the report, choose **Check live replies**. If you have a saved identity, check the full public address shown above the form. **Publish run report** signs the report locally and sends it to the public thread. The runner leaves your prompt and answer out of the report.

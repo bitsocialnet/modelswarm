@@ -31,6 +31,12 @@ const measurements = [
   { key: 'peak_memory_gib', id: 'peak-memory', label: 'Peak memory (GiB)', min: 0, step: 'any' },
 ] as const;
 
+function privacyNotice(sharedGateway: boolean, discussionHref?: string) {
+  if (sharedGateway) return 'On this gateway your draft lasts only until you leave the page.';
+  if (discussionHref) return 'You can save a private copy before posting. Only publish hardware details you want others to see.';
+  return 'Your measurements stay on this device.';
+}
+
 export function RunReportForm({
   file,
   discussionHref,
@@ -69,12 +75,7 @@ export function RunReportForm({
         aria-label={discussionHref ? 'Publish a run report' : 'Save a private run report'}
       >
         <p>
-          Report your experience with <code>{file.path}</code>.{' '}
-          {sharedGateway
-            ? 'On this gateway your draft lasts only until you leave the page.'
-            : discussionHref
-              ? 'You can save a private copy before posting. Only publish hardware details you want others to see.'
-              : 'Your measurements stay on this device.'}
+          Report your experience with <code>{file.path}</code>. {privacyNotice(sharedGateway, discussionHref)}
         </p>
         {saved && (
           <div className={styles.actions}>

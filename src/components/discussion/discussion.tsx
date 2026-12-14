@@ -425,7 +425,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants
       try {
         if (!sharedGateway) localStorage.setItem(storageKey, content);
         setSaved(readRunReport(content, reportFile));
-        setStatus(sharedGateway ? 'Kept until you leave this page. Nothing has been published.' : 'Saved in this browser only. Nothing has been published.');
+        setStatus(sharedGateway ? 'Kept until you leave this page. Nothing has been published.' : 'Saved on this device. Nothing has been published.');
         setError('');
       } catch {
         setError('Could not save this run. Check your browser’s storage settings.');

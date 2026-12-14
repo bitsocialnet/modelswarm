@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-14",
+  "runs": [
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
+        "pieces_root": "a6eb5a5d4d95e07f79d8e1820ad1d49a53ec1d453d137b2c115e3fcf5355d81d",
+        "sha256": "16c7f1667fea34bacad196a57b548effcb37614db4ab5677a20c8c7b823b9e63",
+        "quantization": "Q4_K_M"
+      },
+      "report": {
+        "hardware": "Apple M3 Max · 48 GiB unified memory",
+        "runtime": "llama.cpp b13171 · macOS 27.0.1",
+        "context_tokens": 2048,
+        "peak_memory_gib": 0.466,
+        "prompt_tokens_per_second": 1305.01,
+        "generation_tokens_per_second": 339.18,
+        "verdict": "works"
+      }
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q6_K.gguf",
+        "pieces_root": "033348286ec0db226943fce5218fc36d9cbbe779c8961ff23315279273a39024",
+        "sha256": "228455ecf8de8093ec793c5f458b995e68d90d1a6b4864441f026719312d08ed",
+        "quantization": "Q6_K"
+      },
+      "report": {
+        "hardware": "Apple M3 Max · 48 GiB unified memory",
+        "runtime": "llama.cpp b13171 · macOS 27.0.1",
+        "context_tokens": 2048,
+        "peak_memory_gib": 0.539,
+        "prompt_tokens_per_second": 1212.61,
+        "generation_tokens_per_second": 336.69,
+        "verdict": "works"
+      }
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q8_0.gguf",
+        "pieces_root": "dee500abfdaa93c9ad05d984443962b4f7b898e62228932870f73b62c77f90a1",
+        "sha256": "fcb111da119fa42ab856d491088a844b290579e9810bd0792252297d8c6cd7a8",
+        "quantization": "Q8_0"
+      },
+      "report": {
+        "hardware": "Apple M3 Max · 48 GiB unified memory",
+        "runtime": "llama.cpp b13171 · macOS 27.0.1",
+        "context_tokens": 2048,
+        "peak_memory_gib": 0.558,
+        "prompt_tokens_per_second": 1220.84,
+        "generation_tokens_per_second": 303.27,
+        "verdict": "works"
+      }
+    }
+  ]
+}

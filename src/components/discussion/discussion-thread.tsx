@@ -1,8 +1,9 @@
 import type { ReleaseDiscussionSnapshot } from '../../data/catalogue';
 import measured from '../../data/qwen-llama-run.json';
+import smol from '../../data/smollm2-runs.json';
 import { demoModel } from '../../data/demo-model';
 import type { DiscussionReply, DiscussionSnapshot } from '../../lib/discussion-client';
-import { readRunReport, type RunReportFile } from '../../lib/run-report';
+import { readLocalRun, readRunReport, type RunReportFile } from '../../lib/run-report';
 import type { ReportRow } from './run-report-table';
 import styles from './discussion.module.css';
 
@@ -33,6 +34,20 @@ export function splitThread(live: DiscussionSnapshot | null, snapshot: ReleaseDi
         date: timestamp(reply.timestamp),
       });
     else comments.push(reply);
+  }
+  for (const test of smol.runs) {
+    const report = readLocalRun(test, reportFile);
+    if (report) {
+      rows.push({
+        key: 'smollm2-' + test.file.sha256,
+        origin: 'project',
+        source: `ModelSwarm test · ${smol.date}`,
+        report: {
+          ...report,
+          note: 'One offline run per file with the same short prompt. Peak memory is the process’s resident size. Longer prompts can change both measurements.',
+        },
+      });
+    }
   }
   const hasMeasurement =
     measured.releaseCid === releaseCid &&
