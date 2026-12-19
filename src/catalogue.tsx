@@ -1,3 +1,4 @@
+import { SectionLink } from './components/section-head/section-head';
 import { CacheSharingPanel } from './components/cache-sharing/cache-sharing';
 import { isDesktop } from './lib/desktop';
 import { isEndangered } from './lib/preservation';
@@ -55,7 +56,7 @@ export default function Catalogue() {
           </Bones>
           {isDesktop() && <CacheSharingPanel />}
         </div>
-        <section className={`wrap ${styles.browse}`} aria-labelledby='browse-title'>
+        <section id='browse' className={`wrap ${styles.browse}`} aria-labelledby='browse-title'>
           <Suspense fallback={<ModelDirectory models={[demoEntry]} loading />}>
             <LoadedDirectory />
           </Suspense>
@@ -118,7 +119,9 @@ function ModelDirectory({
   return (
     <>
       <div className={styles.directoryHeading}>
-        <h2 id='browse-title'>All models</h2>
+        <h2 id='browse-title'>
+          <SectionLink target='browse'>All models</SectionLink>
+        </h2>
         <p role='status'>
           {preset && (
             <button

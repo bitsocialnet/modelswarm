@@ -40,7 +40,9 @@ Source installation has been verified on Apple Silicon macOS. See the [CLI guide
 
 ## Run Your Own Catalogue
 
-Serve the same files from any static host. To change the communities or catalogue data, follow the [self-hosting guide](catalogue/README.md) before rebuilding.
+**If modelswarm.org disappears, your copy still works.** Serve the [site archive](docs/reference/mirrors.md) locally, on any static host or through IPFS. You can search the catalogue, read saved reports and run Qwen with your own copy of the weights without contacting modelswarm.org. Independent mirrors can follow the same Bitsocial thread. Peers who keep copies can help serve replies as readership grows.
+
+To change the communities or catalogue data, follow the [self-hosting guide](catalogue/README.md) before rebuilding.
 
 ## FAQ
 

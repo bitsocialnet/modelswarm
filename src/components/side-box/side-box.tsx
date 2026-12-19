@@ -1,3 +1,4 @@
+import { SectionLink } from '../section-head/section-head';
 import type { ReactNode } from 'react';
 import { doc } from '../../data/content';
 import styles from './side-box.module.css';
@@ -6,7 +7,9 @@ import styles from './side-box.module.css';
 export function SideBox({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section className={styles.box} aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+      <h2 id={id}>
+        <SectionLink target={id}>{title}</SectionLink>
+      </h2>
       {children}
     </section>
   );

@@ -1,3 +1,4 @@
+import { SectionLink } from '../components/section-head/section-head';
 import { isDesktop } from '../lib/desktop';
 import { Suspense, use, useState } from 'react';
 import { catalogueSnapshot, formatBytes, formatCount, formatLicense, formatSeeders, modelPage, type Model } from '../data/catalogue';
@@ -27,7 +28,7 @@ const downloadable = (models: Model[]) => models.filter((model) => model.kind ==
 export function Shelf() {
   return (
     <div className={`wrap ${styles.shelf}`}>
-      <section className={styles.list} aria-labelledby='shelf-title'>
+      <section id='explore' className={styles.list} aria-labelledby='shelf-title'>
         <Suspense fallback={<List models={[]} loading />}>
           <LoadedList />
         </Suspense>
@@ -56,7 +57,9 @@ function List({ models, total, observedAt, loading, failed }: ListProps) {
   return (
     <>
       <div className={styles.head}>
-        <h2 id='shelf-title'>Explore models</h2>
+        <h2 id='shelf-title'>
+          <SectionLink target='explore'>Explore models</SectionLink>
+        </h2>
         <div className={styles.views} role='group' aria-label='Show'>
           {VIEWS.map((option, i) => (
             <button key={option.label} type='button' aria-pressed={view === i} disabled={loading} onClick={() => setView(i)}>

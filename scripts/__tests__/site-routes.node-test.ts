@@ -25,6 +25,25 @@ test('leave search terms, already valid anchors and unrelated routes alone', () 
   }
 });
 
+test('formatted comparison and section links keep the mirror path and exact model selection', () => {
+  const base = 'https://gateway.example/ipfs/CID/';
+  const torrent = '#/model?m=org%2Fmodel%23tag&hash=' + 'a'.repeat(40);
+  for (const link of [
+    '#/how#bit-face-comparison',
+    '#/how#verification',
+    '#/#explore',
+    '#/profile#about',
+    '#/models#browse',
+    torrent + '#next',
+    torrent + '&file=' + 'b'.repeat(64) + '#source',
+  ]) {
+    const escaped = new URL(base + link.replace(/#([^#]+)$/, '%23$1'));
+    assert.equal(new URL(legacyRoute(escaped)!, escaped).href, base + link);
+    assert.equal(legacyRoute(new URL(base + link)), null);
+  }
+  assert.equal(legacyRoute(new URL(base + '#/models?q=C%23browse')), null);
+});
+
 test('legacy links preserve exact model, query and deep section on a nested static copy', () => {
   const url = new URL('https://gateway.example/ipfs/CID/model.html?m=owner%2Fmodel+GGUF&hash=43#source');
   const next = new URL(legacyRoute(url)!, url);

@@ -1,3 +1,4 @@
+import { SectionLink } from './components/section-head/section-head';
 import { useState } from 'react';
 import { Topbar } from './components/topbar/topbar';
 import { demoModel } from './data/demo-model';
@@ -106,7 +107,9 @@ export default function Release() {
               !desktop && (
                 <section className={styles.section} id='try' aria-labelledby='try-title'>
                   <div className={styles.heading}>
-                    <h2 id='try-title'>Try it in your browser</h2>
+                    <h2 id='try-title'>
+                      <SectionLink target='try'>Try it in your browser</SectionLink>
+                    </h2>
                     <p>Ask Qwen a short question. It runs in this tab and checks the file before it answers.</p>
                   </div>
                   <div className={styles.block}>
@@ -118,7 +121,9 @@ export default function Release() {
             beside={
               !desktop && (
                 <section className={styles.section} id='run' aria-labelledby='run-title'>
-                  <h2 id='run-title'>Run it offline</h2>
+                  <h2 id='run-title'>
+                    <SectionLink target='run'>Run it offline</SectionLink>
+                  </h2>
                   <p>
                     Open the downloaded GGUF in a local app such as LM Studio. If you use <a href='https://github.com/ggml-org/llama.cpp'>llama.cpp</a>, open a terminal
                     in the download folder and run this command.
@@ -136,7 +141,7 @@ export default function Release() {
           <div className={styles.more}>
             <section aria-labelledby='files'>
               <h2 id='files' className='label'>
-                Files
+                <SectionLink target='files'>Files</SectionLink>
               </h2>
               <ul className={styles.files}>
                 {release.files.map((file) => (
@@ -153,7 +158,7 @@ export default function Release() {
             </section>
             <section id='publisher' aria-labelledby='publisher-title'>
               <h2 id='publisher-title' className='label'>
-                Published by
+                <SectionLink target='publisher'>Published by</SectionLink>
               </h2>
               <a className='link-arrow' href='#/profile'>
                 <KeyIcon size={13} /> {demoModel.publisher}
@@ -198,7 +203,7 @@ export default function Release() {
             </section>
             <section id='sharing' aria-labelledby='sharing-title'>
               <h2 id='sharing-title' className='label'>
-                Keep it available
+                <SectionLink target='sharing'>Keep it available</SectionLink>
               </h2>
               <p>Leave the torrent seeding to share verified pieces. Other peers can see your IP address.</p>
               {!desktop && (

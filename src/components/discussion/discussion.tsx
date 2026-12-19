@@ -1,3 +1,4 @@
+import { SectionLink } from '../section-head/section-head';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { loadCuratedDiscussions, loadReleaseDiscussions } from '../../data/catalogue';
@@ -551,7 +552,11 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants
       <section className={`${styles.discussion} ${styles.reports}`} aria-labelledby='run-reports'>
         <div className={styles.heading}>
           <div className={styles.threadHeading}>
-            <h2 id='run-reports'>Run reports</h2>
+            <h2 id='run-reports'>
+              <SectionLink target='run-reports' page={page}>
+                Run reports
+              </SectionLink>
+            </h2>
             <ReportLink page={page ?? '#/release'} />
           </div>
           <p>
@@ -596,7 +601,11 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants
         <div className={styles.talk}>
           <section className={`${styles.discussion} ${styles.conversation}`} aria-labelledby='discussion-title'>
             <div className={styles.threadHeading}>
-              <h2 id='discussion-title'>Conversation</h2>
+              <h2 id='discussion-title'>
+                <SectionLink target='discussion-title' page={page}>
+                  Conversation
+                </SectionLink>
+              </h2>
               {online && (
                 <button className='button button-small' type='button' onClick={() => void refresh()} disabled={busy}>
                   {phase === 'loading' ? 'Refreshing…' : 'Refresh'}

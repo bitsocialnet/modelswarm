@@ -6,7 +6,7 @@ import styles from './footer.module.css';
 const groups = [
   ['Explore', ['All models', '#/models'], ['Under 1 GB', '#/models?size=1000000000'], ['GGUF', '#/models?format=GGUF']],
   ['Community', ['Run reports', '#/release#run-reports'], ['Discuss Qwen', '#/release#discussion-title'], ['Publisher', '#/profile']],
-  ['Help', ['How it works', '#/how'], ['Common questions', '#/how#faq'], ['Mirrors', '#/how#mirrors']],
+  ['Help', ['How it works', '#/how'], ['Compare projects', '#/how#compare'], ['Common questions', '#/how#faq'], ['Mirrors', '#/how#mirrors']],
   ['Project', ['Source code', REPO], ['Report a problem', REPO + '/issues'], ['Bitsocial', 'https://bitsocial.net']],
 ] as const;
 export function Footer() {

@@ -73,6 +73,7 @@
   padding-block: 4rem;
 }
 .mirrors h2 {
+  margin-top: 1rem;
   font-size: clamp(1.8rem, 3vw, 2.5rem);
   line-height: 1.15;
 }

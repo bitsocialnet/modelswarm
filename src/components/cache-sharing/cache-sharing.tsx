@@ -1,3 +1,4 @@
+import { SectionLink } from '../section-head/section-head';
 import { useState } from 'react';
 import type { CacheMatch, CacheSharing } from '../../../desktop/api';
 import { formatBytes, formatSeeders } from '../../data/catalogue';
@@ -241,10 +242,12 @@ export function CacheSharingPanel() {
   const { sharing } = useDesktopSnapshot();
   const busy = sharing && sharing.phase !== 'ready' && sharing.phase !== 'failed';
   return (
-    <section className={styles.panel} aria-labelledby='cache-title'>
+    <section id='cache' className={styles.panel} aria-labelledby='cache-title'>
       <div className={styles.heading}>
         <div>
-          <h2 id='cache-title'>Share models you already have</h2>
+          <h2 id='cache-title'>
+            <SectionLink target='cache'>Share models you already have</SectionLink>
+          </h2>
           {busy ? (
             <p>{sharing.phase === 'scanning' ? 'Scanning stays offline.' : 'Stop here or quit the app to end this session. Sharing won’t restart automatically.'}</p>
           ) : (
