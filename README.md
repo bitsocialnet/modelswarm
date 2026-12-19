@@ -1,27 +1,67 @@
-<img src="public/logo.svg" alt="ModelSwarm logo" width="72" height="72">
+<h1 align="center">
+  <a href="https://modelswarm.org/">
+    <picture>
+      <source media="(prefers-reduced-motion: no-preference)" srcset="docs/readme/modelswarm.svg#assemble">
+      <img src="docs/readme/modelswarm.svg" alt="ModelSwarm" width="100%">
+    </picture>
+  </a>
+</h1>
 
-# ModelSwarm
+<p align="center"><em>noun</em> &nbsp; Open-weight AI models, distributed by a swarm of peers as in a BitTorrent swarm.</p>
 
-**Find open-weight AI models, run them locally and share what worked.** ModelSwarm takes its name from BitTorrent swarms. People who have a model can share its pieces with one another. Publishers can sign releases using a key they control, and different websites can show the same conversation.
+<p align="center">
+  <strong><a href="https://modelswarm.org/#/release#try">Try Qwen</a></strong> ·
+  <a href="https://modelswarm.org/#/models">Models</a> ·
+  <a href="https://modelswarm.org/#/how">How it works</a> ·
+  <a href="#download-and-verify-qwen-from-the-command-line">CLI</a>
+</p>
+
+**Will this model run on my machine?** Check reports for the exact file you want before you download it. Get the weights from a BitTorrent swarm or a mirror, run them locally and share what worked.
+
+Publishers sign releases with their own Bitsocial keys. Anyone can host a catalogue, and different sites can show the same conversation.
 
 ## Getting Started
 
-1. [Try Qwen](https://modelswarm.org/#/release). Choose **Download & run** for the 491 MB GGUF, or select an existing copy. The browser verifies its SHA-256 and runs it locally on the CPU. A recent desktop browser with free memory works best. Your prompt and answer stay on your device.
-2. [Compare run reports](https://modelswarm.org/#/release#run-reports). Start with the saved results. Choose **Check live replies** for the public Bitsocial thread. Peers and network services may see your IP address. You can review your measurements and choose whether to publish. Qwen has a public thread. Each curated GGUF supports private reports and can use a [verified discussion](catalogue/README.md#connect-a-curated-file-to-a-signed-discussion).
-3. [Find another model](https://modelswarm.org/#/models). Filter by download size and format. Choose one GGUF file or open a torrent with a compatible client. Check the license before sharing. The signed Qwen torrent requires BitTorrent v2 support, such as qBittorrent with libtorrent 2.x.
+**[Run Qwen in your browser](https://modelswarm.org/#/release#try).** In a recent desktop browser, choose **Download & run** (491 MB) or **Use a local GGUF**. Your browser checks the file's SHA-256 and runs Qwen on your CPU. Your prompt and answer stay on your device.
+
+[![Qwen running locally in Chrome answers “A large group of bees flying together is called a swarm.”](docs/readme/qwen.png)](https://modelswarm.org/#/release#try)
+
+**[Compare run reports](https://modelswarm.org/#/release#run-reports).** In two short project tests on an Apple M3 Max, Qwen generated **235 tokens/s** in llama.cpp and **34 tokens/s** in Chrome on one CPU thread. Both used the same file. Expand either row to see the test settings.
+
+[![Qwen Q4_K_M run reports with filters for hardware, app, peak memory and outcome. Both tests show “same file”.](docs/readme/run-reports.png)](https://modelswarm.org/#/release#run-reports)
+
+Save your own result privately or review it before publishing to Qwen's public Bitsocial thread. The page shows saved reports first. Choosing **Check live replies** connects to peers and network services that can see your IP address.
+
+<details>
+<summary>What does “same file” mean?</summary>
+
+A [run report](docs/reference/discussion.md) must match the file's SHA-256, BitTorrent pieces root and quantization. Hardware and performance are self-reported. Check the app, settings and prompt length before comparing numbers.
+
+Qwen and three [SmolLM2 variants](src/data/smollm2-runs.json) have project measurements. Each curated GGUF supports private reports and can use a [verified discussion](catalogue/README.md#connect-a-curated-file-to-a-signed-discussion).
+
+</details>
+
+**[Find another model](https://modelswarm.org/#/models).** Start with [models up to 1 GB](https://modelswarm.org/#/models?size=1000000000) or filter by file format. Download one GGUF or open a torrent in a compatible client. The signed Qwen torrent needs BitTorrent v2 support, such as qBittorrent with libtorrent 2.x.
+
+<details>
+<summary>What's in the catalogue?</summary>
+
+The bundled catalogue includes one signed Qwen release, 53 single-file options from 20 curated OpenFace repositories and 104 imported Pirate Face torrent records. Some entries share a model family.
+
+Verified NostrFace listings point to the same 20 swarms and one additional Qwen torrent. [Source matching](docs/reference/model-sources.md) preserves upstream authorship, revision and distinct swarms.
+
+</details>
 
 ## What You Can Do
 
-- **Select a file.** The bundled catalogue contains one signed Qwen release, twenty curated repositories with 53 single-file options, and 104 imported torrent records. Verified NostrFace listings link to the same twenty swarms and one additional Qwen torrent. Some entries share a model family. [Source matching](docs/reference/model-sources.md) preserves upstream authorship, revision and distinct swarms.
-- **Compare the same bytes.** A report names the file's SHA-256, BitTorrent pieces root and quantization. A verified signature identifies the key that made a claim. Check its hardware and settings before relying on the numbers. Qwen and the three [SmolLM2 variants](src/data/smollm2-runs.json) have project measurements. Use the hardware, runtime and peak memory filters to compare results. See [discussion](docs/reference/discussion.md).
-- **Keep a local copy.** The [Apple Silicon desktop alpha](desktop/README.md) bundles the site, libtorrent and llama.cpp. It supports resume, local inference and optional seeding. It can also [share existing files](desktop/README.md#share-models-you-already-have) from Hugging Face, LM Studio, Ollama and OpenAgents caches. Automatic sharing and capped preservation downloads require opt-in. The additional curated GGUF downloads use HTTPS. This is a source build. Public installers are pending.
-- **Share a swarm.** [Pack a hybrid torrent](cli/interop/README.md) for use across compatible clients. Keep an existing torrent when the archive already has peers. A shared infohash identifies an archive independently of its social listing.
-- **Sign a release.** The [CLI](cli/RELEASES.md) currently requires a publisher-operated Bitsocial node. A hub can crosspost the signed release and moderate its own thread. Readers and other hubs can choose different listings.
-- **Host a mirror.** Download the [static site archive](https://modelswarm.org/modelswarm.zip) and [checksum](https://modelswarm.org/modelswarm.zip.sha256). See [hosting and IPFS](docs/reference/mirrors.md). A copy includes saved reports. New replies require a reachable community and new downloads need peers or an HTTP source.
+- **[Run offline on a Mac](desktop/README.md).** Build the Apple Silicon alpha from source to resume downloads and run models locally with llama.cpp. It bundles libtorrent for Qwen and uses HTTPS for the other curated GGUFs. Public installers are pending.
+- **[Seed models you already have](desktop/README.md#share-models-you-already-have).** The Mac app can share matching files from Hugging Face, LM Studio, Ollama and OpenAgents caches. Automatic sharing and capped preservation downloads are opt-in. Check the license before sharing.
+- **[Share a torrent](cli/interop/README.md).** Reuse an existing torrent to keep its peers together. For a new archive, pack a hybrid torrent that works with both BitTorrent v1 and v2 clients.
+- **[Sign a release](cli/RELEASES.md).** Publishing with the CLI currently requires a Bitsocial node you operate. Hubs can crosspost your signed release and moderate their own threads.
 
-## Verify a Signed Release From the Command Line
+## Download and Verify Qwen From the Command Line
 
-Install the experimental CLI from source. This downloads and verifies Qwen2.5-0.5B-Instruct in Q4_K_M GGUF format (491 MB, Apache-2.0) from a pinned Hugging Face mirror, and needs Git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and at least 2 GB of free disk space. It needs no account or RPC connection.
+The experimental CLI downloads Qwen2.5-0.5B-Instruct in Q4_K_M GGUF format (491 MB, Apache-2.0) from Hugging Face and verifies it against the [pinned manifest](public/demo/qwen-q4-k-m.json). You need Git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and at least 2 GB of free disk space. No account or RPC connection is required.
 
 ```sh
 git clone https://github.com/bitsocialnet/modelswarm.git
@@ -34,13 +74,15 @@ cli/.venv/bin/modelswarm pull public/demo/qwen-q4-k-m.json \
   --no-discovery --timeout 900
 ```
 
-On a terminal the CLI draws each piece as it is verified and ends with the verified `snapshot` directory; with stdout redirected it prints a JSON result containing `snapshot` instead. The GGUF file and its license are inside that directory. Rerun the same pull to resume an interrupted download.
+The CLI draws each piece as it verifies it, then prints the `snapshot` directory containing the GGUF and its license. Redirecting stdout gives you a JSON result with a `snapshot` field. Rerun the same pull to resume an interrupted download.
 
-Source installation has been verified on Apple Silicon macOS. See the [CLI guide](cli/README.md) for cache controls and [signed releases](cli/RELEASES.md) for publisher verification. [Upstream Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67).
+To verify a publisher's signature, [pull a signed release](cli/RELEASES.md#read-a-publisher-release) using its `pkc://` address. Source installation has been verified on Apple Silicon macOS. See the [CLI guide](cli/README.md) for cache controls and the [upstream Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) for model details.
 
 ## Run Your Own Catalogue
 
-Serve the same files from any static host. To change the communities or catalogue data, follow the [self-hosting guide](catalogue/README.md) before rebuilding.
+Download the [static site archive](https://modelswarm.org/modelswarm.zip) and [checksum](https://modelswarm.org/modelswarm.zip.sha256), then [serve a copy on a static host or IPFS](docs/reference/mirrors.md). The archive includes saved reports. New replies need a reachable community, and downloads need peers or an HTTP source.
+
+To change the communities or catalogue data, follow the [self-hosting guide](catalogue/README.md) before rebuilding.
 
 ## FAQ
 
