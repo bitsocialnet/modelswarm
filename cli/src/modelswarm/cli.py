@@ -121,8 +121,13 @@ def pack(args):
     output = args.output.absolute()
     if output.resolve().is_relative_to(directory) or output.exists() or output.is_symlink():
         raise ValueError("choose a new torrent output outside the input directory")
+    if args.repo is not None or args.revision is not None:
+        if args.name is not None or args.repo is None or args.revision is None:
+            raise ValueError("supply --repo and --revision together without --name")
+        name = packing.repo_name(args.repo, args.revision)
+    else:
+        name = packing.local_name(directory.name if args.name is None else args.name)
     paths = packing.sources(directory, args.selection, args.file)
-    name = directory.name if args.name is None else validate_relative_path(args.name).rsplit("/", 1)[-1]
     encoded, info = packing.build(name, paths, args.padding)
     result = packing.identity(info, args.expect_v1, args.expect_v2)
     write_new(output, encoded)
@@ -315,7 +320,9 @@ def parser():
     command = commands.add_parser("pack", help="create a deterministic unsigned hybrid torrent offline")
     command.add_argument("directory", type=Path)
     command.add_argument("--output", "-o", type=Path, required=True)
-    command.add_argument("--name", help="torrent root name or owner/model (default: directory basename)")
+    command.add_argument("--repo", help="repository ID (owner/model or model) to pack with --revision")
+    command.add_argument("--revision", help="full 40-character hex commit ID for --repo")
+    command.add_argument("--name", help="local root name or owner/model (default: directory basename)")
     command.add_argument("--padding", choices=("indexed", "bare"), default="indexed",
                          help="pad filenames .pad/N-length (default) or .pad/length")
     selection = command.add_mutually_exclusive_group()

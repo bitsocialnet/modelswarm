@@ -1,3 +1,4 @@
+import { SectionLink } from './components/section-head/section-head';
 import { Topbar } from './components/topbar/topbar';
 import { Assembly } from './sections/assembly';
 import { Compare } from './sections/compare';
@@ -25,6 +26,7 @@ export default function How() {
                   <a className='button button-primary' href='#/models'>
                     Explore models
                   </a>
+                  <a href='#/how#compare'>Compare projects</a>
                   <a href='#/how#faq'>Common questions</a>
                 </div>
               </div>
@@ -56,22 +58,28 @@ export default function How() {
         <Thesis />
         <Compare />
         <section id='mirrors' className={`wrap ${styles.mirrors}`}>
-          <h2>One conversation across mirrors</h2>
+          <header>
+            <SectionLink target='mirrors' label>
+              Mirrors
+            </SectionLink>
+            <h2>Change sites. Keep the conversation.</h2>
+          </header>
           <div>
             <p>
-              Publishers sign releases with their own keys. A Bitsocial community can share a release and host replies. Sites following that thread can display the same
-              conversation, even when they’re run by different people.
+              Open the Qwen release on two independent mirrors and you can follow the same Bitsocial thread. The community node and peers with copies can serve the
+              replies. As more people read the thread, those who seed it can help carry the traffic.
             </p>
             <p>
-              Anyone can host a copy. A saved catalogue and its reports still open when a live hub is unreachable. New replies need a connection, and downloads need a
-              seeder or a working mirror.
+              Each mirror includes a snapshot of the thread. You can read it while the community is offline. New posts need a reachable community node, and new downloads
+              need a seeder or a working file host.
             </p>
             <a className='link-arrow' href='#/release#run-reports'>
               Open the Qwen discussion
             </a>
             <h3>Host your own copy</h3>
             <p>
-              Extract the site archive and serve the folder on any static host or add it to IPFS. It includes the catalogue and saved reports. Model weights are separate.
+              Extract the site archive and serve the folder locally, on a static host or through IPFS. Search runs in your browser without a ModelSwarm server. The
+              archive includes the catalogue and saved reports. Model weights are separate.
             </p>
             <p>
               <a href='https://modelswarm.org/modelswarm.zip'>Download site (.zip)</a> · <a href='https://modelswarm.org/modelswarm.zip.sha256'>SHA-256</a>

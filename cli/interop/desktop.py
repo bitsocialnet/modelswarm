@@ -41,7 +41,17 @@ def check(args, temp):
     # Limit the test to one pinned model even after a catalogue refresh.
     staging = temp / "staging"
     staging.mkdir()
-    share = cache.Sharing(NATIVE, demo, records, staging, 100, file["bytes"], lambda *a, **kw: None)
+    native = NATIVE
+    if args.rebuild:
+        # Give the worker only the catalogue pins and the NostrFace archive.
+        # The independent Pirate Face receiver retains its original reference.
+        native = temp / "native"
+        (native / "weights").mkdir(parents=True)
+        shutil.copyfile(NATIVE / "swarm-sources.json", native / "swarm-sources.json")
+        original = NATIVE / "weights" / (nostr["infohashV2"] + ".torrent")
+        shutil.copyfile(original, native / "weights" / original.name)
+        assert not (native / "weights" / (repo["pirateFace"]["infohashV2"] + ".torrent")).exists()
+    share = cache.Sharing(native, demo, records, staging, 100, file["bytes"], lambda *a, **kw: None)
     share.sources["scarce"] = [digest]
     try:
         share.check_caches()
@@ -49,6 +59,11 @@ def check(args, temp):
             share.rescue()
         assert set(share.active) == {digest} and share.failed == 0, (share.failed, share.downloaded)
         assert file_sha256(staging / digest) == digest
+        if args.rebuild:
+            pirate = repo["pirateFace"]
+            ti = share.handles[pirate["infohashV2"]].torrent_file()
+            assert str(ti.info_hashes().v1) == pirate["infohash"] and share.downloaded == 0
+            print("Rebuilt without Pirate Face metadata", ti.name(), pirate["infohash"], flush=True)
         deadline = time.monotonic() + 60
         while not share.last or share.last["swarms"] < (3 if args.qwen else 2):
             if time.monotonic() > deadline:
@@ -106,7 +121,10 @@ def main():
     action.add_argument("--gguf", type=Path)
     action.add_argument("--qwen", type=Path, help="seed the signed v0 and both existing Qwen hybrids")
     action.add_argument("--fetch", action="store_true", help="download the pinned SmolLM2 GGUF from Hugging Face")
+    parser.add_argument("--rebuild", action="store_true", help="with --qwen, withhold the Pirate Face torrent from the worker")
     args = parser.parse_args()
+    if args.rebuild and not args.qwen:
+        parser.error("--rebuild requires --qwen")
     with tempfile.TemporaryDirectory() as work:
         # Keep real hashing, file selection, downloads and peer engines. Confine
         # the server to localhost and replace only the public peer address policy.

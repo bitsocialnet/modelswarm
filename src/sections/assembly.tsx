@@ -1,3 +1,4 @@
+import { SectionLink } from '../components/section-head/section-head';
 import { useEffect, useId, useRef, useState } from 'react';
 import { GAP_STROKE, PIECE_PARTS, TRANSFORM } from '../components/logo/pieces';
 import styles from './assembly.module.css';
@@ -70,7 +71,7 @@ export function Assembly() {
   const done = landed === PIECE_PARTS.length;
 
   return (
-    <section ref={sectionRef} className={styles.assembly} aria-labelledby='assembly-title'>
+    <section id='name' ref={sectionRef} className={styles.assembly} aria-labelledby='assembly-title'>
       <div className={styles.stage}>
         <div className={styles.markWrap}>
           <svg className={styles.mark} data-connected={done} viewBox='-20 0 430 430' aria-hidden='true' focusable='false'>
@@ -114,6 +115,11 @@ export function Assembly() {
           </svg>
         </div>
         <div className={styles.caption}>
+          <div>
+            <SectionLink target='name' label>
+              The name
+            </SectionLink>
+          </div>
           <h2 id='assembly-title' className={styles.word}>
             ModelSwarm
           </h2>

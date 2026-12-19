@@ -80,7 +80,9 @@ To verify a publisher's signature, [pull a signed release](cli/RELEASES.md#read-
 
 ## Run Your Own Catalogue
 
-Download the [static site archive](https://modelswarm.org/modelswarm.zip) and [checksum](https://modelswarm.org/modelswarm.zip.sha256), then [serve a copy on a static host or IPFS](docs/reference/mirrors.md). The archive includes saved reports. New replies need a reachable community, and downloads need peers or an HTTP source.
+**If modelswarm.org disappears, your copy still works.** Download the [static site archive](https://modelswarm.org/modelswarm.zip) and [checksum](https://modelswarm.org/modelswarm.zip.sha256), then [serve a copy locally, on a static host or through IPFS](docs/reference/mirrors.md). You can search the catalogue, read saved reports and run Qwen with your own copy of the weights without contacting modelswarm.org.
+
+Independent mirrors can follow the same Bitsocial thread. Peers who keep copies can help serve replies as readership grows. New replies need a reachable community, and new downloads need peers or an HTTP source.
 
 To change the communities or catalogue data, follow the [self-hosting guide](catalogue/README.md) before rebuilding.
 
@@ -122,7 +124,9 @@ Use it: ModelSwarm can download from it. But one company holds the files, the li
 
 ### How does ModelSwarm compare with other catalogues?
 
-[Pirate Face](https://pirateface.co/) and [OpenFace](https://github.com/openface-ai/openface) list torrents that ModelSwarm can reuse. [NostrFace](https://github.com/nostrface/nostrface) also supports signed listings and discussion through Nostr relays. ModelSwarm uses Bitsocial communities to collect results for the exact file you want to run. [Compare the five projects](https://modelswarm.org/#/how#compare) or [see the Qwen reports](https://modelswarm.org/#/release#run-reports).
+[Pirate Face](https://pirateface.co/) and [OpenFace](https://github.com/openface-ai/openface) list torrents that ModelSwarm can reuse. [Bit Face](https://bitface.co/) lists model revisions and shows you how to seed files you already have. [NostrFace](https://github.com/nostrface/nostrface) supports signed listings and discussion through Nostr relays.
+
+ModelSwarm uses Bitsocial communities to collect results for the exact file you want to run. [Compare all six projects](https://modelswarm.org/#/how#compare) or [see the Qwen reports](https://modelswarm.org/#/release#run-reports).
 
 ### Is a signed model safe to run?
 

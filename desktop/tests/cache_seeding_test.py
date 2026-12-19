@@ -17,6 +17,7 @@ NATIVE = ROOT / "desktop/build/ModelSwarm-darwin-arm64/ModelSwarm.app/Contents/R
 sys.path[:0] = [str(NATIVE)] if Path(sys.executable).is_relative_to(NATIVE) else [str(ROOT / "desktop"), str(ROOT / "cli/src")]
 import libtorrent as lt
 import cache_seeding as cache
+from modelswarm import packing
 from modelswarm.engine import MIB, describe_file, session_settings
 
 
@@ -192,6 +193,32 @@ class CacheSeeding(unittest.TestCase):
         }))
         return alternate
 
+    def reference_pack(self, files, name="studio--test@dddddddddddd", style="indexed"):
+        paths = {f["path"]: self.root / "archive" / f["path"] for f in files}
+        raw, info = packing.build(name, paths, style)
+        ids = packing.identity(info)
+        plan = {"root": "studio--test@dddddddddddd", "repo": "studio/test",
+                "files": [f["sha256"] for f in files], "infohash": ids["infohash_v1"]}
+        return ids["infohash_v2"], plan, raw
+
+    def test_rebuild_requires_both_hashes_and_all_files(self):
+        _, _, first, _, _ = archive_fixture(self.root)
+        source = self.root / "archive"
+        other = record((source / "unselected.gguf").read_bytes(), "unselected.gguf")
+        files = [other, first]
+        self.working.mkdir()
+        for entry in files:
+            (self.working / entry["sha256"]).write_bytes((source / entry["path"]).read_bytes())
+        for name, style in (("test", "bare"), ("studio__test", "indexed"), ("studio--test@dddddddddddd", "indexed")):
+            archive, plan, reference = self.reference_pack(files, name, style)
+            with self.subTest(name=name), patch.object(packing, "hash_file", wraps=packing.hash_file) as hashed:
+                self.assertIsNone(cache.rebuild_torrent(plan, archive, [first], self.working))
+                hashed.assert_not_called()
+                self.assertEqual(cache.rebuild_torrent(plan, archive, files, self.working), reference)
+                self.assertEqual(hashed.call_count, 2)
+            self.assertIsNone(cache.rebuild_torrent(plan, "0" * 64, files, self.working))
+            self.assertIsNone(cache.rebuild_torrent(dict(plan, infohash="0" * 40), archive, files, self.working))
+
     def test_auto_rescan(self):
         demo, raw, selected, payload, _ = archive_fixture(self.root)
         self.alternate(raw, selected)
@@ -204,6 +231,15 @@ class CacheSeeding(unittest.TestCase):
         snapshot = json.loads(listing.read_text())
         snapshot["entries"][0]["files"].append(extra)
         listing.write_text(json.dumps(snapshot))
+
+        # A third, unbundled swarm requires both files. Only the second scan can join it.
+        archive, plan, _ = self.reference_pack([selected, extra])
+        sources = self.root / "swarm-sources.json"
+        metadata = json.loads(sources.read_text())
+        metadata["rebuild"] = {archive: plan}
+        for digest in plan["files"]:
+            metadata["additional"].setdefault(digest, []).append(archive)
+        sources.write_text(json.dumps(metadata))
 
         server = lt.session(session_settings(False, 0))
         statuses = []
@@ -226,9 +262,13 @@ class CacheSeeding(unittest.TestCase):
                 now[0] += 61
             elif len(statuses) == 3:
                 self.assertEqual(len(statuses[2]["active"]), 2)
-                self.assertEqual(statuses[2]["swarms"], 2)
+                self.assertEqual(statuses[2]["swarms"], 3)
+                self.assertIn(archive, [str(h.info_hashes().v2) for h in server.get_torrents()])
                 self.assertEqual(sorted(h.status().total_wanted for h in server.get_torrents()),
-                                 [len(payload), len(payload) + len(data)])
+                                 [len(payload), len(payload) + len(data), len(payload) + len(data)])
+                self.assertTrue(all(h.status().upload_mode and not h.status().total_payload_download
+                                    for h in server.get_torrents()))
+                self.assertFalse((self.root / "weights" / (archive + ".torrent")).exists())
                 raise InterruptedError()
             self.assertLess(time.monotonic(), deadline)
             time.sleep(0.05)
@@ -244,6 +284,26 @@ class CacheSeeding(unittest.TestCase):
         sessions.assert_called_once()
         self.assertEqual(server.get_torrents(), [])
         self.assertEqual(list(self.working.iterdir()), [])
+
+    def test_unavailable_optional_swarm_does_not_block_primary(self):
+        demo, raw, selected, payload, _ = archive_fixture(self.root)
+        digest = selected["sha256"]
+        (self.openagents / "renamed").write_bytes(payload)
+        records = cache.catalogue(self.root, demo)
+        self.working.mkdir()
+        sharing = cache.Sharing(self.root, demo, records, self.working, 1, len(payload), Mock())
+        missing, mismatch = "a" * 64, "b" * 64
+        _, plan, _ = self.reference_pack([selected])
+        sharing.sources.update(additional={digest: [missing, mismatch]}, rebuild={mismatch: plan})
+        server = lt.session(session_settings(False, 0))
+        with patch.object(lt, "session", return_value=server), patch.object(cache, "public_source_filter", lt.ip_filter), \
+                patch.object(cache, "PublicHub", side_effect=AssertionError):
+            try:
+                sharing.check_caches()
+                self.assertEqual(set(sharing.handles), {str(lt.torrent_info(raw).info_hashes().v2)})
+                self.assertEqual(sharing.room, 0)
+            finally:
+                sharing.close()
 
     def test_auto_budget_and_local_preference(self):
         demo, _, selected, payload, _ = archive_fixture(self.root)

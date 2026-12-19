@@ -82,15 +82,22 @@ def verify(folder, files):
             raise ValueError(f"Received file mismatch: {path}")
 
 
-def compare(work, source, pf, nf, env, pack_only):
+def compare(work, source, pf, nf, env, pack_only, repo_pack):
     ms_torrent, pf_torrent, nf_torrent = [work / (client + ".torrent") for client in ('ms', 'pf', 'nf')]
     files = [dict(name=p.relative_to(source).as_posix(), size=p.stat().st_size, sha256=digest(p))
              for p in source.rglob("*") if p.is_file()]
-    meta = json.loads(run([*CLI, "pack", source, "-o", ms_torrent], env))
+    repo = "test/" + source.name
+    revision = "0123456789abcdef0123456789abcdef01234567" if repo_pack else None
+    options = ["--repo", repo, "--revision", revision] if repo_pack else []
+    if repo_pack:
+        # Both staged packers must exclude this dummy file from NostrFace's expected set.
+        with (source / "id_ed25519").open("xb") as dummy:
+            dummy.write(b"excluded test fixture")
+    meta = json.loads(run([*CLI, "pack", source, "-o", ms_torrent, *options], env))
     v1, v2 = meta["infohash_v1"], meta["infohash_v2"]
-    run([*pf, "pack", source, pf_torrent], env)
+    run([*pf, "pack", source, pf_torrent, *([repo, revision] if repo_pack else [])], env)
     event = work / "event.json"
-    event.write_text(json.dumps(dict(modelId="test/" + source.name, infoHashHex=v1, infoHashV2=v2,
+    event.write_text(json.dumps(dict(modelId=repo, revision=revision, infoHashHex=v1, infoHashV2=v2,
                                      files=files, trackers=[], categories=["pirateface"])))
     run([*nf, "pack", source, nf_torrent, event], env)
     reference = lt.torrent_info(ms_torrent.read_bytes()).info_section()
@@ -108,13 +115,14 @@ def compare(work, source, pf, nf, env, pack_only):
         if lt.torrent_info(clean).info_section() != reference:
             raise ValueError("Stripping transport hints changed the swarm")
         torrent.with_suffix(".local").write_bytes(clean)
-    print("All three packers agree", source.name, v1, v2, sum(f["size"] for f in files), "bytes", flush=True)
+    name = lt.bdecode(reference)[b"name"].decode()
+    print("All three packers agree", name, v1, v2, sum(f["size"] for f in files), "bytes", flush=True)
     if pack_only:
         return
     expected = ["--expect-v1", v1, "--expect-v2", v2]
     pf_dest, nf_dest = work / "pf-in", work / "nf-in"
     with seeder([*CLI, "seed-torrent", ms_torrent, source, *expected], env) as peer:
-        for client, dest, folder, adapter in [("Pirate Face", pf_dest, pf_dest / source.name, pf),
+        for client, dest, folder, adapter in [("Pirate Face", pf_dest, pf_dest / name, pf),
                                                ("NostrFace", nf_dest, nf_dest, nf)]:
             dest.mkdir()
             run([*adapter, "pull", dest, ms_torrent, peer], env)
@@ -135,6 +143,7 @@ def main():
     parser.add_argument("--nf-dist", required=True, type=Path)
     parser.add_argument("--gguf", type=Path)
     parser.add_argument("--pack-only", action="store_true")
+    parser.add_argument("--repo-pack", action="store_true", help="test v1.1 repository naming and staged exclusions")
     args = parser.parse_args()
     pf = [args.pf_python.absolute(), "-B", HERE / "pf_client.py"]
     nf = ["node", HERE / "nostrface.mjs", args.nf_dist.resolve()]
@@ -150,7 +159,7 @@ def main():
             (source / "docs").mkdir()
             (source / "docs" / "notes.txt").write_text("A multi-piece sample.\n" * 84077)
             (source / "README.md").write_text("Independent transfers.\n" * 129)
-        compare(work, source, pf, nf, env, args.pack_only)
+        compare(work, source, pf, nf, env, args.pack_only, args.repo_pack)
 
 
 if __name__ == "__main__":

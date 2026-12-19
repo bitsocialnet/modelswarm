@@ -44,9 +44,9 @@ const PROOFS: Proof[] = [
 
 export function Proofs() {
   return (
-    <section className={section.section} aria-labelledby='proofs-title'>
+    <section id='verification' className={section.section} aria-labelledby='proofs-title'>
       <div className='wrap'>
-        <SectionHead source='how-it-could-work.md#verification' id='proofs-title'>
+        <SectionHead source='how-it-could-work.md#verification' id='proofs-title' anchor='verification' label='Verification'>
           Any server can send the bytes. Only the publisher can sign them.
         </SectionHead>
         <div className={styles.rows}>
