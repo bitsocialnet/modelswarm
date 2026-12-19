@@ -46,9 +46,9 @@ export function Compare() {
           </table>
         </div>
         <p className={styles.source}>
-          Compared on 14 December 2026 using the guides for <a href='https://huggingface.co/docs/hub/models-downloading'>Hugging Face</a>,{' '}
-          <a href='https://pirateface.co/how-it-works'>Pirate Face</a>, <a href='https://github.com/openface-ai/openface'>OpenFace</a> and{' '}
-          <a href='https://github.com/nostrface/nostrface'>NostrFace</a>.
+          We checked <a href='https://huggingface.co/docs/hub/models-downloading'>Hugging Face</a>, <a href='https://pirateface.co/how-it-works'>Pirate Face</a>,{' '}
+          <a href='https://github.com/openface-ai/openface'>OpenFace</a> and <a href='https://github.com/nostrface/nostrface'>NostrFace</a> on 14 December 2026 and{' '}
+          <a href='https://bitface.co/'>Bit Face</a> on 19 December 2026.
         </p>
         <div className={styles.why}>
           <h3 className={styles.whyTitle}>Why ModelSwarm?</h3>

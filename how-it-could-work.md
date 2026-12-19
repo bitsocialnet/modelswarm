@@ -22,15 +22,17 @@ ModelSwarm uses [Bitsocial](https://bitsocial.net) for two jobs:
 
 ## Compared With Other Projects
 
-| | Hugging Face | Pirate Face | OpenFace | NostrFace | ModelSwarm |
-|---|---|---|---|---|---|
-| Find a model | Hub search and model cards | Torrent directory and a local index | Archive mirrors and signed DHT records | Signed listings on Nostr relays | Bundled catalogue and Bitsocial communities |
-| Get the files | Download from the Hub | BitTorrent and web seeds | BitTorrent and web seeds | BitTorrent and web seeds | Direct download or BitTorrent |
-| Check the source | Repository owner and commit | Upstream checksums and verified handles | File hashes and signed archive attestations | Nostr signer and published file hashes | Bitsocial signing key on releases. Imports show their source |
-| Run locally | Use a compatible library or app | Download into the Hugging Face cache | Pick a quantization or use the local Hub endpoint | Launch an installed runtime with nf run | Try Qwen in the browser or run selected GGUFs in the Mac alpha |
-| Community activity | Repository discussions | Model discussions | Archive health and replication data | Comments on signed listings | Signed reports for an exact file in a Bitsocial thread |
+| | Hugging Face | Pirate Face | Bit Face | OpenFace | NostrFace | ModelSwarm |
+|---|---|---|---|---|---|---|
+| Find a model | Hub search and model cards | Torrent directory and a local index | Search by model or creator | Archive mirrors and signed DHT records | Signed listings on Nostr relays | Bundled catalogue and Bitsocial communities |
+| Get the files | Download from the Hub | BitTorrent and web seeds | v1 or v2 torrent files and magnet links | BitTorrent and web seeds | BitTorrent and web seeds | Direct download or BitTorrent. The Mac alpha can share cached files across swarms. |
+| Check the source | Repository owner and commit | Upstream checksums and verified handles | Hugging Face revision and SHA-256 when available | File hashes and signed archive attestations | Nostr signer and published file hashes | Bitsocial signing key on releases. Imports show their source |
+| Run locally | Use a compatible library or app | Download into the Hugging Face cache | Open the downloaded files in a compatible app | Pick a quantization or use the local Hub endpoint | Launch an installed runtime with nf run | Try Qwen in the browser or run selected GGUFs in the Mac alpha |
+| Community activity | Repository discussions | Model discussions | Recheck and seed an existing copy | Archive health and replication data | Comments on signed listings | Signed reports for an exact file in a Bitsocial thread |
 
-Checked 14 December 2026 against [Hugging Face](https://huggingface.co/docs/hub/models-downloading), [Pirate Face](https://pirateface.co/how-it-works), [OpenFace](https://github.com/openface-ai/openface) and [NostrFace](https://github.com/nostrface/nostrface). These are examples of each workflow. The [Qwen demo](https://modelswarm.org/#/release) has a public thread. The Apple Silicon app is a local build.
+We checked [Hugging Face](https://huggingface.co/docs/hub/models-downloading), [Pirate Face](https://pirateface.co/how-it-works), [OpenFace](https://github.com/openface-ai/openface) and [NostrFace](https://github.com/nostrface/nostrface) on 14 December 2026 and [Bit Face](https://bitface.co/) on 19 December 2026. These are examples of each workflow. The [Qwen demo](https://modelswarm.org/#/release) has a public thread. The Apple Silicon app is a local build.
+
+Bit Face distributes files through peers. To [request a listing](https://bitface.co/#faq-publish), a creator sends the repository, revision and license to the Bit Face team. The team reviews the version and redistribution rights before creating the torrent. On ModelSwarm, a publisher signs a release in their own profile and each community decides whether to list it.
 
 NostrFace also decentralizes discovery and discussion. Its clients exchange signed listings and comments through Nostr relays. An archive indexer can sign a listing for somebody else’s model. Check the signing key separately from the upstream attribution. ModelSwarm uses publisher profiles and community threads instead. See the [adoption plan](docs/pmf-plan.md#what-the-alternatives-do-well) and [file matching rules](docs/reference/model-sources.md).
 

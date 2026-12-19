@@ -48,14 +48,15 @@ export const FAQ: Question[] = [
   },
 ];
 
-export const COMPARE_COLUMNS = ['Hugging Face', 'Pirate Face', 'OpenFace', 'NostrFace', 'ModelSwarm'] as const;
+export const COMPARE_COLUMNS = ['Hugging Face', 'Pirate Face', 'Bit Face', 'OpenFace', 'NostrFace', 'ModelSwarm'] as const;
 
-export const COMPARE_ROWS: { label: string; cells: [string, string, string, string, string] }[] = [
+export const COMPARE_ROWS: { label: string; cells: [string, string, string, string, string, string] }[] = [
   {
     label: 'Find a model',
     cells: [
       'Hub search and model cards',
       'Torrent directory and a local index',
+      'Search by model or creator',
       'Archive mirrors and signed DHT records',
       'Signed listings on Nostr relays',
       'Bundled catalogue and Bitsocial communities',
@@ -66,6 +67,7 @@ export const COMPARE_ROWS: { label: string; cells: [string, string, string, stri
     cells: [
       'Download from the Hub',
       'BitTorrent and web seeds',
+      'v1 or v2 torrent files and magnet links',
       'BitTorrent and web seeds',
       'BitTorrent and web seeds',
       'Direct download or BitTorrent. The Mac alpha can share cached files across swarms.',
@@ -76,6 +78,7 @@ export const COMPARE_ROWS: { label: string; cells: [string, string, string, stri
     cells: [
       'Repository owner and commit',
       'Upstream checksums and verified handles',
+      'Hugging Face revision and SHA-256 when available',
       'File hashes and signed archive attestations',
       'Nostr signer and published file hashes',
       'Bitsocial signing key on releases. Imports show their source',
@@ -86,6 +89,7 @@ export const COMPARE_ROWS: { label: string; cells: [string, string, string, stri
     cells: [
       'Use a compatible library or app',
       'Download into the Hugging Face cache',
+      'Open the downloaded files in a compatible app',
       'Pick a quantization or use the local Hub endpoint',
       'Launch an installed runtime with nf run',
       'Try Qwen in the browser or run selected GGUFs in the Mac alpha',
@@ -96,6 +100,7 @@ export const COMPARE_ROWS: { label: string; cells: [string, string, string, stri
     cells: [
       'Repository discussions',
       'Model discussions',
+      'Recheck and seed an existing copy',
       'Archive health and replication data',
       'Comments on signed listings',
       'Signed reports for an exact file in a Bitsocial thread',

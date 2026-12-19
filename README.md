@@ -80,7 +80,9 @@ Use it: ModelSwarm can download from it. But one company holds the files, the li
 
 ### How does ModelSwarm compare with other catalogues?
 
-[Pirate Face](https://pirateface.co/) and [OpenFace](https://github.com/openface-ai/openface) list torrents that ModelSwarm can reuse. [NostrFace](https://github.com/nostrface/nostrface) also supports signed listings and discussion through Nostr relays. ModelSwarm uses Bitsocial communities to collect results for the exact file you want to run. [Compare the five projects](https://modelswarm.org/#/how#compare) or [see the Qwen reports](https://modelswarm.org/#/release#run-reports).
+[Pirate Face](https://pirateface.co/) and [OpenFace](https://github.com/openface-ai/openface) list torrents that ModelSwarm can reuse. [Bit Face](https://bitface.co/) lists model revisions and shows you how to seed files you already have. [NostrFace](https://github.com/nostrface/nostrface) supports signed listings and discussion through Nostr relays.
+
+ModelSwarm uses Bitsocial communities to collect results for the exact file you want to run. [Compare all six projects](https://modelswarm.org/#/how#compare) or [see the Qwen reports](https://modelswarm.org/#/release#run-reports).
 
 ### Is a signed model safe to run?
 
