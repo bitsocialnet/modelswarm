@@ -15,7 +15,28 @@ from .manifest import MAX_FILE_BYTES, MAX_FILES, MAX_MANIFEST_BYTES, MAX_TOTAL_B
 
 BLOCK = 16 * 1024
 ZERO = bytes(32)
-EXCLUDED = re.compile(r"(^|/)(\.|__pycache__/|id_rsa)|\.(pem|key|incomplete|lock|part)$")
+EXCLUDED = re.compile(
+    r"(^|/)(\.|__pycache__/|id_(rsa|dsa|ecdsa|ed25519)(?:[-_]sk)?)|\.(pem|key|ppk|p12|pfx|kdbx|incomplete|lock|part)$",
+    re.IGNORECASE,
+)
+
+
+def repo_name(repo, revision):
+    """PACKING_SPEC v1.1 root for a repository at a full commit ID."""
+    if (not isinstance(repo, str) or repo.count("/") > 1
+            or any(not re.fullmatch(r"[A-Za-z0-9._-]+", part) or part.startswith(".") or part.endswith(".")
+                   for part in repo.split("/"))):
+        raise ValueError("--repo must be owner/model or model")
+    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
+        raise ValueError("--revision must be a full 40-character hex commit ID")
+    return validate_relative_path(f"{repo.replace('/', '--')}@{revision[:12].lower()}")
+
+
+def local_name(value):
+    name = validate_relative_path(value).rsplit("/", 1)[-1]
+    if name.startswith(".") or not re.fullmatch(r"[A-Za-z0-9._@-]+", name):
+        raise ValueError("choose a --name with letters, digits, -, _, . or @ and no leading or trailing dot")
+    return name
 
 
 def piece_length(total):

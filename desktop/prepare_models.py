@@ -12,6 +12,7 @@ import libtorrent as lt
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "cli/src"), str(ROOT / "catalogue"), str(ROOT / "desktop")]
 from modelswarm.manifest import SCHEMA, encode_manifest, validate_manifest
+from modelswarm.packing import repo_name
 from openface import read_torrent
 from cache_seeding import upload_params
 
@@ -80,7 +81,8 @@ def alternatives(snapshot, announcements):
         if pirate and pirate["infohashV2"] not in seen:
             # Only the primary file is required by the importer.
             seen.add(pirate["infohashV2"])
-            yield {**pirate, "files": files[:1], "variants": files[1:]}, f"https://pirateface.co/api/torrents/{pirate['infohash']}.torrent"
+            yield {**pirate, "name": repo["name"], "revision": repo["revision"],
+                   "files": files[:1], "variants": files[1:]}, f"https://pirateface.co/api/torrents/{pirate['infohash']}.torrent"
         for listing in announcements:
             if (listing["name"] != repo["name"] or listing["revision"] != repo["revision"]
                     or listing["infohashV2"] in seen):
@@ -93,8 +95,33 @@ def alternatives(snapshot, announcements):
                 yield {**listing, "files": matched}, f"https://openface.co/api/v1/torrents/{listing['infohashV2']}.torrent"
 
 
-def package_alternatives(snapshot, listings, output, cache):
+def complete_selection(repo):
+    """Only try reconstruction when catalogue weights can account for every byte."""
+    required = repo["files"]
+    remaining = repo["bytes"] - sum(item["bytes"] for item in required)
+    if remaining == 0:
+        return required
+    # Pirate Face pins the primary plus potentially a subset of the other quants.
+    variants = repo.get("variants", [])
+    if remaining > 0 and sum(item["bytes"] for item in variants) == remaining:
+        return required + variants
+    matching = [item for item in variants if item["bytes"] == remaining]
+    return required + matching if len(matching) == 1 else []
+
+
+def package_sources(snapshot, listings, output, cache):
     additional = {}
+    rebuild = {}
+
+    def remember(repo, files):
+        if files and sum(item["bytes"] for item in files) == repo["bytes"]:
+            rebuild[repo["infohashV2"]] = {
+                "infohash": repo["infohash"], "root": repo_name(repo["name"], repo["revision"]),
+                "repo": repo["name"], "files": [item["sha256"] for item in files],
+            }
+
+    for repo in snapshot["entries"]:
+        remember(repo, repo["files"])
     for repo, url in alternatives(snapshot, listings):
         v2 = repo["infohashV2"]
         if not re.fullmatch(r"[0-9a-f]{64}", v2) or not re.fullmatch(r"[0-9a-f]{40}", repo["infohash"]):
@@ -102,13 +129,15 @@ def package_alternatives(snapshot, listings, output, cache):
         try:
             archive = (Path(cache) / (v2 + ".torrent")).read_bytes() if cache else read_torrent(url)
         except OSError as error:
-            # Existing offline caches may contain only the original twenty archives.
-            print(f"Skipping unavailable alternate swarm {v2}: {error}", file=sys.stderr)
-            continue
-        _, selected = package_swarm(repo, archive, output)
+            selected = complete_selection(repo)
+            action = "Rebuild from verified files for" if selected else "Skipping unavailable"
+            print(f"{action} alternate swarm {v2}: {error}", file=sys.stderr)
+        else:
+            _, selected = package_swarm(repo, archive, output)
+        remember(repo, selected)
         for file in selected:
             additional.setdefault(file["sha256"], []).append(v2)
-    return additional
+    return {"scarce": preservation_order(snapshot["entries"]), "additional": additional, "rebuild": rebuild}
 
 
 def main(output):
@@ -126,8 +155,7 @@ def main(output):
             archive = read_torrent(f"https://openface.co/api/v1/torrents/{repo['infohashV2']}.torrent")
         prepare(repo, archive, output)
     listings = json.loads((ROOT / "src/data/nostrface.json").read_text())["entries"]
-    sources = {"scarce": preservation_order(snapshot["entries"]),
-               "additional": package_alternatives(snapshot, listings, output, cache)}
+    sources = package_sources(snapshot, listings, output, cache)
     (output.parent / "swarm-sources.json").write_text(json.dumps(sources, sort_keys=True))
 
 
