@@ -114,7 +114,7 @@ No. Releases and discussion are signed [Bitsocial](https://bitsocial.net) posts,
 
 ## Developing the Site
 
-[src/](src/) is the site for modelswarm.org, a React and Vite app on the stack of 5chan and WeTube. The app, Vite config, Node tooling and tests use strict TypeScript; `corepack yarn type-check` checks both the app and scripts. Use Node 22.18+ (22.x) or 24+. Run `corepack yarn install`, then `corepack yarn start` to open it at `https://modelswarm.localhost`; `corepack yarn build` writes static files to `build/`, and Vercel deploys every push to `master`.
+[src/](src/) is the site for modelswarm.org, a React and Vite app on the stack of 5chan and WeTube. The app, Vite config, Node tooling and tests use strict TypeScript; `corepack yarn type-check` checks both the app and scripts. Use Node 22.23.5+ (22.x), 24.22.3+ (24.x) or 26.15.1+. Run `corepack yarn install`, then `corepack yarn start` to open it at `https://modelswarm.localhost`; `corepack yarn build` writes static files to `build/`, and Vercel deploys every push to `master`.
 
 ## License
 
