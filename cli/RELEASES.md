@@ -12,7 +12,7 @@ corepack yarn install --immutable
 cd ../../../..
 ```
 
-The bridge pins `@pkcprotocol/pkc-js` 0.0.163 and uses Node, Corepack Yarn 4.17.1 and the native `better-sqlite3` dependency. Install and run with the same Node major version; switching versions may require rebuilding the native dependency. Tested on macOS arm64 with Node 26.12.1. `MODELSWARM_NODE` selects another Node executable. The Python wheel includes bridge source/lockfile, but does not bundle Node, native dependencies or a node operator. A single-command cross-platform installer remains work to do.
+The bridge pins `@pkcprotocol/pkc-js` 0.0.194 and uses Node 22.23.5+ (22.x) or 24.22.3+ (24.x), Corepack Yarn 4.17.1 and the native `better-sqlite3` dependency. Install and run with the same Node major version; switching versions may require rebuilding the native dependency. `MODELSWARM_NODE` selects another Node executable. The Python wheel includes bridge source/lockfile, but does not bundle Node, native dependencies or a node operator. A single-command cross-platform installer remains work to do.
 
 Local manifest commands and ordinary upstream fallback do not need this bridge. Profile operations require an accessible PKC RPC node compatible with the pinned SDK. Set `MODELSWARM_RPC` or pass `--rpc`; remote connections require `wss://`, while loopback accepts `ws://`. RPC URLs may contain a capability in their path: keep them private. There is no assumed/default Forge URL. Publishing currently requires an operator-controlled node capable of creating and hosting delegated profiles.
 

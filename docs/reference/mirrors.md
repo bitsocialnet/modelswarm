@@ -18,7 +18,7 @@ The portable archive omits Vercel's analytics script. It contains the static fil
 
 ## Build with your own sources
 
-Use Node 22.23.5+ (22.x), 24.22.3+ (24.x) or 26.15.1+, and Corepack. From a trusted clean checkout run `corepack yarn install --immutable` and `corepack yarn build`. Use `build/modelswarm.zip` for a portable distribution. Set `VITE_DISCUSSION_OFFLINE=1` to disable the public thread connection in a snapshot-only build. Review all local files that can enter the build, including `public/`, imported indexes and community exports. See [catalogue instructions](../../catalogue/README.md), [source checks](model-sources.md) and [discussion setup](discussion.md). Keep private fixtures and exports outside the publication checkout.
+Use Node 22.23.5+ (22.x) or 24.22.3+ (24.x), and Corepack. From a trusted clean checkout run `corepack yarn install --immutable` and `corepack yarn build`. Use `build/modelswarm.zip` for a portable distribution. Set `VITE_DISCUSSION_OFFLINE=1` to disable the public thread connection in a snapshot-only build. Review all local files that can enter the build, including `public/`, imported indexes and community exports. See [catalogue instructions](../../catalogue/README.md), [source checks](model-sources.md) and [discussion setup](discussion.md). Keep private fixtures and exports outside the publication checkout.
 
 ## Pin on IPFS
 
