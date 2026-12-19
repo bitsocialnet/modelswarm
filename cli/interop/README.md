@@ -62,6 +62,8 @@ With both optional Qwen torrents present, supply the existing demo GGUF.
 "$native/python/bin/python3.11" -IBS cli/interop/desktop.py "$@" --qwen /path/to/qwen2.5-0.5b-instruct-q4_k_m.gguf
 ```
 
+Add `--rebuild` to give the worker just the signed v0 metadata, the NostrFace torrent and the packaged catalogue pins. The Pirate Face receiver keeps its original torrent. The worker must recover the older `Qwen__Qwen2.5-0.5B-Instruct-GGUF` root and match both pinned hashes without downloading anything.
+
 A single cached file served three live torrent handles. Each receiver obtained all 491,400,032 bytes with SHA-256 `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db`.
 
 | Receiver | Original torrent identity |

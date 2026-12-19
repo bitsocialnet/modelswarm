@@ -12,6 +12,7 @@ import tempfile
 import time
 
 import libtorrent as lt
+from modelswarm import packing
 from modelswarm.cache import ensure_directory
 from modelswarm.formats import validate_file_format
 from modelswarm.upstream import PublicHub, UpstreamError
@@ -124,6 +125,31 @@ def scan(home, records, staging=None, room=None, misses=None):
     return list(matches.values())
 
 
+def rebuild_torrent(plan, archive, files, staging):
+    """Try only pinned, complete archives. Hash the private snapshots once per rebuild."""
+    if {entry["sha256"] for entry in files} != set(plan["files"]):
+        return None
+    paths = {entry["path"]: staging / entry["sha256"] for entry in files}
+    if len(paths) != len(files):
+        raise ValueError("Duplicate archive path")
+    encoded, info = packing.build(plan["root"], paths, "indexed")
+    # Earlier Pirate Face packs used the repo basename or owner__repo.
+    names = (plan["root"], plan["repo"].rsplit("/", 1)[-1], plan["repo"].replace("/", "__"))
+    lengths = [(entry["path"], entry["bytes"]) for entry in sorted(files, key=lambda f: packing.path_parts(f["path"]))]
+    # Pad names and root names change the infohashes without changing any pieces.
+    layouts = [info[b"files"]]
+    if len(files) > 1:
+        layouts.append(packing.file_list(lengths, info[b"piece length"], "bare"))
+    for layout in layouts:
+        info[b"files"] = layout
+        for name in names:
+            info[b"name"] = name.encode()
+            hashes = packing.identity(info)
+            if hashes["infohash_v1"] == plan["infohash"] and hashes["infohash_v2"] == archive:
+                return lt.bencode({b"info": info, b"piece layers": lt.bdecode(encoded)[b"piece layers"]})
+    return None
+
+
 def upload_params(raw, files, staging, archive):
     info = lt.torrent_info(raw)
     if str(info.info_hashes().v2) != archive or info.priv():
@@ -208,6 +234,20 @@ class Sharing:
         self.next_scan = self.next_report = 0
         self.misses = {}
 
+    def hybrid_metadata(self, archive):
+        if not re.fullmatch(r"[a-f0-9]{64}", archive):
+            raise ValueError("Unexpected swarm ID")
+        try:
+            return (self.native / "weights" / (archive + ".torrent")).read_bytes()
+        except FileNotFoundError:
+            files = self.groups[archive]
+            plan = self.sources.get("rebuild", {}).get(archive)
+            if plan:
+                return rebuild_torrent(plan, archive, files, self.staging)
+            if any(entry["archive"] == archive for entry in files):
+                raise
+            return None
+
     def adopt(self, matches):
         changed = set()
         for match in matches:
@@ -225,9 +265,10 @@ class Sharing:
                 raw = base64.b64decode(self.demo["torrent"]["metadata"])
                 expected = self.demo["torrent"]["infohash_v2"]
             else:
-                if not re.fullmatch(r"[a-f0-9]{64}", archive):
-                    raise ValueError("Unexpected swarm ID")
-                raw = (self.native / "weights" / (archive + ".torrent")).read_bytes()
+                raw = self.hybrid_metadata(archive)
+                if raw is None:
+                    # A later cache scan may supply the rest of this archive.
+                    continue
                 expected = archive
             params = upload_params(raw, self.groups[archive], self.staging, expected)
             if not self.session:

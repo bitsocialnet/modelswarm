@@ -19,7 +19,7 @@ Last reviewed 14 December 2026. The current priority is repeat use by people run
 - [x] A local [Apple Silicon alpha](desktop/README.md) with a bundled transfer engine and runtime. This milestone is a tested local build.
 - [x] Exact links, local reports, filters and Mac measurement review across 53 curated GGUFs. A catalogue operator can [attach a verified crosspost](catalogue/README.md#connect-a-curated-file-to-a-signed-discussion). Qwen remains the bundled public thread.
 - [x] [NostrFace source matching](docs/reference/model-sources.md) with signature checks, shared torrents and an extra Qwen source.
-- [x] [PACKING_SPEC v1](cli/interop/README.md) for standalone hybrid torrents alongside signed v0 releases. Verified matching infohashes and bidirectional transfers with Pirate Face and NostrFace over loopback.
+- [x] [Model Packing Standard v1.1](cli/interop/README.md) for standalone hybrid torrents alongside signed v0 releases. The Mac app can rebuild missing torrents from complete sets of selected catalogue files. Verified matching infohashes and bidirectional transfers with Pirate Face and NostrFace over loopback.
 - [x] [Opt-in Mac cache sharing](desktop/README.md#share-models-you-already-have) with automatic rescans, multiple swarms per file, dated seeder counts and optional capped preservation downloads.
 
 ## Next
