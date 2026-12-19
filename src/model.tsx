@@ -1,3 +1,4 @@
+import { SectionLink } from './components/section-head/section-head';
 import { use, useEffect, useState } from 'react';
 import { Topbar } from './components/topbar/topbar';
 import { Footer } from './sections/footer';
@@ -150,7 +151,9 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
       <div className={styles.layout}>
         <div className={styles.primary}>
           <section className={styles.section} aria-labelledby='source'>
-            <h2 id='source'>Where it comes from</h2>
+            <h2 id='source'>
+              <SectionLink target='source'>Where it comes from</SectionLink>
+            </h2>
             <p>{source} indexed this torrent. Check the original publisher and license before you use or redistribute the files.</p>
             {isEndangered(model.seeders) && (
               <p>

@@ -44,7 +44,9 @@ function moveToPage(hash: string) {
 }
 
 function PagePosition() {
-  const { pathname, hash, search } = useLocation();
+  const { pathname, hash: fragment, search, state } = useLocation();
+  // A modal has its own URL, but opening it must leave the page and its focus target in place.
+  const hash = pathname === '/how' && fragment.endsWith('-comparison') ? (state?.comparisonOrigin ?? '#compare') : fragment;
   const model = pathname === '/model' ? search : '';
   useEffect(() => {
     if (pathname !== '/model') document.title = (titles[pathname] ?? 'Page unavailable') + ' · ModelSwarm';

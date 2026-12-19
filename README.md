@@ -40,7 +40,9 @@ Source installation has been verified on Apple Silicon macOS. See the [CLI guide
 
 ## Run Your Own Catalogue
 
-Serve the same files from any static host. To change the communities or catalogue data, follow the [self-hosting guide](catalogue/README.md) before rebuilding.
+**If modelswarm.org disappears, your copy still works.** Serve the [site archive](docs/reference/mirrors.md) locally, on any static host or through IPFS. You can search the catalogue, read saved reports and run Qwen with your own copy of the weights without contacting modelswarm.org. Independent mirrors can follow the same Bitsocial thread. Peers who keep copies can help serve replies as readership grows.
+
+To change the communities or catalogue data, follow the [self-hosting guide](catalogue/README.md) before rebuilding.
 
 ## FAQ
 
@@ -80,7 +82,9 @@ Use it: ModelSwarm can download from it. But one company holds the files, the li
 
 ### How does ModelSwarm compare with other catalogues?
 
-[Pirate Face](https://pirateface.co/) and [OpenFace](https://github.com/openface-ai/openface) list torrents that ModelSwarm can reuse. [NostrFace](https://github.com/nostrface/nostrface) also supports signed listings and discussion through Nostr relays. ModelSwarm uses Bitsocial communities to collect results for the exact file you want to run. [Compare the five projects](https://modelswarm.org/#/how#compare) or [see the Qwen reports](https://modelswarm.org/#/release#run-reports).
+[Pirate Face](https://pirateface.co/) and [OpenFace](https://github.com/openface-ai/openface) list torrents that ModelSwarm can reuse. [Bit Face](https://bitface.co/) lists model revisions and shows you how to seed files you already have. [NostrFace](https://github.com/nostrface/nostrface) supports signed listings and discussion through Nostr relays.
+
+ModelSwarm uses Bitsocial communities to collect results for the exact file you want to run. [Compare all six projects](https://modelswarm.org/#/how#compare) or [see the Qwen reports](https://modelswarm.org/#/release#run-reports).
 
 ### Is a signed model safe to run?
 

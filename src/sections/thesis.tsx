@@ -4,9 +4,9 @@ import styles from './thesis.module.css';
 
 export function Thesis() {
   return (
-    <section className={section.section} aria-labelledby='thesis-title'>
+    <section id='ownership' className={section.section} aria-labelledby='thesis-title'>
       <div className={`wrap ${styles.grid}`}>
-        <SectionHead source='how-it-could-work.md#why-modelswarm' id='thesis-title'>
+        <SectionHead source='how-it-could-work.md#why-modelswarm' id='thesis-title' anchor='ownership' label='Ownership'>
           One company holds the files, the list and the conversation
         </SectionHead>
         <div className={styles.body}>

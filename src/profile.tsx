@@ -1,3 +1,4 @@
+import { SectionLink } from './components/section-head/section-head';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Topbar } from './components/topbar/topbar';
 import { Footer } from './sections/footer';
@@ -155,7 +156,9 @@ export default function Profile() {
             </div>
           </div>
           <aside className={styles.side}>
-            <h2>About this publisher</h2>
+            <h2 id='about'>
+              <SectionLink target='about'>About this publisher</SectionLink>
+            </h2>
             <p className={styles.dim}>ModelSwarm shared the original Qwen files with a signature from this profile. The Qwen team created the model.</p>
             <a href={demoModel.modelCard}>Original Qwen files</a>
           </aside>
