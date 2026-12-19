@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import re
 import sys
+import tempfile
 import time
 from types import SimpleNamespace
 
@@ -13,13 +14,24 @@ from pirateface.fleet.download import fetch_model
 from pirateface.seed import hybrid
 
 
+def pack(directory, torrent, repo=None, revision=None):
+    # Pirate Face requires an announce field. It lives outside info.
+    trackers = ["http://127.0.0.1:1/announce"]
+    if repo is None:
+        raw, v1, v2 = hybrid.build(directory, trackers)
+    else:
+        from pirateface._internal.folders import packing_name
+        from pirateface.seed.submit.helpers import build_torrent
+        name = packing_name(repo, revision)
+        if not re.fullmatch(r"[A-Za-z0-9._-]+@[0-9a-f]{12}", name):
+            raise ValueError("Expected a single v1.1 staging folder")
+        with tempfile.TemporaryDirectory() as staging:
+            _, _, raw, v1, v2 = build_torrent(Path(directory), Path(staging), name, trackers)
+    Path(torrent).write_bytes(raw)
+    print(v1, v2)
+
+
 def run(mode, directory, torrent, peer=None, selected=None):
-    if mode == 'pack':
-        # Pirate Face requires an announce field. It lives outside info.
-        raw, v1, v2 = hybrid.build(directory, ["http://127.0.0.1:1/announce"])
-        Path(torrent).write_bytes(raw)
-        print(v1, v2)
-        return
     session = _get_session()
     session.apply_settings({"enable_natpmp": False, "enable_lsd": False})
     settings = session.get_settings()
@@ -59,4 +71,7 @@ def run(mode, directory, torrent, peer=None, selected=None):
 
 
 if __name__ == "__main__":
-    run(*sys.argv[1:])
+    if sys.argv[1] == "pack":
+        pack(*sys.argv[2:])
+    else:
+        run(*sys.argv[1:])

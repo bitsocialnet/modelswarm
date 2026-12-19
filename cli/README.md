@@ -98,10 +98,11 @@ The selected cache root's parent path is resolved, so system aliases such as `/t
 
 ## Pack and exchange a hybrid torrent
 
-`pack` creates one **unsigned** v1+v2 torrent offline using [Pirate Face’s packing specification](https://github.com/pirateface/pirateface_cli/blob/main/docs/PACKING_SPEC.md). It writes a new file outside the source folder. Its JSON includes `infohash_v1`, `infohash_v2`, a tracker-free hybrid magnet and the unpadded byte count. The signed release flow continues to use v0 manifests with one v2-only torrent per nonempty file.
+`pack` creates one **unsigned** v1+v2 torrent offline using [Pirate Face’s Model Packing Standard v1.1](https://github.com/pirateface/pirateface_cli/blob/d4980a4763055fb79f530416c53fe79fa1e5b620/docs/PACKING_SPEC.md). It writes a new file outside the source folder. Its JSON includes `infohash_v1`, `infohash_v2`, a tracker-free hybrid magnet and the unpadded byte count. The signed release flow continues to use v0 manifests with one v2-only torrent per nonempty file.
 
 ```sh
-cli/.venv/bin/modelswarm pack ./model -o ./model.torrent --name example/model
+cli/.venv/bin/modelswarm pack ./model -o ./model.torrent \
+  --repo unsloth/Qwen4-35B-A3B-GGUF --revision 3ef64303abd0e81681d257437fc35d1ab0d49519
 cli/.venv/bin/modelswarm seed-torrent ./model.torrent ./model --listen 127.0.0.1:46881
 
 # In a second terminal, after the "seeding" event
@@ -112,8 +113,11 @@ All three commands accept `--expect-v1` (40 lowercase hex characters) and `--exp
 
 ### Reproduce an existing swarm
 
-- The torrent root defaults to the directory basename. `--name owner/model` uses `model`. Even one file uses a directory layout. Multiple files are padded individually, including the final file. Choose `--padding indexed` (default, `.pad/1-123`) or `--padding bare` (`.pad/123`) to match the original.
-- The default `--selection staged` omits dotfiles, hidden directories, `__pycache__/`, names starting with `id_rsa` and suffixes `.pem`, `.key`, `.incomplete`, `.lock`, `.part`. `--selection unstaged` includes hidden files and skips the top-level `.pad/`. Alternatively, repeat `--file RELATIVE_PATH` for the exact file list, including paths such as `.gitattributes`. Review that list before sharing anything.
+- For a repository, supply `--repo` and `--revision` together. The example produces `unsloth--Qwen4-35B-A3B-GGUF@3ef64303abd0`. A bare `--repo model` gives `model@3ef64303abd0`. Supply the full 40-digit hex commit ID. Only its first 12 lowercase digits enter the name. These inputs set the name only. The CLI does not contact the repository or verify the revision.
+- For local files, omit both options to use the directory basename. To reproduce an older torrent, `--name owner/model` still uses `model`. The root must use ASCII letters, digits, `-`, `_`, `.` or `@`, without a leading or trailing dot.
+- Even one file uses a directory layout. Multiple files are padded individually, including the final file. Choose `--padding indexed` (default, `.pad/1-123`) or `--padding bare` (`.pad/123`) to match the original.
+- The default `--selection staged` skips hidden paths, `__pycache__/`, names starting with `id_rsa`, `id_dsa`, `id_ecdsa` or `id_ed25519`, and files ending in `.pem`, `.key`, `.ppk`, `.p12`, `.pfx`, `.kdbx`, `.incomplete`, `.lock` or `.part`. These checks ignore case.
+- `--selection unstaged` includes hidden files and skips the top-level `.pad/`. Alternatively, repeat `--file RELATIVE_PATH` for the exact file list, including paths such as `.gitattributes`. Both options bypass staged exclusions. Review the list before sharing.
 - Selection retains ModelSwarm’s [portable path and size limits](MANIFEST.md). Unsafe, colliding or reserved paths such as `.git/` fail validation. File links must resolve to regular files within the input tree. Staged selection also rejects links to excluded files. Directory links are refused. Empty directories are ignored. Packing and transfers require at least one nonempty file. Empty files can accompany it.
 
 ### Exchange on this machine

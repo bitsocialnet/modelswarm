@@ -37,7 +37,7 @@ The CLI implements [manifest v0](cli/MANIFEST.md): a separate portable JSON file
 
 The [download-engine prototype](prototypes/download-engine/EVALUATION.md) established libtorrent 2.1.1 as a viable candidate on macOS arm64. The [CLI](cli/EVALUATION.md) now implements releases containing several files using one embedded v2-only torrent per file, 1 MiB pieces by default (configurable), and complete piece layers for HTTP-only startup. Standalone manifests remain unsigned; profile releases now authenticate their exact digest. Cross-platform packaging, production-scale shard counts and WAN operation remain untested; this is a provisional engine choice.
 
-[Standalone hybrid packing](cli/interop/README.md) follows PACKING_SPEC v1 as of 14 December 2026. The v0 manifest and its signatures stay unchanged.
+[Standalone hybrid packing](cli/interop/README.md) follows the Model Packing Standard v1.1. The v0 manifest and its signatures stay unchanged.
 
 - Should a future signed release carry a separate authenticated hybrid archive reference?
 - Which piece size, given that the piece layer has to be fetched before the first piece can be checked?

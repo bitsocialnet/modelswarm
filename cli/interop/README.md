@@ -1,41 +1,43 @@
 # Shared BitTorrent swarms
 
-Use the original torrent when an archive already has peers. Different roots, file sets, piece sizes or padding can give the same GGUF different swarm identities. For a new independent archive, use [`modelswarm pack`](../README.md#pack-and-exchange-a-hybrid-torrent) with the [PACKING_SPEC v1 rules](https://github.com/pirateface/pirateface_cli/blob/63cc9692f66c8631efe8f74982058b2fcd6de45d/docs/PACKING_SPEC.md). The signed v0 manifest still identifies each file through its existing v2 torrent, SHA-256 and pieces root. Hybrid metadata has no authority over a publisher or a Bitsocial identity.
+Use the original torrent when an archive already has peers. Different roots, file sets, piece sizes or padding can give the same GGUF different swarm identities. For a new independent archive, use [`modelswarm pack`](../README.md#pack-and-exchange-a-hybrid-torrent) with the [Model Packing Standard v1.1](https://github.com/pirateface/pirateface_cli/blob/d4980a4763055fb79f530416c53fe79fa1e5b620/docs/PACKING_SPEC.md). The signed v0 manifest still identifies each file through its existing v2 torrent, SHA-256 and pieces root. Hybrid metadata has no authority over a publisher or a Bitsocial identity.
 
 ## Reproduce the peer test
 
-The adapters use separate upstream installs. From the repository root, with the [ModelSwarm CLI environment](../README.md) set up, use two disposable checkouts outside the tracked tree. The tested versions were Python 3.11 for ModelSwarm, Python 3.12 for [Pirate Face 0.3.0](https://github.com/pirateface/pirateface_cli/tree/63cc9692f66c8631efe8f74982058b2fcd6de45d) and Node 26.12.1 with pnpm 10.33.2 for [NostrFace CLI 0.2.0](https://github.com/nostrface/nostrface/tree/c523d3961190550c092aed18aec6dcf8c4f84ee6/apps/cli). The NostrFace dependency tree needs a working native `node-datachannel` binding even with WebRTC disabled.
+The adapters use separate upstream installs. From the repository root, with the [ModelSwarm CLI environment](../README.md) set up, use two disposable checkouts outside the tracked tree. The tested versions were Python 3.11 for ModelSwarm, Python 3.12 for [Pirate Face 0.3.6](https://github.com/pirateface/pirateface_cli/tree/d4980a4763055fb79f530416c53fe79fa1e5b620) and Node 26.12.1 with pnpm 10.33.2 for [NostrFace CLI 0.2.0](https://github.com/nostrface/nostrface/tree/c523d3961190550c092aed18aec6dcf8c4f84ee6/apps/cli). The NostrFace dependency tree needs a working native `node-datachannel` binding even with WebRTC disabled.
 
 ```sh
 mkdir -p .tmp/clients
 git clone https://github.com/pirateface/pirateface_cli.git .tmp/clients/pf
-git -C .tmp/clients/pf checkout --detach 63cc9692f66c8631efe8f74982058b2fcd6de45d
+git -C .tmp/clients/pf checkout --detach d4980a4763055fb79f530416c53fe79fa1e5b620
 (cd .tmp/clients/pf && uv sync --frozen --no-dev --python 3.12)
 
 git clone https://github.com/nostrface/nostrface.git .tmp/clients/nf
 git -C .tmp/clients/nf checkout --detach c523d3961190550c092aed18aec6dcf8c4f84ee6
-(cd .tmp/clients/nf && corepack pnpm --filter @nostrface/cli... install --frozen-lockfile && \
-  corepack pnpm -r --filter @nostrface/cli... build)
+(cd .tmp/clients/nf && export COREPACK_ENABLE_PROJECT_SPEC=0 && corepack pnpm@10.33.2 --filter @nostrface/cli... install --frozen-lockfile && \
+  corepack pnpm@10.33.2 -r --filter @nostrface/cli... build)
 
 set -- --pf-python .tmp/clients/pf/.venv/bin/python --nf-dist .tmp/clients/nf/apps/cli/dist
 cli/.venv/bin/python -B cli/interop/check.py "$@"
-cli/.venv/bin/python -B cli/interop/check.py "$@" --gguf /path/to/SmolLM2-360M-Instruct-Q4_K_M.gguf
+cli/.venv/bin/python -B cli/interop/check.py "$@" --repo-pack
+cli/.venv/bin/python -B cli/interop/check.py "$@" --repo-pack --gguf /path/to/SmolLM2-360M-Instruct-Q4_K_M.gguf
 ```
 
 Use a trusted local GGUF. The test creates temporary copies and needs several times the file size in available space. Add `--pack-only` to skip peer transfers.
 
-1. ModelSwarm, Pirate Face's `hybrid.build` and NostrFace's `matchTorrent` rebuild an archive from the same files. NostrFace receives a local test listing with the expected hashes and no torrent. A rebuild must match. The raw info sections must be byte-identical and match both hashes.
+1. ModelSwarm, Pirate Face and NostrFace’s `matchTorrent` rebuild an archive from the same files. In `--repo-pack` mode, Pirate Face uses its own `packing_name` and `build_torrent`. ModelSwarm and Pirate Face must both omit a dummy `id_ed25519` from the staged set. NostrFace receives a local test listing with the expected hashes and no torrent. A rebuild must match. The raw info sections must be byte-identical and match both hashes.
 2. ModelSwarm seeds to Pirate Face's Smart Seeding `fetch_model` and NostrFace's WebTorrent engine. Each client then seeds back to ModelSwarm using its own independently generated archive. ModelSwarm receives that client’s original torrent metadata and strips external transport hints before joining. Every receiver starts with an empty destination. The test compares file lengths and SHA-256 after each direction.
 3. All peer addresses are on loopback. The adapters supply local metadata and peer addresses directly, bypassing public discovery, APIs, relays, trackers and web seeds. WebTorrent 3.0.21 uses the hybrid's v1 wire identity. The test checks both hashes independently of that connection. It does not measure public reachability.
 
-## Results on 14 December 2026
+## Results on 19 December 2026
 
-All three packers agreed and all four directions passed for **each** input. The root name for the two independent test packs was `interop`.
+All three packers agreed and all four directions passed for **each** input. The local folder used `interop`. Both repository tests used `test--interop@0123456789ab`.
 
 | Input | Unpadded bytes | v1 infohash | v2 infohash |
 | --- | ---: | --- | --- |
-| Generated two-file tree | 1,852,661 | `5446d3636be829fa4c3f74aec06b71a0e98c8f72` | `092be4d45d00222c2f5faf887d431365563abb1d9a9d6af8ead117ffb9f09366` |
-| SmolLM2-360M-Instruct-Q4_K_M.gguf | 270,590,560 | `bbcdcac135fd925d98fbff1b45c77a4c1c90f731` | `eac65e36c67c6600fdce8f49e3e6db2e4ec06e2d5c19704fd38dcfdfd0135465` |
+| Local two-file tree | 1,852,661 | `5446d3636be829fa4c3f74aec06b71a0e98c8f72` | `092be4d45d00222c2f5faf887d431365563abb1d9a9d6af8ead117ffb9f09366` |
+| Repository two-file tree | 1,852,661 | `c55d9e71468626a3c82251e2fa19a131678004a4` | `e2c82581e90e46b4a0ceb911267904c73eba8306fb7539381d918921f5bc5582` |
+| Repository SmolLM2-360M-Instruct-Q4_K_M.gguf | 270,590,560 | `2921b8f0732ffb7f1be99d081d7ee1558f74c2e5` | `884b92d75c0cb135c79227b5da30b43edc1c42ecc3c433c73d147fe4cb104790` |
 
 ## Existing archive tests on Apple Silicon
 

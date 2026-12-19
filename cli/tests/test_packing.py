@@ -20,6 +20,7 @@ from modelswarm.manifest import encode_manifest, load_manifest, validate_manifes
 PLEN = 262144
 GOLDEN_V1 = "d43217e5af66216a8e48ce8c10d05fd9d2aa1909"
 GOLDEN_V2 = "d32a8c1e6387e894af6f1edea849b007500cd690e549a847f52abc1355b2df98"
+REVISION = "3ef64303abd0e81681d257437fc35d1ab0d49519"
 
 
 class PackingTests(unittest.TestCase):
@@ -38,10 +39,44 @@ class PackingTests(unittest.TestCase):
         self.assertEqual((status, result["ok"]), (0 if ok else 1, ok), result)
         return result
 
-    def test_official_vector_and_bare_variant(self):
+    def write_vector_files(self):
         (self.source / "a.txt").write_bytes(b"hello")
         (self.source / "a").mkdir()
         (self.source / "a" / "b").write_bytes(b"x" * 16385)
+
+    def test_v11_offline_vector(self):
+        self.write_vector_files()
+        (self.source / "a" / "id_ed25519").write_bytes(b"excluded")
+        result = self.pack("--repo", "unsloth/Qwen4-35B-A3B-GGUF", "--revision", REVISION.upper(),
+                           "--expect-v1", "74315edc8eadb7c1473b4d10134190175f932a36",
+                           "--expect-v2", "d0ec013e7d72f63c5e181f81e1d0defffdb2a0343fb1d72621c678af412d0815")
+        self.assertEqual(result["name"], "unsloth--Qwen4-35B-A3B-GGUF@3ef64303abd0")
+        self.assertEqual(len(lt.torrent_info(self.torrent.read_bytes()).info_section()), 477)
+
+    def test_repo_without_owner_and_local_folder_fallback(self):
+        (self.source / "README.md").write_bytes(b"model")
+        self.assertEqual(self.pack("--repo", "model", "--revision", REVISION)["name"], "model@3ef64303abd0")
+        self.torrent = self.root / "local.torrent"
+        self.assertEqual(self.pack()["name"], self.source.name)
+
+    def test_invalid_or_ambiguous_roots_are_rejected_before_writing(self):
+        (self.source / "README.md").write_bytes(b"model")
+        for args in (("--repo", "org/model"), ("--revision", REVISION),
+                     ("--name", "alt", "--repo", "org/model", "--revision", REVISION)):
+            self.assertIn("--repo and --revision", self.pack(*args, ok=False)["error"])
+        for repo in ("", "/model", "a/b/c", "a/", "a/..", ".hidden/model", "org/model name", "a@b"):
+            with self.subTest(repo=repo):
+                self.pack("--repo", repo, "--revision", REVISION, ok=False)
+        for revision in ("main", REVISION[:12], "z" * 40, REVISION + "0"):
+            with self.subTest(revision=revision):
+                self.pack("--repo", "org/model", "--revision", revision, ok=False)
+        for name in (".hidden", "model.", "model name", "model+", "owner/.hidden"):
+            with self.subTest(name=name):
+                self.pack("--name", name, ok=False)
+        self.assertFalse(self.torrent.exists())
+
+    def test_official_vector_and_bare_variant(self):
+        self.write_vector_files()
         result = self.pack("--name", "owner/golden", "--expect-v1", GOLDEN_V1, "--expect-v2", GOLDEN_V2)
         self.assertEqual(result["magnet"], f"magnet:?xt=urn:btih:{GOLDEN_V1}&xt=urn:btmh:1220{GOLDEN_V2}")
         self.assertFalse(result["signed"])
@@ -110,8 +145,10 @@ class PackingTests(unittest.TestCase):
         self.assertFalse(self.torrent.exists())
 
     def test_selection_modes(self):
-        excluded = [".gitattributes", ".hidden/a", "sub/.secret", "sub/__pycache__/tmp", "id_rsa.pub",
-                    "cert.pem", "test.key", "tmp.incomplete", "test.lock", "model.part"]
+        excluded = [".gitattributes", ".hidden/a", "sub/.secret", "sub/__PyCache__/tmp", "id_rsa.pub",
+                    "sub/ID_DSA", "id_ecdsa-sk", "id_ed25519_SK.pub", "ID_ED25519/keyfile", "cert.PEM",
+                    "test.key", "file.ppk", "sub/cert.P12", "other.pfx", "db.kdbX", "tmp.incomplete",
+                    "test.lock", "model.PART"]
         for path in excluded + [".pad/1", "config.json"]:
             target = self.source / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -131,7 +168,7 @@ class PackingTests(unittest.TestCase):
         link = self.source / "link.txt"
         link.symlink_to(target)
         self.assertEqual(packing.sources(self.source)["link.txt"], target)
-        for path in [self.root / "outside.txt", self.source / ".secret"]:
+        for path in [self.root / "outside.txt", self.source / ".secret", self.source / "secret.PpK"]:
             link.unlink()
             path.write_text("excluded")
             link.symlink_to(path)
