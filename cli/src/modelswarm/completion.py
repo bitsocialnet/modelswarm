@@ -9,6 +9,9 @@ import sys
 import tempfile
 
 
+EXPECTED_TEXT = {"planet-v1": "Jupiter", "inventory-v1": "34 copper rings"}
+
+
 # b13171's built-in ChatML fallback ignores --reasoning off on Qwen3.5.
 # Use the model's text-only, non-thinking turn suffix. No user text is
 # interpolated into the template, nor is a template loaded from a model card.
@@ -60,8 +63,8 @@ def _timings(log, settings, prompt, samples, answer):
         if text == prompt:
             profile["workload"] = name
             if answer:
-                expected = {"planet-v1": r"\bJupiter\b", "inventory-v1": r"\b34\s+copper\s+rings\b"}
-                profile["sample_match"] = bool(re.search(expected[name], answer, re.I))
+                phrase = r"\s+".join(re.escape(word) for word in EXPECTED_TEXT[name].split())
+                profile["sample_match"] = bool(re.search(r"\b" + phrase + r"\b", answer, re.I))
     # Read only measured numeric fields and known device types. In particular
     # never copy unstructured log text, paths, device IDs or model metadata.
     for name, pattern, limit in (

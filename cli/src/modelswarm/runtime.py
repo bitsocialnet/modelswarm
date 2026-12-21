@@ -121,7 +121,8 @@ def _lmstudio(args, executable, path, digest):
 def launch(args, command, result):
     file, = result["verified"]
     path = Path(result["snapshot"]) / file["path"]
-    if args.report:
+    if args.report or (args.sample and args.runtime == "llama.cpp" and Path(command).stem == "llama-completion"
+                       and args.max_tokens in (None, 128)):
         reports.measure(args, command, path, file)
     elif args.runtime == "llama.cpp":
         _llama(args, command, path)

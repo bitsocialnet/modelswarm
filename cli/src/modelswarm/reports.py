@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 
-from .completion import measured_turn
+from .completion import EXPECTED_TEXT, measured_turn
 from .engine import create_file_torrent
 
 
@@ -62,7 +62,7 @@ def hardware_label():
     return f"{machine} · {total / 2**30:.1f} GiB RAM"
 
 
-def measure(args, executable, path, file):
+def _report_header(executable, path, file):
     name = file["path"]
     if len(name.encode("utf-16-le")) > 1024:
         raise ValueError("the model path is too long for a portable run report")
@@ -75,20 +75,49 @@ def measure(args, executable, path, file):
     else:
         _, torrent = create_file_torrent(path)
         identity["pieces_root"] = str(torrent.layout().root(0))
-    settings = {"context": args.context, "cacheType": args.cache_type or "f16",
-                "gpuLayers": args.gpu_layers if args.gpu_layers is not None else "auto"}
-    answer, verdict, metrics = measured_turn(executable, path, args.prompt, settings, samples())
-    report = {
+    return {
         "schema": "modelswarm.run-report.v1", "files": [identity],
         "quantization": quant[1].upper() if quant and len(quant[1]) <= 64 else "GGUF",
-        "hardware": hardware, "runtime": runtime, "verdict": verdict, **metrics,
+        "hardware": hardware, "runtime": runtime,
     }
+
+
+def _save(path, report):
     data = json.dumps(report, separators=(",", ":"), allow_nan=False, ensure_ascii=False).encode()
     if len(data) > 4096:
         raise ValueError("the model path or device label is too long for a portable run report")
-    with open(args.report, "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as output:
+    with open(path, "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as output:
         output.write(data)
-    print(f"Saved a private report to {args.report}. Review it before sharing.", file=sys.stderr)
+    print(f"Saved a private report to {path}. Review it before sharing.", file=sys.stderr)
+
+
+def _summary(metrics):
+    # Keep stdout available for the answer. Never echo a user prompt or runtime log.
+    parts = []
+    profile = metrics["profile"]
+    if "sample_match" in profile:
+        check = "Found" if profile["sample_match"] else "Missing"
+        parts.append(f'{check} expected text "{EXPECTED_TEXT[profile["workload"]]}"')
+    if "prompt_tokens" in profile:
+        parts.append(f'{profile["prompt_tokens"]:,} prompt tokens')
+    if "effective_context" in profile:
+        parts.append(f'{profile["effective_context"]:,}-token context')
+    if "generation_tokens_per_second" in metrics:
+        parts.append(f'{metrics["generation_tokens_per_second"]:g} tokens/s')
+    if "peak_memory_gib" in metrics:
+        parts.append(f'{metrics["peak_memory_gib"]:g} GiB peak RSS')
+    if parts:
+        print(" · ".join(parts), file=sys.stderr)
+
+
+def measure(args, executable, path, file):
+    header = _report_header(executable, path, file) if args.report else None
+    settings = {"context": args.context, "cacheType": args.cache_type or "f16",
+                "gpuLayers": args.gpu_layers if args.gpu_layers is not None else "auto"}
+    answer, verdict, metrics = measured_turn(executable, path, args.prompt, settings, samples())
+    _summary(metrics)
+    if header:
+        _save(args.report, {**header, "verdict": verdict, **metrics})
     if verdict != "works":
         hint = {
             "runtime-error": "Check runtime backends, supported settings and the model format.",

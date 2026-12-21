@@ -53,7 +53,39 @@ class ReportTests(unittest.TestCase):
         with redirect_stdout(out), redirect_stderr(err):
             code = main(["run", "some/model", "--context", "8192", "--report", str(self.output), *extra])
         self.assertEqual(code, expected, err.getvalue())
+        self.messages = err.getvalue()
         return out.getvalue()
+
+    def test_sample_miss_is_visible_even_without_opening_a_saved_report(self):
+        self.result.stdout = "Bin 083 contains 42 nylon spacers. [end of text]"
+        self.assertEqual(self.execute("--sample", "inventory-v1"), "Bin 083 contains 42 nylon spacers.\n")
+        self.assertIn("Missing expected text", self.messages)
+        self.assertIn("34 copper rings", self.messages)
+        self.assertNotIn("nylon", self.messages)
+        self.assertIn("33 prompt tokens", self.messages)
+        self.assertIn("8,192-token context", self.messages)
+        self.assertIn("47.5 tokens/s", self.messages)
+        self.assertIn("2.5 GiB peak", self.messages)
+        self.assertFalse(json.loads(self.output.read_text())["profile"]["sample_match"])
+
+    def test_sample_without_export_measures_without_storing_a_report_or_reading_hardware(self):
+        out, err = io.StringIO(), io.StringIO()
+        with (redirect_stdout(out), redirect_stderr(err), patch("modelswarm.reports.hardware_label", side_effect=AssertionError),
+              patch("modelswarm.reports.create_file_torrent", side_effect=AssertionError)):
+            code = main(["run", "some/model", "--sample", "planet-v1"])
+        self.assertEqual(code, 0, err.getvalue())
+        self.assertEqual(out.getvalue(), "Jupiter\n")
+        self.assertIn("Found expected text", err.getvalue())
+        self.assertIn("47.5 tokens/s", err.getvalue())
+        self.assertNotIn("Saved a private report", err.getvalue())
+        self.assertEqual(list(self.root.iterdir()), [self.path])
+
+    def test_custom_token_limit_still_reaches_the_runtime(self):
+        with patch("modelswarm.runtime._invoke") as invoke, redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["run", "some/model", "--sample", "planet-v1", "--max-tokens", "27"]), 0)
+        command, = invoke.call_args.args
+        self.assertEqual(command[command.index("-n") + 1], "27")
+        self.assertFalse(self.output.exists())
 
     def test_measured_sample_has_exact_identity_settings_and_no_response_text(self):
         self.assertEqual(self.execute("--sample", "planet-v1", "--gpu-layers", "0", "--cache-type", "q8_0"), "Jupiter\n")
