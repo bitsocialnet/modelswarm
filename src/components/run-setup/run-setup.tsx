@@ -4,9 +4,10 @@ import type { RunSettings } from '../../../desktop/api';
 import { formatBytes } from '../../data/catalogue';
 import { isDesktop, useDesktopBusy } from '../../lib/desktop';
 import { type HubFile, type RuntimeName, runCommand } from '../../lib/hub';
-import { contexts, defaults, deliveryFor, estimate, recommend, sampleFromLink, settingsFromLink, settingsPage, type Memory } from '../../lib/model-fit';
+import { contexts, defaults, deliveryFor, estimate, recommend, sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
 import prompts from '../../../cli/src/modelswarm/test-prompts.json';
 import { doc } from '../../data/content';
+import { MemoryControls, useDeviceMemory } from './memory-controls';
 import { FileComparison } from './file-comparison';
 import styles from './run-setup.module.css';
 
@@ -73,21 +74,13 @@ export function RunSetup({ repo, revision, files, file, page, choose, children }
     return () => window.removeEventListener('modelswarm:apply-settings', apply);
   }, []);
   const select = choose && ((item: HubFile, next: RunSettings) => choose(item, next, sample));
-  const settings = (override?.key === key ? override.settings : incoming) ?? defaults;
+  const presetSettings = override?.key === key ? override.settings : incoming;
+  const device = useDeviceMemory(presetSettings?.gpuLayers);
+  const settings = presetSettings ?? (device.kind === 'cpu' ? { ...defaults, gpuLayers: 0 } : defaults);
   const change = (next: Partial<RunSettings>) => setOverride({ key, settings: { ...settings, ...next } });
-  const [unified, setUnified] = useState(isDesktop);
-  const [capacities, setCapacities] = useState<Partial<Record<Memory['kind'], string>>>({});
-  // A CPU-only replay can't spend VRAM. Keep each memory pool's last value
-  // separate so applying a preset never turns the GPU size into system RAM.
-  const kind = unified ? 'unified' : settings.gpuLayers === 0 ? 'cpu' : 'gpu';
-  const capacity = capacities[kind] ?? '';
-  const [chip, setChip] = useState('');
-  const [detectFailed, setDetectFailed] = useState(false);
   const [runtime, setRuntime] = useState<RuntimeName>('llama.cpp');
   const busy = useDesktopBusy();
-  const gib = Number(capacity);
-  const valid = gib >= 1 && gib <= 4096 && Number.isInteger(gib);
-  const match = valid ? recommend(files, { kind, gib }, settings) : undefined;
+  const match = device.memory ? recommend(files, device.memory, settings) : undefined;
   const estimateForFile = estimate(file, settings);
   const probe = deliveryFor(file);
   const suggestion = match?.file;
@@ -95,17 +88,6 @@ export function RunSetup({ repo, revision, files, file, page, choose, children }
   const command = runCommand(repo, revision, file, settings, runtime, sample);
   const share = pageUrl(settingsPage(page, settings, sample) + '#setup');
   const label = file.quantization.length > 32 ? file.path.split('/').at(-1)! : file.quantization;
-  async function detect() {
-    try {
-      const hw = await window.modelSwarmDesktop!.hardware();
-      setUnified(true);
-      setCapacities((prev) => ({ ...prev, unified: String(hw.gib) }));
-      setChip(hw.chip);
-      setDetectFailed(false);
-    } catch {
-      setDetectFailed(true);
-    }
-  }
   return (
     <div className={styles.setup} id='setup'>
       <div className={styles.layout}>
@@ -113,65 +95,35 @@ export function RunSetup({ repo, revision, files, file, page, choose, children }
           <fieldset disabled={busy}>
             <legend>Which file fits?</legend>
             <div className={styles.controls}>
-              <label>
-                Memory
-                <select
-                  value={kind}
-                  onChange={(e) => {
-                    setChip('');
-                    setUnified(e.target.value === 'unified');
-                    if (e.target.value === 'cpu') change({ gpuLayers: 0 });
-                    else if (e.target.value === 'gpu' && settings.gpuLayers === 0) change({ gpuLayers: 'auto' });
-                  }}
-                >
-                  <option value='unified'>Unified memory</option>
-                  <option value='gpu'>GPU memory</option>
-                  <option value='cpu'>CPU memory</option>
-                </select>
-              </label>
-              <label>
-                Total GiB
-                <input
-                  type='number'
-                  min={1}
-                  max={4096}
-                  step={1}
-                  inputMode='numeric'
-                  placeholder='e.g. 16'
-                  value={capacity}
-                  onChange={(e) => {
-                    setChip('');
-                    setCapacities({ ...capacities, [kind]: e.target.value });
-                  }}
-                />
-              </label>
-              <label>
-                Context limit
-                <select value={settings.context} onChange={(e) => change({ context: Number(e.target.value) })}>
-                  {[...new Set([...contexts, settings.context])]
-                    .sort((a, b) => a - b)
-                    .map((n) => (
-                      <option key={n} value={n}>
-                        {n.toLocaleString('en')} tokens
-                      </option>
-                    ))}
-                </select>
-              </label>
-              {isDesktop() && (
-                <button type='button' className='button button-small' onClick={() => void detect()}>
-                  Detect my Mac
-                </button>
-              )}
+              <MemoryControls
+                device={device}
+                onSelect={(kind) => {
+                  if (kind === 'cpu') change({ gpuLayers: 0 });
+                  else if (kind === 'gpu' && settings.gpuLayers === 0) change({ gpuLayers: 'auto' });
+                }}
+              >
+                <label>
+                  Context limit
+                  <select value={settings.context} onChange={(e) => change({ context: Number(e.target.value) })}>
+                    {[...new Set([...contexts, settings.context])]
+                      .sort((a, b) => a - b)
+                      .map((n) => (
+                        <option key={n} value={n}>
+                          {n.toLocaleString('en')} tokens
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </MemoryControls>
             </div>
             <div role='status' className={styles.advice}>
-              {chip && (
+              {device.chip && (
                 <strong>
-                  {chip} · {gib} GiB.{' '}
+                  {device.chip} · {device.capacity} GiB.{' '}
                 </strong>
               )}
-              {detectFailed && 'Couldn’t detect this Mac. Enter memory manually. '}
-              {capacity && !valid ? (
-                'Enter 1–4,096 whole GiB. '
+              {device.notice ? (
+                device.notice + ' '
               ) : !match ? (
                 'Enter your memory to compare sizes locally. '
               ) : !suggestion ? (
