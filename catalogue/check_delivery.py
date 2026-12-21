@@ -1,4 +1,4 @@
-"""Refresh dated HTTPS observations for the bundled GGUF choices. No peers or uploads."""
+"""Refresh dated HTTPS checks and existing archive identities for bundled GGUFs. No peers or uploads."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import argparse
@@ -164,6 +164,51 @@ def gemma_cache(fields, layers, heads, key, value):
     return {'kvBytesPerToken': full, 'windowBytesPerToken': sliding, 'windowTokens': window}
 
 
+def alternatives(snapshot, announcements):
+    """Preserve the upstream archive identities, including nonstandard older swarms."""
+    seen = {r["infohashV2"] for r in snapshot["entries"]}
+    for repo in [snapshot["demo"], *snapshot["entries"]]:
+        files = repo["files"] if "files" in repo else [repo]
+        pirate = repo.get("pirateFace")
+        if pirate and pirate["infohashV2"] not in seen:
+            # Only the primary file is required by the importer.
+            seen.add(pirate["infohashV2"])
+            yield {**pirate, "name": repo["name"], "revision": repo["revision"],
+                   "files": files[:1], "variants": files[1:]}, f"https://pirateface.co/api/torrents/{pirate['infohash']}.torrent"
+        for listing in announcements:
+            if (listing["name"] != repo["name"] or listing["revision"] != repo["revision"]
+                    or listing["infohashV2"] in seen):
+                continue
+            matched = [file for file in files if any(
+                all(file[k] == offered[k] for k in ("sha256", "piecesRoot", "path", "bytes"))
+                for offered in listing["files"])]
+            if matched:
+                seen.add(listing["infohashV2"])
+                yield {**listing, "files": matched}, f"https://openface.co/api/v1/torrents/{listing['infohashV2']}.torrent"
+
+
+def swarm_pins(catalogue, announcements):
+    """Use exact file identities only. A listed swarm does not imply a live seeder."""
+    pins = {}
+
+    def add(repo, source):
+        v1, v2 = repo['infohash'], repo['infohashV2']
+        if not re.fullmatch('[0-9a-f]{40}', v1) or not re.fullmatch('[0-9a-f]{64}', v2):
+            raise ValueError('Expected both hybrid archive hashes')
+        for file in repo['files']:
+            key = (file['sha256'], file['bytes'], file['path'])
+            pin = pins.setdefault(key, {'piecesRoot': file['piecesRoot'], 'swarms': []})
+            if pin['piecesRoot'] != file['piecesRoot']:
+                raise ValueError('Conflicting swarm file identities')
+            pin['swarms'].append({'source': source, 'v1': v1, 'v2': v2})
+
+    for repo in catalogue['entries']:
+        add(repo, 'openface')
+    for repo, url in alternatives(catalogue, announcements):
+        add(repo, 'pirateface' if urlsplit(url).hostname == 'pirateface.co' else 'openface')
+    return pins
+
+
 def observe(pair):
     repo, file = pair
     if (not re.fullmatch(r'[\w.-]+/[\w.-]+', repo['name']) or not re.fullmatch(r'[0-9a-f]{40}', repo['revision'])
@@ -197,4 +242,7 @@ if __name__ == '__main__':
     with ThreadPoolExecutor(max_workers=3) as pool:
         rows = list(pool.map(observe, pairs))
     print(f"{sum(row['available'] for row in rows)}/{len(rows)} range checks passed")
+    pins = swarm_pins(catalogue, json.loads((DATA / 'nostrface.json').read_bytes())['entries'])
+    for row in rows:
+        row.update(pins.get((row['sha256'], row['bytes'], row['url'].rsplit('/', 1)[-1]), {}))
     args.output.write_text(json.dumps(rows, indent=2) + '\n', encoding='utf-8')

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "cli/src"), str(ROOT / "catalogue"), str(ROOT / "desktop")]
 from modelswarm.manifest import SCHEMA, encode_manifest, validate_manifest
 from modelswarm.packing import repo_name
+from check_delivery import alternatives
 from openface import read_torrent
 from modelswarm.swarm import upload_params
 
@@ -70,29 +71,6 @@ def preservation_order(repos):
                   for repo in repos if type(repo["seeders"]) is int and 0 <= repo["seeders"] < 3
                   and repo["license"] in ("apache-2.0", "mit")]
     return [digest for _, _, digest in sorted(candidates)]
-
-
-def alternatives(snapshot, announcements):
-    """Preserve the upstream archive identities, including nonstandard older swarms."""
-    seen = {r["infohashV2"] for r in snapshot["entries"]}
-    for repo in [snapshot["demo"], *snapshot["entries"]]:
-        files = repo["files"] if "files" in repo else [repo]
-        pirate = repo.get("pirateFace")
-        if pirate and pirate["infohashV2"] not in seen:
-            # Only the primary file is required by the importer.
-            seen.add(pirate["infohashV2"])
-            yield {**pirate, "name": repo["name"], "revision": repo["revision"],
-                   "files": files[:1], "variants": files[1:]}, f"https://pirateface.co/api/torrents/{pirate['infohash']}.torrent"
-        for listing in announcements:
-            if (listing["name"] != repo["name"] or listing["revision"] != repo["revision"]
-                    or listing["infohashV2"] in seen):
-                continue
-            matched = [file for file in files if any(
-                all(file[k] == offered[k] for k in ("sha256", "piecesRoot", "path", "bytes"))
-                for offered in listing["files"])]
-            if matched:
-                seen.add(listing["infohashV2"])
-                yield {**listing, "files": matched}, f"https://openface.co/api/v1/torrents/{listing['infohashV2']}.torrent"
 
 
 def complete_selection(repo):

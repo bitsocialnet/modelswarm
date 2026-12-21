@@ -5,7 +5,7 @@ import struct
 import unittest
 from urllib.request import Request
 
-from check_delivery import DATA, HubRedirect, LIMIT, header_fields
+from check_delivery import DATA, HubRedirect, LIMIT, header_fields, swarm_pins
 
 
 def string(text):
@@ -96,6 +96,12 @@ class HeaderTests(unittest.TestCase):
         rows = json.loads((Path(__file__).resolve().parents[1] / "cli/src/modelswarm/delivery.json").read_bytes())
         self.assertEqual(len(rows), len(expected))
         self.assertEqual({(row["url"], row["sha256"], row["bytes"]) for row in rows}, expected)
+        announcements = json.loads((DATA / "nostrface.json").read_bytes())["entries"]
+        pins = swarm_pins(catalogue, announcements)
         for row in rows:
+            key = (row["sha256"], row["bytes"], row["url"].rsplit("/", 1)[-1])
+            self.assertEqual(row["piecesRoot"], pins[key]["piecesRoot"])
+            self.assertEqual(row["swarms"], pins[key]["swarms"])
+            self.assertTrue(row["swarms"])
             self.assertIs(type(row["available"]), bool)
             self.assertRegex(row["checkedAt"], r"^\d{4}-\d\d-\d\dT")
