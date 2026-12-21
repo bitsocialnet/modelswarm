@@ -162,6 +162,21 @@ export async function inspectHub(selection: HubSelection, signal: AbortSignal) {
   }
 }
 
+export const publisherKey = '~/.config/modelswarm/publisher.key.json';
+
+function safePin(repo: string, revision: string, file: HubFile) {
+  return validRepo(repo) && commit.test(revision) && runnablePath(file.path) && id.test(file.sha256);
+}
+
+// Keep key handling inside the CLI. Restrict the copyable form to a single
+// shell-safe license label. Other labels can be entered directly in the CLI.
+export function signCommand(repo: string, revision: string, file: HubFile, license: string, local: boolean) {
+  if (!repo.includes('/') || !safePin(repo, revision, file) || !/^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}$/.test(license)) return;
+  const args = ['modelswarm sign --hub', 'https://huggingface.co/' + repo + '/blob/' + revision + '/' + file.path, '--sha256', file.sha256, '--license', license];
+  if (local) args.push('--local-file', './' + file.path);
+  return [...args, '--key', publisherKey, '-o', 'release-' + file.sha256.slice(0, 12) + '.modelswarm'].join(' ');
+}
+
 export type RuntimeName = 'llama.cpp' | 'ollama' | 'lmstudio';
 export function runCommand(
   repo: string,
@@ -172,10 +187,7 @@ export function runCommand(
   sample?: 'inventory-v1' | 'planet-v1',
 ) {
   if (
-    !validRepo(repo) ||
-    !commit.test(revision) ||
-    !runnablePath(file.path) ||
-    !id.test(file.sha256) ||
+    !safePin(repo, revision, file) ||
     !['llama.cpp', 'lmstudio', 'ollama'].includes(runtime) ||
     !Number.isInteger(settings.context) ||
     settings.context < 512 ||

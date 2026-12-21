@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hubFile, hubPage, hubQuery, hubSnapshot, readHubSelection, runCommand, runnablePath, inspectHub } from '../../src/lib/hub.ts';
+import { hubFile, hubPage, hubQuery, hubSnapshot, readHubSelection, runCommand, runnablePath, inspectHub, signCommand } from '../../src/lib/hub.ts';
 import { readPins, pinPage } from '../../src/lib/saved-models.ts';
 
 const repo = 'example/Model-GGUF';
@@ -86,8 +86,23 @@ test('do not forward credentials, fragments, arbitrary paths, repositories or UR
     'nested//file.gguf',
   ]) {
     assert.equal(runnablePath(bad), false, bad);
+    assert.equal(signCommand(repo, revision, { ...file, path: bad }, 'mit', true), undefined);
     assert.equal(runCommand(repo, revision, { ...file, path: bad }, { context: 2048, cacheType: 'f16', gpuLayers: 'auto' }, 'llama.cpp'), undefined);
   }
+});
+
+test('publisher commands sign the exact selected GGUF and take a local path only on request', () => {
+  const pin = 'modelswarm sign --hub https://huggingface.co/' + repo + '/blob/' + revision + '/' + path + ' --sha256 ' + sha256;
+  const output = ' --key ~/.config/modelswarm/publisher.key.json -o release-aaaaaaaaaaaa.modelswarm';
+  assert.equal(signCommand(repo, revision, file, 'apache-2.0', false), pin + ' --license apache-2.0' + output);
+  assert.equal(signCommand(repo, revision, file, 'CC-BY-4.0', true), pin + ' --license CC-BY-4.0 --local-file ./' + path + output);
+  for (const label of ['', 'a'.repeat(129), 'bad\n', 'a & b', '-o', '$PATH', 'x; echo', 'x`date`', 'a/../b', 'two words']) {
+    assert.equal(signCommand(repo, revision, file, label, false), undefined);
+  }
+  assert.equal(signCommand('owner', revision, file, 'mit', true), undefined);
+  assert.equal(signCommand('demo/$(date)', revision, file, 'mit', true), undefined);
+  assert.equal(signCommand(repo, 'main', file, 'mit', true), undefined);
+  assert.equal(signCommand(repo, revision, { ...file, sha256: 'wrong' }, 'mit', true), undefined);
 });
 
 test('a listing must agree on model, revision, file size and digest before exposing a command', () => {

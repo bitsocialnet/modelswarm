@@ -20,7 +20,9 @@ Create a publisher key once. Keep the private file outside any directory you sha
 modelswarm keygen -o ~/.config/modelswarm/publisher.key.json
 ```
 
-For a public Hugging Face release, choose an exact repository commit and GGUF. Verify the license label yourself. The CLI checks the file against its published size and SHA-256 before signing. A file URL with a full commit also works as the value of `--hub`, in place of the separate repository, revision and filename.
+In this build, select **Sign a release** in the footer and open your public Hugging Face model. Choose the GGUF and enter the license ID to generate a command with the exact commit, path and SHA-256. Check the local file option if you already have the same relative path in your current directory. Only the CLI reads your key.
+
+To write the command yourself, choose an exact repository commit and GGUF. Verify the license label yourself. The CLI checks the file against its published size and SHA-256 before signing. A file URL with a full commit also works as the value of `--hub`, in place of the separate repository, revision and filename.
 
 ```sh
 modelswarm sign --hub OWNER/MODEL --revision FULL_40_HEX_COMMIT \

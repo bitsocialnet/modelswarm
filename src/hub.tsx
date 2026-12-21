@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Topbar } from './components/topbar/topbar';
 import { DesktopRun } from './components/desktop/desktop-run';
 import { FileCheck } from './components/run-setup/file-check';
-import { RunSetup } from './components/run-setup/run-setup';
+import { Copy, RunSetup } from './components/run-setup/run-setup';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { Footer } from './sections/footer';
 import { bundledModels, bundledSnapshot } from './lib/bundled-hub';
@@ -12,22 +12,27 @@ import { doc } from './data/content';
 import { isDesktop, useDesktopSnapshot, useDesktopActivity } from './lib/desktop';
 import { isSharedGatewayPath } from './lib/discussion-origin';
 import { threadLink } from './lib/discussion-links';
-import { hubFile, hubPage, hubQuery, inspectHub, readHubSelection, type HubSelection, type HubSnapshot } from './lib/hub';
+import { hubFile, hubPage, hubQuery, inspectHub, readHubSelection, signCommand, publisherKey, type HubFile, type HubSelection, type HubSnapshot } from './lib/hub';
 import { readPins, pinKey, pinPage, type ModelPin } from './lib/saved-models';
 import type { VerifiedBundle } from './lib/verify-bundle';
 import { sampleFromLink, settingsFromLink, settingsPage } from './lib/model-fit';
 import styles from './hub.module.css';
 
-function Browse({ pins }: { pins: ModelPin[] }) {
+function Browse({ pins, publish }: { pins: ModelPin[]; publish: boolean }) {
   const [error, setError] = useState('');
   return (
     <>
+      {publish && (
+        <p>
+          Open a public Hugging Face GGUF, choose the exact file and create a signing command. The CLI signs locally with your private key. No account or server required.
+        </p>
+      )}
       <form
         className={styles.form}
         onSubmit={(event) => {
           event.preventDefault();
           const url = hubQuery(String(new FormData(event.currentTarget).get('model')).trim());
-          if (url) window.location.assign(url);
+          if (url) window.location.assign(url + (publish ? '#publish' : ''));
           else setError('Paste a public Hugging Face model URL or owner/model without credentials. For a subfolder, use an exact file URL.');
         }}
       >
@@ -45,7 +50,7 @@ function Browse({ pins }: { pins: ModelPin[] }) {
           <h2>Saved files</h2>
           <p>These links and file details are stored on this device. Weights are downloaded separately.</p>
           {pins.map((pin) => (
-            <a key={pinPage(pin)} href={pinPage(pin)}>
+            <a key={pinPage(pin)} href={pinPage(pin) + (publish ? '#publish' : '')}>
               {pin.repo} · {pin.file.path}
             </a>
           ))}
@@ -92,7 +97,7 @@ function Bundle({ selection, onOpen }: { selection: HubSelection | null; onOpen:
       <input type='file' aria-label='Open signed release' accept='.modelswarm,.json' onChange={(e) => void open(e.target.files?.[0])} />
       <p role='status'>{status}</p>
       <p>
-        <a href={doc('cli/RELEASES.md')}>Sign your own release from the command line</a>
+        <a href='#/hub#publish'>Sign your own release</a> or <a href={doc('cli/RELEASES.md')}>read the CLI guide</a>.
       </p>
     </section>
   );
@@ -122,12 +127,71 @@ function Signature({ bundle }: { bundle: VerifiedBundle }) {
   );
 }
 
+function SignRelease({ repo, revision, file, expanded }: { repo: string; revision: string; file: HubFile; expanded: boolean }) {
+  const [license, setLicense] = useState('');
+  const [local, setLocal] = useState(false);
+  const command = signCommand(repo, revision, file, license.trim(), local);
+  const keygen = 'modelswarm keygen -o ' + publisherKey;
+  return (
+    <details id='publish' className={styles.publish} open={expanded}>
+      <summary>Sign this release locally</summary>
+      <div className={styles.details}>
+        <p>
+          Sign{' '}
+          <strong>
+            {repo}/{file.path}
+          </strong>{' '}
+          at revision {revision.slice(0, 10)}. Anyone with your .modelswarm file can check the signature and compare runs. Your key stays on your computer.
+        </p>
+        <details>
+          <summary>First time signing?</summary>
+          <p>
+            Install the <a href={doc('cli/README.md#install-locally')}>CLI</a> and <a href={doc('cli/RELEASES.md#install-the-optional-bridge')}>signing bridge</a>. Create
+            a key once. Keep it private and back it up.
+          </p>
+          <code>{keygen}</code>
+          <Copy text={keygen}>Copy key command</Copy>
+        </details>
+        <label className={styles.license}>
+          License for this release
+          <input value={license} autoComplete='off' autoCapitalize='none' spellCheck={false} placeholder='e.g. apache-2.0' onChange={(e) => setLicense(e.target.value)} />
+        </label>
+        <p>
+          Check the <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>original terms</a> and your right to share this file.
+        </p>
+        <label>
+          <input type='checkbox' checked={local} onChange={(e) => setLocal(e.target.checked)} /> I have {file.path} in my current folder
+        </label>
+        <p>
+          {local
+            ? 'The CLI checks the local file against Hugging Face metadata.'
+            : 'The CLI checks Hugging Face and downloads ' + formatBytes(file.bytes) + ' if the file is missing from its cache.'}
+        </p>
+        {command ? (
+          <>
+            <code className={styles.command}>{command}</code>
+            <Copy text={command}>Copy signing command</Copy>
+            <p>
+              Run it in your terminal. Signing uploads nothing. <a href='#/hub#bundle'>Open the .modelswarm file</a> to check it, then select the file to copy its
+              hardware results badge. Share the bundle and publisher ID with your model card.
+            </p>
+          </>
+        ) : (
+          license && <p role='alert'>Use a short license ID starting with a letter or number. For a longer label, use the CLI.</p>
+        )}
+        <a href={doc('cli/RELEASES.md')}>Sign multiple files or start a community discussion</a>
+      </div>
+    </details>
+  );
+}
+
 type Library = { resume?: ReturnType<typeof useDesktopActivity>; pins: ModelPin[]; save?: (pins: ModelPin[]) => void };
 
 function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnapshot; selection: HubSelection; bundle?: VerifiedBundle; library: Library }) {
   const { files, repo, revision } = snapshot;
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const publish = useLocation().hash === '#publish';
   const settings = settingsFromLink(params);
   const picked = selection.path || selection.file;
   const file = picked
@@ -149,7 +213,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
           <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>Inspect all {snapshot.count} files on Hugging Face</a> or{' '}
           <a href={doc('cli/README.md')}>use the CLI for other formats</a>.
         </p>
-        {picked && files.length > 0 && !bundle && <a href={hubPage({ repo, revision })}>Browse all GGUFs</a>}
+        {picked && files.length > 0 && !bundle && <a href={hubPage({ repo, revision }) + (publish ? '#publish' : '')}>Browse all GGUFs</a>}
       </div>
     );
   const page = hubPage({ repo, revision, file: file.sha256, path: file.path, release: bundle?.cid, thread: selection.thread });
@@ -189,7 +253,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
           choose={(next, config, sample) =>
             void navigate(
               settingsPage(hubPage({ repo, revision, path: next.path, file: next.sha256, release: bundle?.cid, thread: selection.thread }), config, sample).slice(1) +
-                '#setup',
+                (publish ? '#publish' : '#setup'),
             )
           }
         >
@@ -243,6 +307,12 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
             browser downloads need your own verification.
           </p>
         </details>
+        {!bundle && publish && !repo.includes('/') && (
+          <p id='publish' role='alert'>
+            Signing requires an owner and model name. <a href='#/hub#publish'>Choose another repository</a>.
+          </p>
+        )}
+        {!bundle && repo.includes('/') && <SignRelease key={'publish/' + page} repo={repo} revision={revision} file={file} expanded={publish} />}
       </div>
       {root && (
         <div className={styles.reports}>
@@ -274,6 +344,7 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
   const [params] = useSearchParams();
   const shared = settingsFromLink(params);
   const available = revision === 'main' && !selection.file && !selection.path ? bundledModels.find((m) => m.repo.toLowerCase() === repo.toLowerCase()) : undefined;
+  const publish = useLocation().hash === '#publish';
   const offline = available && hubPage(available);
   const saved = library.pins.find((pin) => pinPage(pin) === hubPage(selection));
   const snapshot =
@@ -319,7 +390,7 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
           </button>
           <p>Fetch the public file list from huggingface.co. No weights are downloaded yet.</p>
           {offline && available && (
-            <a href={shared ? settingsPage(offline, shared, sampleFromLink(params)) + '#setup' : offline}>
+            <a href={publish ? offline + '#publish' : shared ? settingsPage(offline, shared, sampleFromLink(params)) + '#setup' : offline}>
               Browse {available.count} bundled files offline at revision {available.revision.slice(0, 10)}
             </a>
           )}
@@ -361,6 +432,7 @@ function Signed({ selection, bundle, library }: { selection: HubSelection; bundl
 export default function Hub() {
   const [params] = useSearchParams();
   const selection = readHubSelection(params);
+  const publish = useLocation().hash === '#publish';
   const [opened, setBundle] = useState<VerifiedBundle>();
   const activity = useDesktopActivity();
   // Reuse the listing only for the exact pinned revision and release the
@@ -407,9 +479,9 @@ export default function Hub() {
         <p>
           <a href='#/models'>Models</a> / <a href='#/hub'>Open a model</a>
         </p>
-        <h1>{selection?.repo || 'Open a model'}</h1>
+        <h1 id={!selection && publish ? 'publish' : undefined}>{selection?.repo || (publish ? 'Sign a release' : 'Open a model')}</h1>
         {!selection ? (
-          <Browse pins={pins} />
+          <Browse pins={pins} publish={publish} />
         ) : selection.release ? (
           matching && bundle && <Signed selection={selection} bundle={bundle} library={library} />
         ) : (

@@ -101,6 +101,7 @@
   flex-wrap: wrap;
   margin-top: 0.5rem;
 }
+.license input,
 .form input {
   color: var(--text);
   background: var(--console);
@@ -110,4 +111,33 @@
   font-size: 1rem;
   flex: 1;
   min-width: min(100%, 13rem);
+}
+
+.publish {
+  width: 100%;
+}
+.publish > .details {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  border-left: 2px solid var(--rule-strong);
+  padding-left: 1rem;
+}
+.publish .details > :not(p),
+.publish details {
+  max-width: 100%;
+  min-width: 0;
+}
+.publish details p {
+  margin-block: 0.75rem;
+}
+.publish .command {
+  padding: 0.875rem;
+  color: var(--text);
+  background: var(--console);
+  line-height: 1.6;
+  user-select: all;
+}
+.license {
+  display: grid;
+  gap: 0.5rem;
 }

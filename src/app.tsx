@@ -68,7 +68,7 @@ function PagePosition() {
     });
     observer.observe(document.body, { childList: true, subtree: true });
     // A publisher badge can require an explicit file selection before the section exists.
-    const awaitsHub = pathname === '/hub' && ['#setup', '#run-reports', '#discussion-title'].includes(hash);
+    const awaitsHub = pathname === '/hub' && ['#setup', '#run-reports', '#discussion-title', '#publish'].includes(hash);
     const timeout = awaitsHub ? undefined : setTimeout(() => observer.disconnect(), 5000);
     return () => {
       observer.disconnect();
