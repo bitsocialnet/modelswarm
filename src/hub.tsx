@@ -6,10 +6,9 @@ import { FileCheck } from './components/run-setup/file-check';
 import { RunSetup } from './components/run-setup/run-setup';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { Footer } from './sections/footer';
-import { importedModelPage } from './data/catalogue-links';
+import { bundledModels, bundledSnapshot } from './lib/bundled-hub';
 import { formatBytes } from './data/catalogue';
 import { doc } from './data/content';
-import pinned from './data/openface.json';
 import { isDesktop, useDesktopSnapshot, useDesktopActivity } from './lib/desktop';
 import { isSharedGatewayPath } from './lib/discussion-origin';
 import { threadLink } from './lib/discussion-links';
@@ -18,13 +17,6 @@ import { readPins, pinKey, pinPage, type ModelPin } from './lib/saved-models';
 import type { VerifiedBundle } from './lib/verify-bundle';
 import { sampleFromLink, settingsFromLink, settingsPage } from './lib/model-fit';
 import styles from './hub.module.css';
-
-function catalogueMatch(repo: string, revision: string, sha: string) {
-  const demo = pinned.demo;
-  if (demo.name.toLowerCase() === repo.toLowerCase() && demo.revision === revision && demo.sha256 === sha) return { link: '#/release', root: demo.piecesRoot };
-  const model = pinned.entries.find((m) => m.name.toLowerCase() === repo.toLowerCase() && m.revision === revision && m.files.some((f) => f.sha256 === sha));
-  return model && { link: importedModelPage(model, sha), root: model.files.find((f) => f.sha256 === sha)!.piecesRoot };
-}
 
 function Browse({ pins }: { pins: ModelPin[] }) {
   const [error, setError] = useState('');
@@ -164,13 +156,16 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
   // Only outgoing links follow the selected discussion. Changing the route here
   // would disconnect a live session and discard the reader's drafts.
   const sharePage = discussion?.origin === page ? discussion.page : page;
-  const match = catalogueMatch(repo, revision, file.sha256);
+  const known = bundledSnapshot({ repo, revision, path: file.path, file: file.sha256 })?.files.find(
+    (f) => f.path === file.path && f.sha256 === file.sha256 && f.bytes === file.bytes,
+  );
+  const cataloguePage = known?.curated ? known.page : undefined;
   const signedRoot = bundle?.files.find((f) => f.path === file.path && f.sha256 === file.sha256)?.piecesRoot;
   const workerRoot = (state.id === file.sha256 ? state.piecesRoot : undefined) ?? (library.resume?.page === page ? library.resume.finished?.piecesRoot : undefined);
-  const expected = signedRoot ?? match?.root;
+  const expected = signedRoot ?? known?.piecesRoot;
   const local = checked?.sha256 === file.sha256 && checked.bytes === file.bytes ? checked.root : undefined;
   const root = expected ?? workerRoot ?? local;
-  if ((bundle && !signedRoot) || (workerRoot && workerRoot !== root) || (match && match.root !== root))
+  if ((bundle && !signedRoot) || (workerRoot && workerRoot !== root) || (known && known.piecesRoot !== root))
     return <p role='alert'>The release and this file have different pieces roots. Check the publisher’s original manifest.</p>;
   const kept = library.pins.some((pin) => pinPage(pin) === page);
   const reportFile = { sha256: file.sha256, pieces_root: root ?? '', path: file.path, quantization: file.quantization };
@@ -180,10 +175,10 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
         <p>
           {files.length} {files.length === 1 ? 'standalone GGUF' : 'standalone GGUFs'} · Revision{' '}
           <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>{revision.slice(0, 10)}</a>
-          {!bundle && ' · Listed ' + snapshot.observedAt.slice(0, 10)}
+          {!bundle && (snapshot.bundled ? ' · Bundled snapshot from ' : ' · Listed ') + snapshot.observedAt.slice(0, 10)}
         </p>
-        {match && (
-          <a href={settings ? settingsPage(match.link, settings, sampleFromLink(params)) : match.link}>View catalogue reports and torrent sources for this file</a>
+        {cataloguePage && (
+          <a href={settings ? settingsPage(cataloguePage, settings, sampleFromLink(params)) : cataloguePage}>View catalogue reports and torrent sources for this file</a>
         )}
         <RunSetup
           repo={repo}
@@ -230,7 +225,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
             {kept ? 'Remove saved link' : 'Save file link for offline use'}
           </button>
         )}
-        {isDesktop() && !bundle && !match && !kept && <p>Save this link to reopen the download from “On this Mac” after you quit.</p>}
+        {isDesktop() && !bundle && !cataloguePage && !kept && <p>Save this link to reopen the download from “On this Mac” after you quit.</p>}
         {!isDesktop() && (
           <FileCheck
             key={page}
@@ -262,7 +257,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
               reportFile={reportFile}
             />
           ) : (
-            <ReleaseDiscussion page={page} reportPage={match?.link ?? null} reportFile={reportFile} />
+            <ReleaseDiscussion page={page} reportPage={cataloguePage ?? null} reportFile={reportFile} />
           )}
         </div>
       )}
@@ -278,14 +273,15 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
   const { repo, revision } = selection;
   const [params] = useSearchParams();
   const shared = settingsFromLink(params);
-  const source = selection.file && catalogueMatch(repo, revision, selection.file)?.link;
+  const available = revision === 'main' && !selection.file && !selection.path ? bundledModels.find((m) => m.repo.toLowerCase() === repo.toLowerCase()) : undefined;
+  const offline = available && hubPage(available);
   const saved = library.pins.find((pin) => pinPage(pin) === hubPage(selection));
   const snapshot =
     checked && (revision === checked.ref || revision === checked.snapshot.revision)
       ? checked.snapshot
-      : saved
-        ? { repo, revision, files: [saved.file], observedAt: saved.observedAt, count: 1 }
-        : library.resume?.hub?.snapshot;
+      : (library.resume?.hub?.snapshot ??
+        bundledSnapshot(selection) ??
+        (saved ? { repo, revision, files: [saved.file], observedAt: saved.observedAt, count: 1 } : undefined));
   useEffect(
     () => () => {
       pending.current?.abort();
@@ -317,20 +313,28 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
           <p>Revision · {selection.revision}</p>
           {selection.path && <code>{selection.path}</code>}
           {selection.file && <code>SHA-256 · {selection.file}</code>}
-          {source && (
-            <a className='button' href={shared ? settingsPage(source, shared, sampleFromLink(params)) + '#setup' : source}>
-              Open the catalogue copy
-            </a>
-          )}
+          {error && <p role='alert'>{error}</p>}
           <button type='button' disabled={loading} className='button button-primary' onClick={() => void lookup()}>
             {loading ? 'Checking…' : 'Check Hugging Face'}
           </button>
           <p>Fetch the public file list from huggingface.co. No weights are downloaded yet.</p>
+          {offline && available && (
+            <a href={shared ? settingsPage(offline, shared, sampleFromLink(params)) + '#setup' : offline}>
+              Browse {available.count} bundled files offline at revision {available.revision.slice(0, 10)}
+            </a>
+          )}
         </>
       ) : (
-        <HubResult snapshot={snapshot} selection={selection} library={library} />
+        <>
+          {snapshot.bundled && (
+            <button type='button' className='button button-small' disabled={loading} onClick={() => void lookup()}>
+              {loading ? 'Checking…' : 'Check full listing on Hugging Face'}
+            </button>
+          )}
+          {error && <p role='alert'>{error}</p>}
+          <HubResult snapshot={snapshot} selection={selection} library={library} />
+        </>
       )}
-      {error && <p role='alert'>{error}</p>}
     </>
   );
 }

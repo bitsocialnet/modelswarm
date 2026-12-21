@@ -6,7 +6,7 @@ export { runnablePath, validRepo };
 export type SharedThread = { community: string; post: string };
 export type HubSelection = { repo: string; revision: string; path?: string; file?: string; release?: string; thread?: SharedThread };
 export type HubFile = { path: string; bytes: number; sha256: string; quantization: string; https: string };
-export type HubSnapshot = { repo: string; revision: string; files: HubFile[]; observedAt: string; count: number };
+export type HubSnapshot = { repo: string; revision: string; files: HubFile[]; observedAt: string; count: number; bundled?: boolean };
 
 const id = /^[a-f0-9]{64}$/;
 export const commit = /^[a-f0-9]{40}$/;

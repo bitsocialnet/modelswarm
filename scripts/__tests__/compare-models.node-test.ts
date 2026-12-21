@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { bundledModels, bundledSnapshot } from '../../src/lib/bundled-hub.ts';
+import catalogue from '../../src/data/openface.json' with { type: 'json' };
+import profiles from '../../cli/src/modelswarm/delivery.json' with { type: 'json' };
+import { readHubSelection } from '../../src/lib/hub.ts';
 import { compareFit, compareTests, machines, tests } from '../../src/lib/compare-models.ts';
-import { contexts, memoryBudget, sampleFromLink, settingsFromLink } from '../../src/lib/model-fit.ts';
+import { contexts, deliveryFor, memoryBudget, sampleFromLink, settingsFromLink } from '../../src/lib/model-fit.ts';
 
 function replay(setup: string) {
   const [raw, anchor] = setup.slice(1).split('#');
@@ -43,7 +47,7 @@ test('measurements keep prompt, device, offload, result and both file pins toget
 
 test('every suggested file fits its stated budget and explicit context, including labelled shorter alternatives', () => {
   const all = compareFit(8192);
-  assert.ok(all.length >= 54);
+  assert.equal(all.length, profiles.length);
   assert.equal(new Set(all.map((row) => row.file.page)).size, all.length);
   assert.ok(all.every((row) => !row.selected && row.fits === undefined));
   for (const kind of ['cpu', 'gpu', 'unified'] as const) {
@@ -69,6 +73,32 @@ test('every suggested file fits its stated budget and explicit context, includin
   assert.ok(exact.every((r) => r.limit === 8192));
   const qwen = exact.filter((r) => r.name === 'Qwen/Qwen3-32B-GGUF');
   assert.ok(qwen.length && qwen.every((r) => !r.fits && !r.selected));
+});
+
+test('every bundled file opens offline with its own revision and identity and only curated files point to a release or torrent', () => {
+  const rows = compareFit(32768);
+  assert.equal(rows.filter(({ file }) => file.curated).length, 1 + catalogue.entries.flatMap((m) => m.files).length);
+  assert.equal(rows.filter(({ file }) => file.page === '#/release').length, 1);
+  assert.equal(new Set(rows.map(({ file }) => file.https)).size, profiles.length);
+  for (const { name, file, setup } of rows) {
+    const profile = deliveryFor(file);
+    assert.ok(profile);
+    assert.equal(profile.piecesRoot, file.piecesRoot);
+    if (file.curated) continue;
+    const selection = readHubSelection(replay(setup));
+    assert.ok(selection);
+    assert.equal(selection.repo, name);
+    assert.equal(selection.file, file.sha256);
+    assert.equal(selection.path, file.path);
+    const snapshot = bundledSnapshot(selection);
+    assert.ok(snapshot?.files.includes(file));
+    assert.equal(bundledSnapshot({ ...selection, repo: name.toLowerCase() }), snapshot);
+    assert.equal(bundledSnapshot({ ...selection, revision: 'main' }), undefined);
+    assert.equal(bundledSnapshot({ ...selection, file: '0'.repeat(64) }), undefined);
+    assert.equal(bundledSnapshot({ ...selection, path: file.path + '.other' }), undefined);
+    assert.equal(bundledSnapshot({ ...selection, release: 'Qm' + '1'.repeat(44) }), undefined);
+  }
+  assert.ok(bundledModels.every((m) => m.files.length && Number.isFinite(Date.parse(m.observedAt))));
 });
 
 test('tested choices use the selected prompt and exclude oversize and unmeasured files without hiding misses', () => {

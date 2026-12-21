@@ -125,6 +125,7 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
           <>
             <a href={`${page}#run-reports`}>View run reports</a>
             <RunSetup
+              curated
               repo={model.name}
               revision={model.revision!}
               files={weights}

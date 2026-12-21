@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import type { RunSettings } from '../../../desktop/api';
 import { formatBytes } from '../../data/catalogue';
 import { isDesktop, useDesktopBusy } from '../../lib/desktop';
-import { type HubFile, type RuntimeName, runCommand } from '../../lib/hub';
+import { bundledSnapshot } from '../../lib/bundled-hub';
+import { type HubFile, type RuntimeName, hubPage, runCommand } from '../../lib/hub';
 import { contexts, defaults, deliveryFor, estimate, recommend, sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
 import prompts from '../../../cli/src/modelswarm/test-prompts.json';
 import { doc } from '../../data/content';
@@ -49,11 +50,12 @@ type Props = {
   files: HubFile[];
   file: HubFile;
   page: string;
+  curated?: boolean;
   choose?: (file: HubFile, settings: RunSettings, sample?: Workload) => void;
   children: (settings: RunSettings, onSample: (sample?: Workload) => void) => ReactNode;
 };
 
-export function RunSetup({ repo, revision, files, file, page, choose, children }: Props) {
+export function RunSetup({ repo, revision, files, file, page, curated, choose, children }: Props) {
   const [params] = useSearchParams();
   const incoming = settingsFromLink(params);
   const [override, setOverride] = useState<{ key: string; settings: RunSettings }>();
@@ -85,6 +87,8 @@ export function RunSetup({ repo, revision, files, file, page, choose, children }
   const overBudget = match && estimateForFile.required > match.budget;
   const overContext = estimateForFile.maxContext !== undefined && settings.context > estimateForFile.maxContext;
   const probe = deliveryFor(file);
+  const pinned = { repo, revision, path: file.path, file: file.sha256 };
+  const more = curated && probe && bundledSnapshot(pinned);
   const suggestion = match?.file;
   const selected = suggestion?.sha256 === file.sha256 && suggestion.path === file.path && match?.context === settings.context;
   const command = runCommand(repo, revision, file, settings, runtime, sample);
@@ -96,6 +100,9 @@ export function RunSetup({ repo, revision, files, file, page, choose, children }
         <div className={styles.primary}>
           <fieldset disabled={busy}>
             <legend>Which file fits?</legend>
+            <p>
+              {repo} · {label}
+            </p>
             <div className={styles.controls}>
               <MemoryControls
                 device={device}
@@ -218,6 +225,11 @@ export function RunSetup({ repo, revision, files, file, page, choose, children }
               </label>
             )}
           </fieldset>
+          {more && more.files.length > files.length && !busy && (
+            <p>
+              <a href={settingsPage(hubPage(pinned), settings, sample) + '#setup'}>Compare all {more.count} bundled GGUFs from this repository</a>
+            </p>
+          )}
           {incoming && key !== override?.key && <p>Settings loaded from this link. Review before running.</p>}
           {sample && !isDesktop() && (
             <p>

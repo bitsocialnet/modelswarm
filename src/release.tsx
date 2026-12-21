@@ -103,7 +103,7 @@ export default function Release() {
         </Bones>
         <div className={styles.flow}>
           {desktop && (
-            <RunSetup repo={demo.name} revision={demo.revision} file={gguf} files={[gguf]} page='#/release'>
+            <RunSetup curated repo={demo.name} revision={demo.revision} file={gguf} files={[gguf]} page='#/release'>
               {(settings, onSample) => <DesktopRun settings={settings} onSample={onSample} />}
             </RunSetup>
           )}
@@ -136,7 +136,7 @@ export default function Release() {
                     Open the downloaded GGUF in a local app such as LM Studio. If you use <a href='https://github.com/ggml-org/llama.cpp'>llama.cpp</a>, open a terminal
                     in the download folder and run this command.
                   </p>
-                  <RunSetup repo={demo.name} revision={demo.revision} file={gguf} files={[gguf]} page='#/release'>
+                  <RunSetup curated repo={demo.name} revision={demo.revision} file={gguf} files={[gguf]} page='#/release'>
                     {() => null}
                   </RunSetup>
                   <CommandBlock command={run.command} label='llama.cpp command' copyLabel='Copy' />
