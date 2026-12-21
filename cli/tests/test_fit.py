@@ -145,6 +145,24 @@ class FitTests(unittest.TestCase):
         self.assertTrue(plan["rough"])
         self.assertEqual(plan["kv_gib"], 0.5 * 34 / 64)
 
+    def test_cache_and_recurrent_allocations_match_offline_llama_cpp_b13171(self):
+        catalogue = json.loads(Path(__file__).resolve().parents[2].joinpath("src/data/openface.json").read_bytes())
+        for repo, expected, recurrent in [
+            ("unsloth/Qwen3.5-4B-GGUF", [64, 256, 1024, 6.75, 136], 50.25),
+            ("unsloth/gemma-4-E2B-it-GGUF", [24, 60, 204, 3.796875, 31.875], 0),
+        ]:
+            source = next(item for item in catalogue["entries"] if item["name"] == repo)
+            item = source["files"][0]
+            file = UpstreamFile(item["path"], item["bytes"], item["sha256"], "sha256")
+            model = UpstreamModel(repo, source["revision"], {file.path: file})
+            for (length, precision), mib in zip([(2048, "f16"), (8192, "f16"), (32768, "f16"),
+                                                 (513, "q4_0"), (8192, "q8_0")], expected, strict=True):
+                with self.subTest(repo=repo, length=length, precision=precision):
+                    _, plan = fit.recommend(model, [file], fit.memory("unified:16"), length, precision)
+                    self.assertEqual(plan["kv_gib"] * 1024, mib)
+                    self.assertEqual(plan["recurrent_gib"] * 1024, recurrent)
+                    self.assertAlmostEqual(plan["required_gib"], file.size / 2**30 + (mib + recurrent) / 1024 + 0.5)
+
     def test_probe_matches_repo_case_but_preserves_filename_and_revision(self):
         model = qwen()
         item = next(iter(model.files.values()))

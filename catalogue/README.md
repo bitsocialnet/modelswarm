@@ -128,4 +128,10 @@ The probe requests the first 16 KiB of each pinned GGUF over HTTPS. It checks th
 
 The packaged observations include every file’s exact byte length and SHA-256 from the catalogue. The CLI uses these pins to check first-use offline imports for full commit URLs. They never authorize a network transfer without checking the public repository.
 
-The reader only extracts scalar fields from that bounded prefix. For supported full-attention models the F16 key and value cache cost per token uses the layer count, key/value head count, key width and value width. For other architectures and incomplete headers the estimator uses a rough allowance and labels it accordingly.
+The reader stops at the end of the prefix, after 128 fields or at an unsupported array. It accepts flat arrays with up to 512 entries, including per-layer head counts and attention patterns. F16 keys and values cost two bytes each. The estimates assume one text sequence and the defaults in the bundled llama.cpp b13171.
+
+- Full-attention layers use the KV head count and key and value widths. [Nanbeige](https://github.com/ggml-org/llama.cpp/blob/b13171/src/models/nanbeige.cpp) repeats the physical layers for each loop.
+- [Qwen3.5](https://github.com/ggml-org/llama.cpp/blob/b13171/src/models/qwen35.cpp) separates full attention from [fixed recurrent state](https://github.com/ggml-org/llama.cpp/blob/b13171/src/llama-hparams.cpp). Quantizing the KV cache leaves that state in F32.
+- [Gemma 4](https://github.com/ggml-org/llama.cpp/blob/b13171/src/models/gemma4.cpp) can share earlier layers’ caches. Local attention uses the smaller of the context limit and the [window plus one 512-token micro-batch](https://github.com/ggml-org/llama.cpp/blob/b13171/src/llama-kv-cache-iswa.cpp). The runtime [rounds cache lengths](https://github.com/ggml-org/llama.cpp/blob/b13171/src/llama-context.cpp) up to a multiple of 256.
+
+The CLI and site use a labelled rough allowance for unsupported architectures, missing fields or unknown pins. Cache estimates exclude model weights, which are counted separately. The runtime overhead and headroom are planning allowances. Actual peak memory depends on the machine, runtime and workload.

@@ -61,3 +61,27 @@ test('settings links accept only bounded structured values and the two sample pr
   assert.equal(settingsFromLink(params), undefined);
   assert.equal(sampleFromLink(params), undefined);
 });
+
+test('hybrid and sliding-window estimates match the bundled b13171 cache allocations', () => {
+  for (const [name, f16, q4, q8, recurrent] of [
+    ['unsloth/Qwen3.5-4B-GGUF', [64, 256, 1024], 6.75, 136, 50.25],
+    ['unsloth/gemma-4-E2B-it-GGUF', [24, 60, 204], 3.796875, 31.875, 0],
+  ] as const) {
+    const model = catalogue.entries.find((row) => row.name === name)!;
+    const f = model.files[0];
+    const file = hubFile(model.name, model.revision, f.path, f.sha256, f.bytes);
+    const plans = [
+      ...[2048, 8192, 32768].map((context) => estimate(file, { ...defaults, context })),
+      estimate(file, { ...defaults, context: 513, cacheType: 'q4_0' }),
+      estimate(file, { ...defaults, context: 8192, cacheType: 'q8_0' }),
+    ];
+    assert.deepEqual(
+      plans.map((p) => p.kv * 1024),
+      [...f16, q4, q8],
+    );
+    for (const plan of plans) {
+      assert.equal(plan.recurrent * 1024, recurrent);
+      assert.equal(plan.required, file.bytes / 2 ** 30 + plan.kv + plan.recurrent + 0.5);
+    }
+  }
+});

@@ -98,6 +98,11 @@ def catalogue_files(repo, commit):
             if r["url"][:len(base)].lower() == base.lower()}
 
 
+def _cells(length):
+    # llama.cpp b13171 uses 256-cell padding for one text sequence.
+    return (length + 255) // 256 * 256
+
+
 def recommend(model, files, capacity, context, cache_type, *, pinned=False, available=None):
     """Prefer keeping context, then the largest standard quantization that fits.
 
@@ -116,15 +121,21 @@ def recommend(model, files, capacity, context, cache_type, *, pinned=False, avai
             if maximum and length > maximum:
                 continue
             per_token = probe.get("kvBytesPerToken")
-            kv = (per_token or 131072) * KV_RATIOS[cache_type] * length / GIB
+            global_bytes = (per_token or 131072) * _cells(length)
+            # The local window can also hold one default 512-token micro-batch.
+            local_bytes = probe.get("windowBytesPerToken", 0) * _cells(min(length, probe.get("windowTokens", 0) + 512))
+            kv = (global_bytes + local_bytes) * KV_RATIOS[cache_type] / GIB
+            recurrent = probe.get("recurrentBytes", 0) / GIB
             weights = file.size / GIB
-            required = weights + kv + max(0.5, weights * 0.1)
+            required = weights + kv + recurrent + max(0.5, weights * 0.1)
             if required > budget:
                 continue
             if available is not None and not available(file):
                 missing = True
                 continue
             detail = "from the GGUF header" if per_token else "using a rough 128 KiB/token F16 allowance"
+            if recurrent:
+                detail += f" and {recurrent * 1024:.2f} MiB of fixed recurrent state"
             change = f" Reduced from {context} tokens to fit." if length != context else ""
             reason = "largest eligible 4-8 bit variant" if STANDARD.search(file.path) else "largest eligible alternative"
             if pinned:
@@ -138,7 +149,7 @@ def recommend(model, files, capacity, context, cache_type, *, pinned=False, avai
             )
             return file, {"memory": capacity, "context": length, "requested_context": context,
                           "cache_type": cache_type, "budget_gib": budget, "required_gib": required,
-                          "kv_gib": kv, "rough": not per_token, "max_context": maximum,
+                          "kv_gib": kv, "recurrent_gib": recurrent, "rough": not per_token, "max_context": maximum,
                           "explanation": explanation}
     if missing:
         raise ValueError("no fitting GGUF available offline. Pull a suitable file first")

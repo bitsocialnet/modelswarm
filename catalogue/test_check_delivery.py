@@ -16,7 +16,13 @@ def prefix(arch, **fields):
     result = b"GGUF" + struct.pack("<IQQ", 3, 5, len(fields) + 1)
     result += string("general.architecture") + struct.pack("<I", 8) + string(arch)
     for key, value in fields.items():
-        result += string(arch + "." + key) + struct.pack("<II", 4, value)
+        result += string(arch + "." + key)
+        if isinstance(value, list):
+            kind = 7 if type(value[0]) is bool else 4
+            result += struct.pack("<IIQ", 9, kind, len(value))
+            result += b"".join(struct.pack("<?" if kind == 7 else "<I", v) for v in value)
+        else:
+            result += struct.pack("<II", 4, value)
     return result
 
 
@@ -29,6 +35,35 @@ class HeaderTests(unittest.TestCase):
         for raw in (prefix("qwen35", **fields), prefix("qwen3", **fields)[:-1],
                     prefix("llama", **fields, **{"attention.sliding_window": 4096})):
             self.assertNotIn("kvBytesPerToken", header_fields(raw))
+
+    def test_qwen35_only_full_attention_scales_with_context(self):
+        fields = {"block_count": 32, "attention.head_count_kv": 4, "rope.dimension_sections": [11, 11, 10, 0],
+                  "attention.key_length": 256, "attention.value_length": 256, "ssm.conv_kernel": 4,
+                  "ssm.inner_size": 4096, "ssm.state_size": 128, "ssm.group_count": 16, "full_attention_interval": 4}
+        expected = {"architecture": "qwen35", "kvBytesPerToken": 32768, "recurrentBytes": 52690944}
+        self.assertEqual(header_fields(prefix("qwen35", **fields)), expected)
+        self.assertEqual(header_fields(prefix("qwen35", **(fields | {"block_count": 33, "nextn_predict_layers": 1}))), expected)
+        for invalid in ({"attention.recurrent_layers": [True]}, {"nextn_predict_layers": 32}, {"ssm.inner_size": 0}):
+            self.assertEqual(header_fields(prefix("qwen35", **(fields | invalid))), {"architecture": "qwen35"})
+
+    def test_gemma_windows_and_shared_layers_use_separate_head_counts(self):
+        fields = {"block_count": 5, "attention.head_count_kv": [4, 2, 8, 4, 2], "attention.key_length": 512,
+                  "attention.value_length": 512, "attention.sliding_window": 512, "attention.shared_kv_layers": 2,
+                  "attention.key_length_swa": 256, "attention.value_length_swa": 256,
+                  "attention.sliding_window_pattern": [True, False, True, True, False]}
+        self.assertEqual(header_fields(prefix("gemma4", **fields)), {
+            "architecture": "gemma4", "kvBytesPerToken": 4096, "windowBytesPerToken": 12288, "windowTokens": 512})
+        for invalid in ({"attention.shared_kv_layers": 5}, {"attention.head_count_kv": [1]},
+                        {"attention.sliding_window_pattern": [True] * 5}, {"attention.sliding_window_pattern": [1] * 5}):
+            self.assertEqual(header_fields(prefix("gemma4", **(fields | invalid))), {"architecture": "gemma4"})
+
+    def test_array_lengths_and_types_are_bounded_before_skipping_metadata(self):
+        raw = prefix("llama", extra=[1], context_length=8192)
+        marker = struct.pack("<IIQ", 9, 4, 1)
+        self.assertEqual(header_fields(raw)["maxContext"], 8192)
+        for kind, count in [(8, 2**63), (9, 1), (0, 513), (99, 1)]:
+            with self.subTest(kind=kind, count=count):
+                self.assertNotIn("maxContext", header_fields(raw.replace(marker, struct.pack("<IIQ", 9, kind, count))))
 
     def test_bad_or_unbounded_headers_do_not_create_estimates(self):
         raw = prefix("qwen3")

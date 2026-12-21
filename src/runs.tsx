@@ -228,8 +228,8 @@ function Fit() {
         <details>
           <summary>How we estimate fit</summary>
           <p>
-            We estimate the space for weights, the F16 context cache and runtime overhead. We reserve room for the system or graphics driver. Other apps can reduce what’s
-            available.
+            We estimate the space for weights, the F16 context cache, any recurrent state and runtime overhead. We reserve room for the system or graphics driver. Other
+            apps can reduce what’s available.
           </p>
           <p>
             We prefer the largest 4–8 bit file that fits at your limit. If none fit, we show a shorter context when possible. Choose “All files” to keep the original

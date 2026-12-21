@@ -11,15 +11,23 @@ function probeUrl(url: string) {
 }
 export const deliveryFor = (file: HubFile) => probes.find((p) => p.sha256 === file.sha256 && probeUrl(p.url) === probeUrl(file.https));
 
+// llama.cpp b13171 pads to 256 cells. For one sequence its default
+// micro-batch adds up to 512 cells to the local attention window.
+const cells = (count: number) => Math.ceil(count / 256) * 256;
+
 export function estimate(file: HubFile, settings: RunSettings) {
   const probe = deliveryFor(file);
   const gib = 2 ** 30;
   // F16 is 2 bytes/value. Quantized blocks store a half-precision scale per 32 values.
   const ratio = { f16: 1, q8_0: 34 / 64, q4_0: 18 / 64 }[settings.cacheType];
   const weights = file.bytes / gib;
-  const kv = ((probe?.kvBytesPerToken ?? 131072) * ratio * settings.context) / gib;
-  const required = weights + kv + Math.max(0.5, weights * 0.1);
-  return { required, kv, rough: !probe?.kvBytesPerToken, maxContext: probe?.maxContext };
+  const globalBytes = (probe?.kvBytesPerToken ?? 131072) * cells(settings.context);
+  const localBytes = (probe?.windowBytesPerToken ?? 0) * cells(Math.min(settings.context, (probe?.windowTokens ?? 0) + 512));
+  const kv = ((globalBytes + localBytes) * ratio) / gib;
+  // Recurrent states stay F32 even with quantized keys and values.
+  const recurrent = (probe?.recurrentBytes ?? 0) / gib;
+  const required = weights + kv + recurrent + Math.max(0.5, weights * 0.1);
+  return { required, kv, recurrent, rough: !probe?.kvBytesPerToken, maxContext: probe?.maxContext };
 }
 
 export function memoryBudget(memory: Memory) {
