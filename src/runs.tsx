@@ -15,13 +15,14 @@ import styles from './runs.module.css';
 type Row = Pick<ReturnType<typeof compareFit>[number], 'name' | 'file' | 'setup'>;
 
 function Model({ row }: { row: Row }) {
+  const [owner, title = owner] = row.name.split('/');
   return (
     <th scope='row' className={styles.model}>
       <a href={row.file.page + '#run-reports'} aria-label={'Run reports for ' + row.name + ' ' + row.file.quantization}>
-        {row.name.split('/')[1].replace(/-GGUF$/i, '')}
+        {title.replace(/-GGUF$/i, '')}
       </a>
       <span>
-        {row.name.split('/')[0]} · {row.file.quantization}
+        {owner} · {row.file.quantization}
       </span>
     </th>
   );

@@ -12,7 +12,7 @@ import { MemoryControls, useDeviceMemory } from './memory-controls';
 import { FileComparison } from './file-comparison';
 import styles from './run-setup.module.css';
 
-export function pageUrl(page: string) {
+function pageUrl(page: string) {
   const { origin, pathname, protocol } = window.location;
   const base = protocol === 'http:' || protocol === 'https:' ? origin + pathname : 'https://modelswarm.org/';
   return base + page;
