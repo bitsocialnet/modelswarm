@@ -122,10 +122,11 @@ def public_hub_fixture(files=None, lfs_paths=()):
                     return
                 requested = self.headers.get("Range")
                 if requested and state.ranges != "ignore":
-                    start = int(requested.removeprefix("bytes=").removesuffix("-"))
+                    first, _, end = requested.removeprefix("bytes=").partition("-")
+                    start, last = int(first), int(end) if end else len(payload) - 1
                     position = start + (state.ranges == "mismatch")
-                    headers["Content-Range"] = f"bytes {position}-{len(payload) - 1}/{len(payload)}"
-                    self.reply(206, payload[start:], headers, body)
+                    headers["Content-Range"] = f"bytes {position}-{last}/{len(payload)}"
+                    self.reply(206, payload[start:last+1], headers, body)
                     return
                 self.reply(200, payload, headers, body)
                 return

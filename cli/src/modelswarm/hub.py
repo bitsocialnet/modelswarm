@@ -133,7 +133,7 @@ def _local_candidate(hub, root, repo, file):
     return False
 
 
-def _listing(hub, repo, revision, offline, requested, expected):
+def _listing(hub, repo, revision, offline, requested, expected, *, swarm=False):
     # Only a full commit can reuse a saved listing implicitly. Re-parse it
     # through the same public metadata checks and fail closed on corruption.
     if re.fullmatch(r"[0-9a-f]{40}", revision):
@@ -142,20 +142,29 @@ def _listing(hub, repo, revision, offline, requested, expected):
         except UpstreamError as error:
             if error.code != "CacheMiss":
                 raise
-            if offline or requested or expected:
+            if offline or requested or expected or swarm:
                 from .fit import catalogue_files
                 pins = catalogue_files(repo, revision)
                 files = {path: UpstreamFile(path, info["bytes"], digest, "sha256")
                          for (path, digest), info in pins.items()}
                 # These are selected files, never a complete repository listing.
-                # For online use, only resolve an explicitly named file or hash.
+                # For ordinary HTTPS, only resolve an explicitly named file or hash.
                 named = requested and all(path in files for path in requested)
                 by_digest = not requested and any(f.digest == expected for f in files.values())
-                if files and (offline or named or by_digest):
+                if files and (offline or swarm or named or by_digest):
                     return UpstreamModel(repo, revision, files, bundled=True), True
             if offline:
                 raise
     return hub.metadata(repo, revision, persist=True, offline=offline), offline
+
+
+def _check_listing(client, model, selected):
+    fresh = client.metadata(model.repo, model.commit)
+    if model.bundled:
+        if any(fresh.files.get(item.path) != item for item in selected):
+            raise ValueError("the selected catalogue file differs from the public metadata for this commit")
+    elif fresh != model:
+        raise ValueError("the saved listing differs from the public metadata for this commit")
 
 
 def pull(args, emit):
@@ -169,7 +178,8 @@ def pull(args, emit):
     capacity = _fit_memory(args) if getattr(args, "fit", None) is not None else None
     hub = PublicHub(args.cache_dir, timeout=args.timeout)
     requested = [file] if file else args.file
-    model, local_only = _listing(hub, repo, revision, args.offline, requested, args.sha256)
+    swarm = getattr(args, "swarm", False)
+    model, local_only = _listing(hub, repo, revision, args.offline, requested, args.sha256, swarm=swarm)
     result = {"command": "pull", "source": "huggingface", "signed": False,
               "name": repo, "revision": model.commit, "cache_dir": str(cache_root(args.cache_dir))}
     if model.bundled:
@@ -205,6 +215,8 @@ def pull(args, emit):
         selected = select_files(model, requested, args.sha256, run=args.command == "run")
     snapshot = hub.cache / ("models--" + repo.replace("/", "--")) / "snapshots" / model.commit
     check_windows_paths(snapshot / entry.path for entry in selected)
+    if swarm and (len(selected) != 1 or not _standalone(selected[0])):
+        raise ValueError("--swarm requires one standalone catalogue GGUF")
     if len(selected) > 1 and not args.offline:
         hub.check_space(selected)
     verified = []
@@ -221,7 +233,17 @@ def pull(args, emit):
 
         try:
             reuse = cache_candidates(args.cache_dir, repo, entry)
-            if model.bundled and local_only:
+            if swarm:
+                from .peer_delivery import receiver
+
+                def check_access(deadline):
+                    if local_only:
+                        client = PublicHub(args.cache_dir, timeout=min(12, hub._remaining(deadline)))
+                        _check_listing(client, model, selected)
+
+                transfer = receiver(hub, model, entry, check_access, emit, report)
+                blob, _ = hub.obtain_pinned(entry, progress=report, reuse=reuse, receive=transfer)
+            elif model.bundled and local_only:
                 blob, _ = hub.obtain_local(entry, progress=report, reuse=reuse)
             else:
                 blob, _ = hub.obtain(repo, model.commit, entry.path, resume=True, progress=report,
@@ -233,12 +255,7 @@ def pull(args, emit):
             # checks current public access once before the first network fetch,
             # without satisfying that check from its in-memory model cache.
             hub = PublicHub(args.cache_dir, timeout=args.timeout)
-            fresh = hub.metadata(repo, model.commit)
-            if model.bundled:
-                if any(fresh.files.get(item.path) != item for item in selected):
-                    raise ValueError("the selected catalogue file differs from the public metadata for this commit")
-            elif fresh != model:
-                raise ValueError("the saved listing differs from the public metadata for this commit")
+            _check_listing(hub, model, selected)
             local_only = False
             blob, _ = hub.obtain(repo, model.commit, entry.path, resume=True, progress=report)
         detected = detect_format(blob, filename=entry.path)
@@ -257,6 +274,8 @@ def pull(args, emit):
 def display(event, **fields):
     if event == "hub_fit":
         message = fields["explanation"]
+    elif event == "hub_source":
+        message = fields["source"]
     elif event == "hub_progress":
         total = fields["bytes"]
         percent = 100 * fields["completed"] / total if total else 100

@@ -47,6 +47,10 @@ class UpstreamError(Exception):
         self.code = code
 
 
+class OriginUnavailable(UpstreamError):
+    """A missing or unreachable origin, distinct from a denied or invalid response."""
+
+
 @dataclass(frozen=True)
 class UpstreamFile:
     path: str
@@ -183,7 +187,7 @@ class PublicHub:
             raise UpstreamError(503, "upstream request cancelled", "UpstreamCancelled")
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise UpstreamError(504, "upstream request exceeded its total time limit", "UpstreamTimeout")
+            raise OriginUnavailable(504, "upstream request exceeded its total time limit", "UpstreamTimeout")
         return remaining
 
     def _addresses(self, host, port, deadline, local):
@@ -207,7 +211,7 @@ class PublicHub:
         if isinstance(result, Exception):
             raise result
         if not result:
-            raise UpstreamError(502, "upstream hostname has no addresses", "UpstreamUnavailable")
+            raise OriginUnavailable(502, "upstream hostname has no addresses", "UpstreamUnavailable")
         for _, _, _, _, address in result:
             ip = ipaddress.ip_address(address[0])
             if not (ip.is_loopback if local else ip.is_global):
@@ -290,7 +294,9 @@ class PublicHub:
                     if code not in known:
                         code = "RepoNotFound" if response.status == 404 else "UpstreamUnavailable"
                     status = response.status if response.status in (401, 403, 404, 429) else 502
-                    raise UpstreamError(status, f"public upstream request failed ({response.status}, {code})", code)
+                    unavailable = (response.status == 404 or 500 <= response.status < 600) and code != "GatedRepo"
+                    error_type = OriginUnavailable if unavailable else UpstreamError
+                    raise error_type(status, f"public upstream request failed ({response.status}, {code})", code)
                 if response.getheader("Content-Encoding", "identity").lower() != "identity":
                     raise UpstreamError(502, "compressed upstream response is unsupported", "UpstreamVerificationError")
                 yield response
@@ -305,7 +311,7 @@ class PublicHub:
                     raise
                 self._remaining(deadline)
                 status = 504 if isinstance(error, TimeoutError) else 502
-                raise UpstreamError(status, "public upstream connection failed", "UpstreamUnavailable") from error
+                raise OriginUnavailable(status, "public upstream connection failed", "UpstreamUnavailable") from error
             finally:
                 stop.set()
                 if response is not None:
@@ -477,6 +483,9 @@ class PublicHub:
         if shutil.disk_usage(ensure_directory(self.cache)).free < remaining:
             raise ValueError(f"not enough free disk space for this selection: need {remaining:,} bytes")
 
+    def file_url(self, repo, commit, path):
+        return f"{self.base_url}/{quote(repo, safe='/')}/resolve/{commit}/{quote(path, safe='/')}"
+
     def obtain(self, repo, commit, path, *, resume=False, progress=None, offline=False, reuse=()):
         """Return verified bytes. An interrupted Range transfer stays private until verified."""
         deadline = time.monotonic() + self.timeout
@@ -491,19 +500,23 @@ class PublicHub:
         file = model.files.get(path)
         if file is None:
             raise UpstreamError(404, "file is absent from the pinned upstream revision", "EntryNotFound")
-        url = f"{self.base_url}/{quote(repo, safe='/')}/resolve/{commit}/{quote(path, safe='/')}"
+        url = self.file_url(repo, commit, path)
         return self._obtain(file, None if offline else url, deadline, resume, progress, reuse)
 
     def obtain_local(self, file, *, progress, reuse):
         """Recheck a packaged SHA-256 pin. A missing file cannot trigger a network request."""
+        return self.obtain_pinned(file, progress=progress, reuse=reuse, receive=None)
+
+    def obtain_pinned(self, file, *, progress, reuse, receive):
+        """Check a SHA-256 pin before allowing an opt-in transport under the same blob lock."""
         if (file.algorithm != "sha256" or not _SHA256.fullmatch(file.digest)
                 or not 0 < file.size <= MAX_FILE_BYTES):
             raise ValueError("invalid local file pin")
         validate_relative_path(file.path)
-        return self._obtain(file, None, time.monotonic() + self.timeout, True, progress, reuse)
+        return self._obtain(file, None, time.monotonic() + self.timeout, True, progress, reuse, receive)
 
-    def _obtain(self, file, url, deadline, resume, progress, reuse):
-        offline = url is None
+    def _obtain(self, file, url, deadline, resume, progress, reuse, receive=None):
+        offline = url is None and receive is None
         self._remaining(deadline)
         blob = self.blob_path(file)
         blobs = ensure_directory(blob.parent)
@@ -526,28 +539,49 @@ class PublicHub:
             if temporary is None:
                 self._verify_cached(blob, file, deadline)
                 return blob, file
-            with _open_regular(temporary, single_link=True, writable=True) as output:
-                needed = _remaining_storage(file, output)
-                if free < needed:
-                    raise ValueError(f"not enough free disk space for {file.path}: need {needed:,} bytes")
-                for attempt in range(3):
-                    try:
-                        self._download(url, output, file, deadline, progress, offline=offline)
-                        break
-                    except UpstreamError as error:
-                        if (not resume or attempt == 2 or error.code != "UpstreamUnavailable"
-                                or error.status < 500):
-                            raise
-                        output.seek(0)
-                        self.cancel.wait(min(0.25 * 2 ** attempt, self._remaining(deadline)))
-                        self._remaining(deadline)
-                output.flush()
-                os.fsync(output.fileno())
+            self._fill_partial(temporary, file, url, deadline, resume, progress, free, receive)
             try:
                 os.link(temporary, blob, follow_symlinks=False)
             except FileExistsError:
                 self._verify_cached(blob, file, deadline)
         return blob, file
+
+    def _fill_partial(self, path, file, url, deadline, resume, progress, free, receive):
+        with _open_regular(path, single_link=True, writable=True) as output:
+            needed = _remaining_storage(file, output)
+            if free < needed:
+                raise ValueError(f"not enough free disk space for {file.path}: need {needed:,} bytes")
+            if receive is not None and os.fstat(output.fileno()).st_size == file.size:
+                # A peer transfer may be sparse. Promote a complete file without
+                # contacting anyone, but let the swarm repair unverified pieces.
+                try:
+                    self._verify_cached(path, file, deadline)
+                except UpstreamError as error:
+                    if error.code != "UpstreamVerificationError":
+                        raise
+                else:
+                    os.fsync(output.fileno())
+                    if progress:
+                        progress(file.size, file.size)
+                    return
+        if receive is not None:
+            # The native writer needs the path closed. It may return a checked
+            # public URL for direct HTTP fallback or None for local verification.
+            url = receive(path, deadline)
+        with _open_regular(path, single_link=True, writable=True) as output:
+            for attempt in range(3):
+                try:
+                    self._download(url, output, file, deadline, progress, offline=url is None)
+                    break
+                except UpstreamError as error:
+                    if (not resume or attempt == 2 or error.code != "UpstreamUnavailable"
+                            or error.status < 500):
+                        raise
+                    output.seek(0)
+                    self.cancel.wait(min(0.25 * 2 ** attempt, self._remaining(deadline)))
+                    self._remaining(deadline)
+            output.flush()
+            os.fsync(output.fileno())
 
     def discard_partial(self, file):
         """After separate verification, release only a matching, inactive private prefix."""

@@ -203,11 +203,15 @@ def signed_gguf(entries, args):
 def pull(args):
     running = args.command == "run"
     remote_release = args.manifest.startswith("pkc://")
+    if args.swarm and (args.offline or args.list or (not running and args.no_discovery)):
+        raise ValueError("--swarm requires network access and peer discovery without --list")
     if args.publisher is None and not remote_release and hub.is_model_ref(args.manifest):
         if (args.manifest_sha256 is not None or args.peer or args.rate_limit or args.allow_unsafe
                 or args.checkpoint_interval != 15 or args.rpc is not None or args.rpc_timeout != 120 or args.allow_local_sources):
             raise ValueError("use --file, --revision and --sha256 for public Hub pulls, without manifest or peer options")
         return hub.pull(args, hub.display if human_progress(args) and not args.list else progress)
+    if args.swarm:
+        raise ValueError("--swarm is for a single catalogue file from a public Hub repository")
     if running and args.publisher is None and not remote_release:
         raise ValueError("use a public Hub model, a signed bundle with --publisher, or a pkc:// release")
     if args.publisher is not None and (remote_release or args.rpc is not None):
@@ -363,6 +367,10 @@ def publisher_options(command):
 
 
 def hub_options(command, *, metadata_only=False):
+    if not metadata_only:
+        command.add_argument("--swarm", action="store_true",
+                             help="combine public BitTorrent and HTTPS for one pinned catalogue GGUF. "
+                                  "Peers see your IP and may receive pieces during the transfer")
     command.add_argument("--cache-dir", type=Path)
     command.add_argument("--revision", help="Hub branch, tag or full 40-hex commit")
     command.add_argument("--sha256", help="pin one model file by its 64-hex SHA-256")
@@ -465,7 +473,7 @@ def parser():
     command.add_argument("--gpu-layers", type=int, help="number of layers to offload to the GPU in llama.cpp")
     command.add_argument("--cache-type", choices=KV_RATIOS, help="llama.cpp key and value cache type")
     command.add_argument("--max-tokens", type=int, help="maximum generated tokens in llama.cpp (default: 128 for --prompt)")
-    # Running a model never opts the user into peer discovery or flagged files.
+    # Running a model alone never opts the user into peer discovery or flagged files.
     command.set_defaults(function=run, list=False, peer=[], no_discovery=True, progress="human",
                          rate_limit=0, checkpoint_interval=15, allow_unsafe=False)
     command = commands.add_parser("serve", help="serve a loopback Hugging Face-compatible read-only model endpoint")

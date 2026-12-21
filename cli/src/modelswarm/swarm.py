@@ -1,5 +1,6 @@
 """Select one file in a pinned hybrid swarm. Verify HTTP pieces alongside peer data."""
 from collections import deque
+from copy import copy
 import math
 import os
 import threading
@@ -89,8 +90,14 @@ def _receive_http(handle, info, first, count, url, size, hub, stop, deadline):
                 index += 1
 
 
+class Stalled(TimeoutError):
+    def __init__(self, prefix):
+        super().__init__("No new pieces from this swarm")
+        self.prefix = prefix
+
+
 def receive(entry, path, archive, raw, cancel, emit, *, peer=None, stall=30, client=None,
-            stop_with_parent=False):
+            stop_with_parent=False, deadline=None):
     """Join a pinned hybrid. A direct loopback peer replaces discovery in tests."""
     spec = {"path": entry["path"], "sha256": entry["sha256"], "bytes": entry["size"],
             "piecesRoot": entry["pieces_root"]}
@@ -121,8 +128,12 @@ def receive(entry, path, archive, raw, cancel, emit, *, peer=None, stall=30, cli
     try:
         def feed():
             try:
+                # A completed or stalled swarm must interrupt any outstanding
+                # HTTPS read without cancelling the next source or file.
+                transport = copy(client) if client else PublicHub(path.parent)
+                transport.cancel = stop
                 _receive_http(handle, info, first, total, entry["sources"][0]["url"], entry["size"],
-                              client or PublicHub(path.parent, cancel=stop), stop, time.monotonic() + 43200)
+                              transport, stop, deadline or time.monotonic() + 43200)
             except (OSError, RuntimeError, UpstreamError, ValueError):
                 pass  # Peers can finish an interrupted HTTPS transfer.
 
@@ -130,6 +141,8 @@ def receive(entry, path, archive, raw, cancel, emit, *, peer=None, stall=30, cli
         while True:
             if cancel.is_set() or (stop_with_parent and os.getppid() == 1):
                 raise InterruptedDownload("Transfer cancelled")
+            if deadline is not None and time.monotonic() >= deadline:
+                raise TimeoutError("Swarm transfer exceeded its time limit")
             status = handle.status()
             if status.errc.value():
                 raise RuntimeError("Archive transfer failed")
@@ -148,7 +161,8 @@ def receive(entry, path, archive, raw, cancel, emit, *, peer=None, stall=30, cli
                 if status.is_finished and complete == entry["size"]:
                     break
                 if time.monotonic() - last > stall:
-                    raise TimeoutError("No new pieces from this swarm")
+                    missing = next((n for n in range(total) if not handle.have_piece(first + n)), total)
+                    raise Stalled(min(entry["size"], missing * info.piece_length()))
             else:
                 last = time.monotonic()
             cancel.wait(0.1)

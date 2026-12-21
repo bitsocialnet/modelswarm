@@ -56,11 +56,26 @@ modelswarm run https://huggingface.co/unsloth/SmolLM2-360M-Instruct-GGUF/blob/39
 
 - Replace `run` with `pull` and omit runtime and prompt options to download only. Paste a public model, revision, file or direct download URL. An existing local manifest takes priority over a matching `owner/model` ID. Use `./` for a local path or the full HTTPS URL for a model.
 - For repositories with GGUFs, the default choice is the single standalone GGUF or a unique Q4_K_M. If several choices remain, select one with `--file`. A supplied SHA-256 must match exactly one selected file before transfer. For a repository without GGUFs, `pull` selects supported data files, including safetensors, JSON and text. Use `--list` to review sizes and repeat `--file` to limit a download. Split GGUFs and companion files can be downloaded explicitly. Only standalone GGUFs with SHA-256 metadata can run.
-- The [public upstream client](ENDPOINT.md#resolution-integrity-and-policy) resolves a full commit, checks every file's digest, size and format, and excludes private, gated, executable, pickle and unknown files. This path uses HTTPS without account credentials or peers. It makes no claim of publisher authorship. `--allow-unsafe` applies to manifest pulls only.
+- The [public upstream client](ENDPOINT.md#resolution-integrity-and-policy) resolves a full commit, checks every file's digest, size and format, and excludes private, gated, executable, pickle and unknown files. By default this path uses only HTTPS and sends no account credentials. It makes no claim of publisher authorship. `--allow-unsafe` applies to manifest pulls only.
 - ModelSwarm looks for the requested SHA-256 in its own cache, the Hugging Face cache and known OpenFace, Ollama and LM Studio paths. It copies matching bytes into a private cache without a network download and checks the digest during the copy. Its snapshot uses hard links to the verified blobs. Treat the snapshots as read-only.
-- Use a full 40-character commit to recheck local bytes before any network lookup. Even on first use, the packaged catalogue pins sizes and hashes for selected GGUFs. With a matching file URL, filename or digest, the CLI can import a local copy while Hugging Face is unavailable. A missing file still requires a fresh public access check before download.
+- Use a full 40-character commit to recheck local bytes before any network lookup. Even on first use, the packaged catalogue pins sizes and hashes for selected GGUFs. With a matching file URL, filename or digest, the CLI can import a local copy while Hugging Face is unavailable. A missing file triggers a fresh public access check before download.
 - `--offline` forbids fetching. It uses a saved listing or, for a known full commit, the packaged subset. When the CLI uses this subset, `fit` and `pull` label it `"metadata": "bundled-subset"`. Branches and tags need an earlier saved listing for offline use. An unlisted file needs that listing too.
 - Interrupted transfers retain the incomplete file privately. ModelSwarm retries transient interruptions twice within the original deadline. Repeat the command to continue a paused transfer. Public Hub timeouts are in seconds per request or file, up to 3,600 (`run` defaults to 3,600 and `pull` to 300). A server ignoring the byte range restarts that file from zero. Completed files are verified before appearing in the snapshot.
+
+### Download from peers and HTTPS together
+
+Use `--swarm` on `pull` or `run` to opt in for one standalone GGUF with a [packaged archive match](../catalogue/README.md). Public discovery exposes your IP address and which archive you want. Peers can receive pieces at up to 2 MiB/s during the transfer. The command leaves no background seeder.
+
+```sh
+modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF \
+  --revision 391ed11137586e383b1be0fab9acf01d282c2e11 \
+  --file SmolLM2-360M-Instruct-Q4_K_M.gguf \
+  --swarm --sample planet-v1 --context 2048
+```
+
+The CLI checks local copies first. On a cache miss it checks the public Hub, retrieves matching OpenFace or Pirate Face metadata by HTTPS if needed, and validates both infohashes. It discards trackers and web seeds. BitTorrent and HTTPS fill missing pieces together. If a swarm stalls, the CLI tries another match or resumes HTTPS from the verified prefix. The whole file must pass SHA-256 before use.
+
+Save the full commit and filename. If the origin later disappears or cannot be reached, that pin allows a peer-only attempt even on a new machine. It still needs the archive metadata and an available peer. A branch name needs a live lookup. Access denials, private or gated metadata and mismatched file identities stop the transfer. For other public files omit `--swarm`. Use `--offline` separately for local files only.
 
 ## Run a signed release
 
