@@ -3,7 +3,7 @@
 These rules apply to `src/**`, the site for modelswarm.org. Follow the repo-root `AGENTS.md` first.
 
 - The home page leads with search, the signed Qwen release and file choices. Keep the logo and noun explanation on How it works. Keep roadmaps and engineering documentation off user-facing pages. Use hash links and preserve older .html deep links, including exact torrent hashes.
-- Show bundled data or verified replies from the Qwen discussion. Only present observed data as real. The signed Qwen release supports hardware run reports in its hub threads. Label planned features on other models accordingly.
+- Only present observed data as real. Distinguish local drafts, project measurements, attributed imports and verified replies. Qwen has a bundled public discussion. Other signed releases need a verified crosspost for public reports. Label planned features accordingly.
 - The site summarises the root design docs. Its words live in `data/content.ts` and in the section components under `sections/`; when a doc changes a claim the page repeats, change the page in the same commit, and never state anything the docs do not.
 - Colours and fonts come from the tokens at the top of `index.css`: an acid lime accent on graphite, Oxanium for headings, labels and the wordmark, Geist for body text, Red Hat Mono for data (hashes, keys, commands, versions, terminals). Follow the components and page rules in `../DESIGN.md`. The accent marks a verified piece everywhere, so do not use it for decoration. Derive tints with `color-mix()` from the tokens instead of adding literal colours.
 - Each component keeps its styles in a CSS module next to it. Section components go in `sections/`, shared pieces in `components/<name>/`.

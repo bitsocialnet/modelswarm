@@ -12,6 +12,14 @@ The three [SmolLM2 project runs](../../src/data/smollm2-runs.json) used the Mac 
 
 The default curated pages support local saves. An operator can [link a verified discussion](../../catalogue/README.md#connect-a-curated-file-to-a-signed-discussion) for each matching file. The release signer may be a mirror. Check the key when you want the original publisher.
 
+### Compare and replay measurements
+
+In **Run reports**, compare [the project trials](../run-evaluation.md) for one device and public sample. **Use settings** opens the matching file. Review the context and runtime options before starting. The sample check only looks for expected text. A file can run successfully and miss the check.
+
+Open the same file and choose **Compare reports from another device** to inspect a [local CLI report](../../cli/README.md#compare-a-local-measurement). The app accepts the original v0 reports and [v1 with settings or additional failure types](../../how-it-could-work.md#discussion-and-run-reports). Imported JSON has no verified author. The settings link excludes your private text.
+
+For a [portable release](../../cli/RELEASES.md#share-a-portable-release), open the matching `.modelswarm` file to verify the signature on this device. Compare the public key with the publisher’s own page. A badge can include the community and crosspost. Connecting verifies the discussion before a report can be published. Signing a bundle by itself creates no public thread.
+
 ## Share a result
 
 1. Run Qwen in the browser or a supported GGUF in the Mac app and choose to review the result. You can also choose **Add your run** and enter observations from another runtime.

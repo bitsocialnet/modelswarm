@@ -1,6 +1,6 @@
 # Finding repeat users for ModelSwarm
 
-Reviewed 12 December 2026. Use the first thirty days to test the following goals, then review on 11 January 2027. These are targets. The catalogue size, project tests and pull request activity are not evidence of adoption.
+Started 12 December 2026. Updated 21 December 2026. Use the first thirty days to test the following goals, then review on 11 January 2027. These are targets. The catalogue size, project tests and pull request activity are not evidence of adoption.
 
 ## The decision we want to improve
 
@@ -20,12 +20,27 @@ Our bet is that a reader chooses a file because of someone else's result, then c
 - Six repository revisions in the original Pirate Face preview overlapped with the OpenFace sample. All six used different torrent identities. One concrete match was the SmolLM2-135M safetensors pieces root. The Qwen GGUF also occurs in more than one swarm. Compare file hashes, preserve upstream credit, and keep the swarms distinct. See [source checks](reference/model-sources.md).
 - A speed table alone is easy to reproduce. Compare [existing local inference results](https://huggingface.co/datasets/llmspeed/llm-speed-benchmarks/blob/main/README.md). A more useful result names the exact bytes, settings, memory, failure or success, and someone who can answer follow-up questions.
 
+## Compare the same task
+
+The [local evaluation](run-evaluation.md) records two small three-client pilots, paired model runs and controlled failure tests. Project measurements count toward none of the adoption targets. Use them to choose realistic tasks and a reliable baseline.
+
+For a first-use study, rotate the order of the clients. Start with clean profiles on the same machine and network. Keep the repository revision, runtime, public task, output limit and success criterion fixed. Include a task where participants choose a file and a separate transfer test with one exact file. Record failed attempts and timeouts.
+
+| Question | Record with consent |
+| --- | --- |
+| How long to a useful answer? | Time from starting each installed client to the first complete correct answer. Time installation separately. Record the denominator, including anyone who stopped. |
+| Was the first choice suitable? | First file and context that loaded and met the task criterion, divided by everyone who attempted the choice. Record whether a report changed the decision. |
+| How much did the download waste? | Payload bytes fetched for rejected files and repeated byte ranges. Track separately any partial data that could still resume. Count uploads separately. |
+| Can the reader recover? | After the same interruption, with origin unavailable, then offline with a verified file. Record bytes fetched, peer availability, time to a verified answer and whether manual intervention was needed. |
+| Did they return? | A second action on another day using the rules below. |
+| Did the publisher link back? | With permission, confirm a voluntary working link on a publisher-controlled page. Check the release ID, bundle, file and discussion destination from a fresh profile. |
+
 ## First month
 
 | When | Work | Evidence to collect |
 | --- | --- | --- |
 | Days 1–3 | Observe five local-model users starting at the homepage with no instructions. Ask them to pick a file, run it and find the matching thread. | Record where they get stuck, time to first output and whether they can explain why the report applies. Fix the most common blocker first. |
-| Days 4–10 | Identify independent quantizers from active GGUF releases. Offer help setting up one signed profile and one real release. Ask permission to observe the first submission. | Look for publishers who link a page from their own model card, release notes or community. Record refusals and reasons. |
+| Days 4–10 | Identify independent quantizers from active GGUF releases. Offer help signing one real release and adding its badge to an existing model card. A public discussion can follow. Ask permission to observe the first submission. | Look for publishers who link a page from their own model card, release notes or community. Record refusals and reasons. |
 | Days 11–20 | Cover twenty useful models with variants chosen from actual requests. Ask for missing hardware, slow runs and failures. Check one report on a second mirror and repeat a run with the same settings. | Record how often reports change file choice. Separate Apple unified memory, discrete GPU, CPU and browser runs. Avoid averaging incompatible benchmarks. |
 | Days 21–30 | Revisit the first two groups. Ask what model they chose next and what changed as a result of feedback. Remove the main site from one test and retry the core flow. | Count completed second actions and publishers who voluntarily return. Decide where to invest next. |
 

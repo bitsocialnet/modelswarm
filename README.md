@@ -16,7 +16,7 @@
   <a href="#download-and-verify-qwen-from-the-command-line">CLI</a>
 </p>
 
-**Will this model run on my machine?** Check reports for the exact file you want before you download it. Get the weights from a BitTorrent swarm or a mirror, run them locally and share what worked.
+**Will this model run on my machine?** Compare results for the exact file, pick a quantization and context that fit your memory, then run it locally. Get the weights over HTTPS or from peers. Keep a private report or share it with the publisher.
 
 Publishers sign releases with their own Bitsocial keys. Anyone can host a catalogue, and different sites can show the same conversation.
 
@@ -26,18 +26,18 @@ Publishers sign releases with their own Bitsocial keys. Anyone can host a catalo
 
 [![Qwen running locally in Chrome answers “A large group of bees flying together is called a swarm.”](docs/readme/qwen.png)](https://modelswarm.org/#/release#try)
 
-**[Compare run reports](https://modelswarm.org/#/release#run-reports).** In two short project tests on an Apple M3 Max, Qwen generated **235 tokens/s** in llama.cpp and **34 tokens/s** in Chrome on one CPU thread. Both used the same file. Expand either row to see the test settings.
+**Choose a file in this build.** In **Find a fit**, enter your memory budget and context length to see one pick per model. For a different model, paste a public Hugging Face model or GGUF URL into search. Opening a live listing asks before contacting Hugging Face. Check the file size, license and runtime support before downloading.
+
+**Compare run reports.** Pick a machine and a sample under **Run reports**. Select **Use settings** to repeat a run. In our [96 project trials](docs/run-evaluation.md), every tested file answered a short planet question. Only four of ten files on the Mac returned the expected text for the longer inventory lookup. The fastest file missed it. Try the model on your own task too.
 
 [![Qwen Q4_K_M run reports with filters for hardware, app, peak memory and outcome. Both tests show “same file”.](docs/readme/run-reports.png)](https://modelswarm.org/#/release#run-reports)
 
-Save your own result privately or review it before publishing to Qwen's public Bitsocial thread. The page shows saved reports first. Choosing **Check live replies** connects to peers and network services that can see your IP address.
+Save your own result privately or review it before posting to a verified Bitsocial thread. The [Qwen reports](https://modelswarm.org/#/release#run-reports) include results from llama.cpp and a browser. **Ask author** prepares a public reply. Review it before sending. Choosing **Check live replies** connects to peers and network services that can see your IP address.
 
 <details>
 <summary>What does “same file” mean?</summary>
 
-A [run report](docs/reference/discussion.md) must match the file's SHA-256, BitTorrent pieces root and quantization. Hardware and performance are self-reported. Check the app, settings and prompt length before comparing numbers.
-
-Qwen and three [SmolLM2 variants](src/data/smollm2-runs.json) have project measurements. Each curated GGUF supports private reports and can use a [verified discussion](catalogue/README.md#connect-a-curated-file-to-a-signed-discussion).
+A [run report](docs/reference/discussion.md) must match the file's SHA-256, BitTorrent pieces root and quantization. Hardware and performance are self-reported. Compare the runtime version, settings and actual prompt length. The [external RTX 2080 measurement](docs/run-evaluation.md#inventory-results) matches a Qwen3.5 file by hash, size and format. It is labeled separately because the source did not include a pieces root.
 
 </details>
 
@@ -46,7 +46,7 @@ Qwen and three [SmolLM2 variants](src/data/smollm2-runs.json) have project measu
 <details>
 <summary>What's in the catalogue?</summary>
 
-The bundled catalogue includes one signed Qwen release, 53 single-file options from 20 curated OpenFace repositories and 104 imported Pirate Face torrent records. Some entries share a model family.
+The bundled catalogue includes one signed Qwen release, 53 single-file options from 20 curated OpenFace repositories and 104 imported Pirate Face torrent records. Some entries share a model family. **Find a fit** covers 214 pinned GGUFs across the same 21 repositories, including the 54 files with curated pages. The [dated HTTPS checks](catalogue/README.md#check-pinned-download-availability) cover file headers. Current full downloads and live peers may vary.
 
 Verified NostrFace listings point to the same 20 swarms and one additional Qwen torrent. [Source matching](docs/reference/model-sources.md) preserves upstream authorship, revision and distinct swarms.
 
@@ -54,29 +54,27 @@ Verified NostrFace listings point to the same 20 swarms and one additional Qwen 
 
 ## What You Can Do
 
-- **[Run offline on a Mac](desktop/README.md).** Build the Apple Silicon alpha from source to resume downloads and run models locally with llama.cpp. It bundles libtorrent for Qwen and uses HTTPS for the other curated GGUFs. Public installers are pending.
-- **[Seed models you already have](desktop/README.md#share-models-you-already-have).** The Mac app can share matching files from Hugging Face, LM Studio, Ollama and OpenAgents caches. Automatic sharing and capped preservation downloads are opt-in. Check the license before sharing.
-- **[Share a torrent](cli/interop/README.md).** Reuse an existing torrent to keep its peers together. For a new archive, pack a hybrid torrent that works with both BitTorrent v1 and v2 clients.
-- **[Sign a release](cli/RELEASES.md).** Publishing with the CLI currently requires a Bitsocial node you operate. Hubs can crosspost your signed release and moderate their own threads.
+- **[Run offline on a Mac](desktop/README.md).** Build the Apple Silicon alpha or [make a signed disk image](desktop/PACKAGING.md) locally. Choose **Detect my Mac** to read chip and memory on this device. **Download & run** checks the selected weights and runs llama.cpp. Reopen verified downloads under **On this Mac**. There is no public installer yet.
+- **[Use an installed runtime](cli/README.md#runtime-options).** Run a public GGUF with llama.cpp, Ollama or LM Studio. The CLI looks for existing files first. For a supported pin, `--swarm` lets peers help HTTPS and can recover a file when the origin is unavailable. Peers can see your IP address and receive pieces.
+- **[Seed models you already have](desktop/README.md#share-models-you-already-have).** The Mac app can share verified files from local caches. Automatic sharing and capped preservation downloads are opt-in. Check the license before sharing.
+- **[Share a torrent](cli/interop/README.md).** Reuse an existing torrent to keep its peers together. For a new archive, pack a hybrid torrent that works with BitTorrent v1 and v2 clients.
+- **[Sign a release](cli/RELEASES.md#share-a-portable-release).** Select **Sign a release** in the footer to prepare a local CLI command. Share the signed `.modelswarm` file, your public publisher ID and the **See hardware results** badge on your model card. Signing requires no account or running node. You can also [post to a community](cli/RELEASES.md#post-to-a-community-without-hosting-a-profile) through a compatible provider.
 
 ## Download and Verify Qwen From the Command Line
 
-The experimental CLI downloads Qwen2.5-0.5B-Instruct in Q4_K_M GGUF format (491 MB, Apache-2.0) from Hugging Face and verifies it against the [pinned manifest](public/demo/qwen-q4-k-m.json). You need Git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and at least 2 GB of free disk space. No account or RPC connection is required.
+The experimental CLI downloads Qwen2.5-0.5B-Instruct in Q4_K_M GGUF format (491 MB, Apache-2.0) from Hugging Face and verifies it against the [pinned manifest](public/demo/qwen-q4-k-m.json). From this checkout's root, use [uv](https://docs.astral.sh/uv/getting-started/installation/) with at least 2 GB of free disk space. No account or RPC connection is required.
 
 ```sh
-git clone https://github.com/bitsocialnet/modelswarm.git
-cd modelswarm
-uv venv --python 3.11 cli/.venv
-uv pip install --python cli/.venv/bin/python -e cli
+uv tool install --python 3.11 ./cli
 
-cli/.venv/bin/modelswarm pull public/demo/qwen-q4-k-m.json \
+modelswarm pull public/demo/qwen-q4-k-m.json \
   --manifest-sha256 3f68e711527da88dd2fac91b32b5bb22218f69590c46d3dfef41b17bd3ee8ac1 \
   --no-discovery --timeout 900
 ```
 
 The CLI draws each piece as it verifies it, then prints the `snapshot` directory containing the GGUF and its license. Redirecting stdout gives you a JSON result with a `snapshot` field. Rerun the same pull to resume an interrupted download.
 
-To verify a publisher's signature, [pull a signed release](cli/RELEASES.md#read-a-publisher-release) using its `pkc://` address. Source installation has been verified on Apple Silicon macOS. See the [CLI guide](cli/README.md) for cache controls and the [upstream Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) for model details.
+To verify a publisher's signature, [pull a signed release](cli/RELEASES.md#read-a-publisher-release) using its `pkc://` address. For a public model, try `modelswarm fit unsloth/SmolLM2-360M-Instruct-GGUF --detect`. With `llama-completion` installed, `modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF --fit auto --sample planet-v1` chooses a file, verifies it and checks the answer. We tested the local wheel on Apple Silicon macOS and an ARM64 Linux guest. See the [CLI guide](cli/README.md) for cache controls and the [upstream Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) for model details.
 
 ## Run Your Own Catalogue
 
@@ -112,15 +110,15 @@ ModelSwarm is software, like a BitTorrent client. Whether you may share a partic
 
 ### What if nobody is seeding a model?
 
-`modelswarm pull` falls back to the HTTP mirrors listed in the release, Hugging Face included, and checks every piece the same way. If a file has no seeders and no working mirror, it is unavailable until someone who has it seeds it again. The release and its discussion stay, so anyone can check that a re-seeded file is the original.
+Try a working HTTPS mirror or import a verified local copy. A supported `--swarm` download can also use the same file from matching torrents. If no source has the missing bytes, a new download has to wait. Keep the signed release so you can check the file when a source returns.
 
 ### Can a model be taken down?
 
-Not across the network. A release is a signed post in its publisher's own profile, and its files are held by whoever seeds them. A hub can remove a release from its own board, but not from the publisher's profile or from other hubs. This website is one way in, and anyone can run another catalogue over the same data.
+A host can remove a file and a community can remove a post. Other copies, including a publisher's signed bundle, can survive independently. Keeping the weights available requires someone to retain and serve them.
 
 ### Why not just use Hugging Face?
 
-Use it: ModelSwarm can download from it. But one company holds the files, the list of what exists and the discussion, and it can remove a model or be made to. Hugging Face restricted [GPT-4chan](https://thegradient.pub/gpt-4chan-lessons/) in 2022, and a [DMCA notice from Meta](https://github.com/github/dmca/blob/master/2023/03/2023-03-21-meta.md) had GitHub take down repositories for downloading the leaked LLaMA weights in 2023. In September 2026 Nvidia [agreed to buy Hugging Face](https://techcrunch.com/2026/09/03/nvidia-confirms-it-will-buy-hugging-face-for-12-9-billion/). In ModelSwarm, Hugging Face is one mirror among many.
+You can keep hosting on Hugging Face and paste its URLs into ModelSwarm. A signed release gives readers a way to verify the same bytes from another source. Availability matters when the upstream repository changes or becomes restricted. Hugging Face restricted [GPT-4chan](https://thegradient.pub/gpt-4chan-lessons/) in 2022, and a [DMCA notice from Meta](https://github.com/github/dmca/blob/master/2023/03/2023-03-21-meta.md) had GitHub take down repositories for downloading the leaked LLaMA weights in 2023. In September 2026 Nvidia [agreed to buy Hugging Face](https://techcrunch.com/2026/09/03/nvidia-confirms-it-will-buy-hugging-face-for-12-9-billion/). Availability still depends on who holds a copy of each file.
 
 ### How does ModelSwarm compare with other catalogues?
 
@@ -134,7 +132,7 @@ A signature connects a release to a key. A checksum tells you whether bytes matc
 
 ### Does it work with my tools?
 
-Today the CLI runs a local endpoint for the Hugging Face Python library: set `HF_ENDPOINT` and download as usual (see the [endpoint guide](cli/ENDPOINT.md)). The Mac alpha can share matching files from local caches. Direct hand-off to another app is planned. GGUF files you download can already be loaded into those tools by hand.
+Set `HF_ENDPOINT` to use the [local endpoint](cli/ENDPOINT.md) with the Hugging Face Python library. For a standalone GGUF, **Run in another app** prepares a `modelswarm run` command pinned to the selected file. [Runtime setup and supported settings](cli/README.md#runtime-options) vary by app.
 
 ### Does it run models for me?
 
@@ -142,12 +140,12 @@ Qwen runs in the browser. The Mac alpha also runs supported GGUF files locally. 
 
 ### Is it a blockchain?
 
-No. Releases and discussion are signed [Bitsocial](https://bitsocial.net) posts, and the files are torrents.
+No. Publishers and commenters sign [Bitsocial](https://bitsocial.net) records. Files can travel over HTTPS or BitTorrent.
 
 ## Learn More
 
 - [Product and adoption plan](docs/pmf-plan.md)
-
+- [Model results, client comparisons and recovery tests](docs/run-evaluation.md)
 - [how-it-could-work.md](how-it-could-work.md): why ModelSwarm exists, how it compares with other projects, how downloads are verified, safety defaults, hubs, the mirror hub, run reports, sponsor links and the local Hugging Face endpoint
 - [roadmap.md](roadmap.md): what gets built next, in order
 - [open-questions.md](open-questions.md): design decisions not yet made

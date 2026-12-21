@@ -12,13 +12,13 @@ type Point = { title: string; body: string; today: boolean };
 // now from what the roadmap still has to build, so the pitch never runs ahead of the software.
 const POINTS: Point[] = [
   {
-    title: 'Nobody can delist it',
-    body: 'A release is a signed post in your own Bitsocial profile. No hub, indexer or company can remove it from there, and anyone can list it.',
+    title: 'Keep your release portable',
+    body: 'Share a small .modelswarm file next to the weights you already host. Anyone with a copy can verify it offline.',
     today: true,
   },
   {
     title: 'Proof it’s yours',
-    body: 'Your key signs every release, so people can tell your files from a re-upload, and the CLI checks each piece against your signature as it downloads.',
+    body: 'Sign the file hashes with your own key. Share your publisher ID on a page you control so readers can check who signed the release.',
     today: true,
   },
   {
@@ -28,7 +28,7 @@ const POINTS: Point[] = [
   },
   {
     title: 'Publish from your machine',
-    body: 'The CLI signs a release with your key and publishes it to your profile. For now it needs a Bitsocial node running on your machine.',
+    body: 'Signing needs no running node. Use a compatible provider to post to a community or host a Bitsocial profile.',
     today: true,
   },
 ];
@@ -42,10 +42,8 @@ export function Authors() {
     <section className={styles.authors} aria-labelledby='authors-title'>
       <div className={`wrap ${styles.grid}`}>
         <div className={styles.copy}>
-          <h2 id='authors-title'>Release your models where nobody can delist them</h2>
-          <p className={styles.lede}>
-            Make ModelSwarm your official release channel. Your releases live in your own profile, signed with your key, and the people using them gather around each one.
-          </p>
+          <h2 id='authors-title'>Get feedback on the files you publish</h2>
+          <p className={styles.lede}>Add a hardware results badge to your model card so readers can compare runs and share their settings.</p>
           <ul className={styles.points}>
             {POINTS.map((point) => (
               <li key={point.title}>
@@ -58,8 +56,8 @@ export function Authors() {
             ))}
           </ul>
           <div className={styles.actions}>
-            <a className='button button-primary' href={doc('cli/RELEASES.md#create-and-publish')}>
-              Publishing guide
+            <a className='button button-primary' href='#/hub#publish'>
+              Sign a release
             </a>
             <a className='link-arrow' href={doc('roadmap.md')}>
               Roadmap
