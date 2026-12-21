@@ -85,7 +85,7 @@ async function openClient() {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  await win.loadURL(documentUrl + '#/release');
+  await win.loadURL(documentUrl + '#/');
 }
 
 if (app.requestSingleInstanceLock()) {

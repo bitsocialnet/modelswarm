@@ -117,6 +117,9 @@
   font-size: 0.9375rem;
 }
 
+.submit svg {
+  display: none;
+}
 @media (max-width: 40rem) {
   .search[data-size='large'] input {
     font-size: 1rem;
@@ -128,5 +131,26 @@
 
   .submit {
     padding: 0 1rem;
+  }
+}
+@media (max-width: 26rem) {
+  .search[data-size='large'] .icon {
+    display: none;
+  }
+  .search[data-size='large'] input {
+    padding: 0 0 0 0.375rem;
+    min-width: 0;
+  }
+}
+@media (max-width: 23rem) {
+  .submit {
+    padding: 0;
+    min-width: 3rem;
+  }
+  .submit svg {
+    display: block;
+  }
+  .submit span {
+    display: none;
   }
 }

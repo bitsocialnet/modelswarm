@@ -13,7 +13,7 @@ type ModelSearchProps = {
 
 // Searching opens the catalogue with the query. The site's CSP forbids form submission, so navigation happens in script.
 // Render one per page: each instance claims the "/" shortcut.
-export function ModelSearch({ id, size = 'small', placeholder = 'Search or paste a Hugging Face URL', className }: ModelSearchProps) {
+export function ModelSearch({ id, size = 'small', placeholder = 'Model or Hugging Face URL', className }: ModelSearchProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   // "/" focuses the search from anywhere except another text field.
@@ -48,8 +48,9 @@ export function ModelSearch({ id, size = 'small', placeholder = 'Search or paste
           /
         </kbd>
         {size === 'large' && (
-          <button type='submit' className={`button button-primary ${styles.submit}`}>
-            Search
+          <button type='submit' className={`button button-primary ${styles.submit}`} aria-label='Search'>
+            <span>Search</span>
+            <SearchIcon size={18} />
           </button>
         )}
       </form>
