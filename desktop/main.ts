@@ -43,6 +43,10 @@ async function openClient() {
     },
     (file) => shell.showItemInFolder(file),
   );
+  ipcMain.handle('models:available', (event, saved: unknown) => {
+    if (!allowed(event)) throw new Error('Open ModelSwarm first.');
+    return runner.available(saved);
+  });
   ipcMain.handle('models:hardware', (event) => {
     if (!allowed(event)) throw new Error('Open ModelSwarm first.');
     return { chip: cpus()[0]?.model || 'Apple Silicon', gib: Math.round(totalmem() / 2 ** 30) };

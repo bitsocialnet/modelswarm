@@ -2,6 +2,7 @@ import { sameTarget } from './target.mjs';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { existsSync, realpathSync, statSync } from 'node:fs';
+import { lstat, readFile, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { CacheActivity, CacheMatch, CacheSelection, DesktopAction, DesktopState, RunMetrics, RunSettings, RunVerdict } from './api';
@@ -43,6 +44,41 @@ export class Runner {
     this.native = native;
     this.cache = cache;
     this.update = update;
+  }
+
+  // Only check named payloads inside this app. The renderer cannot supply a
+  // path. A matching size is a shortcut to setup, never permission to run.
+  async available(saved: unknown): Promise<Record<string, number>> {
+    const digest = /^[0-9a-f]{64}$/;
+    if (!Array.isArray(saved) || saved.length > 64 || saved.some((id) => typeof id !== 'string' || !digest.test(id))) throw new Error('Invalid saved files');
+    type Weight = { sha256: string; path: string; bytes: number };
+    const { demo, entries }: { demo: Weight; entries: { files: Weight[] }[] } = JSON.parse(await readFile(join(this.native, 'openface.json'), 'utf8'));
+    const expected = new Map([demo, ...entries.flatMap(({ files }) => files)].map((file) => [file.sha256, file]));
+    const present: Record<string, number> = {};
+    try {
+      if (!(await lstat(this.cache)).isDirectory() || (await realpath(this.cache)) !== this.cache) return present;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return present;
+      throw error;
+    }
+    await Promise.all(
+      [...new Set([...expected.keys(), ...saved])].map(async (id) => {
+        const file = expected.get(id);
+        const name = file?.path ?? 'weights.gguf';
+        if (!digest.test(id) || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.gguf$/i.test(name)) return;
+        const folder = join(this.cache, id);
+        const payload = join(folder, 'payload');
+        const path = join(payload, name);
+        try {
+          if (!(await lstat(folder)).isDirectory() || !(await lstat(payload)).isDirectory()) return;
+          const info = await lstat(path);
+          if (info.isFile() && info.nlink === 1 && info.size > 0 && (!file || info.size === file.bytes) && (await realpath(path)) === path) present[id] = info.size;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+      }),
+    );
+    return present;
   }
 
   subscribe() {

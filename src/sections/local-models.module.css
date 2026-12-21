@@ -1,0 +1,48 @@
+.library {
+  padding-bottom: 2.75rem;
+  font-size: 0.85rem;
+}
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.2rem;
+  margin-bottom: 0.75rem;
+}
+.header h2 {
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+.library p,
+.library li span:nth-child(2) {
+  color: var(--dim);
+}
+.header a {
+  margin-left: auto;
+}
+.library ul {
+  list-style: none;
+  padding: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.library li a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 1rem;
+  border-top: 1px solid var(--rule);
+  padding: 0.8rem 0.4rem;
+  text-decoration: none;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.library li a:hover {
+  background: var(--panel);
+}
+.library li a:hover span:first-child {
+  text-decoration: underline;
+}
+.library button {
+  margin-top: 1rem;
+}

@@ -63,6 +63,9 @@ try {
   await page.getByRole('heading', { name: 'Find a model for this Mac' }).waitFor();
   assert.equal(await page.evaluate(() => location.hash), '#/');
   assert.deepEqual(await client.evaluate(() => [...globalThis.remoteOrigins]), []);
+  const local = page.getByRole('region', { name: 'On this Mac' });
+  await local.getByRole('link', { name: new RegExp(weights.path) }).waitFor();
+  if (process.env.SMOLLM_FILE) await local.getByText(smol.files[0].path).waitFor();
   await page.screenshot({ path: 'build/home-smoke.png' });
   await page.getByRole('button', { name: 'Detect my Mac' }).click();
   const capacity = page.getByRole('spinbutton', { name: 'Total GiB' });
@@ -73,7 +76,8 @@ try {
   await page.locator('main tbody tr').first().waitFor();
   await page.getByRole('banner').getByRole('link', { name: 'ModelSwarm home' }).click();
   await page.getByRole('link', { name: 'Find models for this Mac' }).waitFor();
-  await page.getByRole('link', { name: 'Try Qwen' }).click();
+  await page.getByRole('link', { name: 'Try Qwen' }).waitFor();
+  await local.getByRole('link', { name: new RegExp(weights.path) }).click();
   await page.locator('#run-reports').waitFor();
   await page.waitForFunction(() => Number(document.querySelector('#setup input[type=number]')?.value) > 0);
   assert.equal(Number(await capacity.inputValue()), detected);

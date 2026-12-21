@@ -230,6 +230,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
             {kept ? 'Remove saved link' : 'Save file link for offline use'}
           </button>
         )}
+        {isDesktop() && !bundle && !match && !kept && <p>Save this link to reopen the download from “On this Mac” after you quit.</p>}
         {!isDesktop() && (
           <FileCheck
             key={page}

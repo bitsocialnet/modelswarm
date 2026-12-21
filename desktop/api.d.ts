@@ -72,6 +72,7 @@ export type DesktopAction =
   | { action: 'seed'; enabled: boolean };
 
 export type ModelSwarmDesktop = {
+  available: (saved: string[]) => Promise<Record<string, number>>;
   hardware: () => Promise<{ chip: string; gib: number }>;
   send: (action: DesktopAction) => void;
   subscribe: (callback: (state: DesktopState) => void) => () => void;

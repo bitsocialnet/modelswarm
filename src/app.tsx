@@ -5,7 +5,9 @@ import { Hero } from './sections/hero';
 import { Shelf } from './sections/shelf';
 import { Footer } from './sections/footer';
 import { RouteBones } from './components/bones/route-bones';
+import { isDesktop } from './lib/desktop';
 
+const LocalModels = lazy(() => import('./sections/local-models'));
 const Runs = lazy(() => import('./runs'));
 const Hub = lazy(() => import('./hub'));
 const Catalogue = lazy(() => import('./catalogue'));
@@ -20,6 +22,11 @@ function Home() {
       <Topbar search={false} />
       <main id='main'>
         <Hero />
+        {isDesktop() && window.modelSwarmDesktop?.available && (
+          <Suspense fallback={null}>
+            <LocalModels />
+          </Suspense>
+        )}
         <Shelf />
       </main>
       <Footer />
