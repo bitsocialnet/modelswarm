@@ -145,6 +145,19 @@ class FitTests(unittest.TestCase):
         self.assertTrue(plan["rough"])
         self.assertEqual(plan["kv_gib"], 0.5 * 34 / 64)
 
+    def test_probe_matches_repo_case_but_preserves_filename_and_revision(self):
+        model = qwen()
+        item = next(iter(model.files.values()))
+        alias = UpstreamModel(model.repo.swapcase(), model.commit, model.files)
+        def plan(source, file):
+            return fit.recommend(source, [file], fit.memory("gpu:64"), 65536, "f16")[1]
+
+        self.assertEqual(plan(alias, item)["context"], 32768)
+        self.assertFalse(plan(alias, item)["rough"])
+        renamed = UpstreamFile(item.path.swapcase(), item.size, item.digest, item.algorithm)
+        self.assertTrue(plan(alias, renamed)["rough"])
+        self.assertTrue(plan(UpstreamModel(alias.repo, COMMIT, alias.files), item)["rough"])
+
     def test_context_wins_over_variant_and_automatic_reduction_is_explicit(self):
         large = UpstreamFile(Q4, int(0.8 * fit.GIB), "a" * 64, "sha256")
         small = UpstreamFile(F16, int(0.7 * fit.GIB), "b" * 64, "sha256")

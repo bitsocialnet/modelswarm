@@ -94,19 +94,20 @@ def memory(spec, *, cpu_only=False):
 def recommend(model, files, capacity, context, cache_type, *, pinned=False, available=None):
     """Prefer keeping context, then the largest standard quantization that fits.
 
-    Mirrors src/lib/model-fit.ts. A probe belongs to one exact URL and SHA-256.
+    Mirrors src/lib/model-fit.ts. Only the repository id is case-insensitive.
     """
     gib = capacity["gib"]
     reserve = max(0.5, 0.05 * gib) if capacity["kind"] == "gpu" else max(2, 0.2 * gib)
     budget = gib - reserve
     records = json.loads(Path(__file__).with_name("delivery.json").read_text(encoding="utf-8"))
-    probes = {(r["url"], r["sha256"]): r for r in records}
     base = f"https://huggingface.co/{model.repo}/resolve/{model.commit}/"
+    probes = {(r["url"][len(base):], r["sha256"]): r for r in records
+              if r["url"][:len(base)].lower() == base.lower()}
     ordered = sorted(files, key=lambda item: (bool(STANDARD.search(item.path)), item.size), reverse=True)
     missing = False
     for length in [context] + [c for c in reversed(CONTEXTS) if c < context]:
         for file in ordered:
-            probe = probes.get((base + file.path, file.digest), {})
+            probe = probes.get((file.path, file.digest), {})
             maximum = probe.get("maxContext")
             if maximum and length > maximum:
                 continue
