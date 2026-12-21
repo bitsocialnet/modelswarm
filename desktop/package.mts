@@ -124,7 +124,7 @@ try {
   }
   const dir = join(app, 'app');
   mkdirSync(dir);
-  for (const file of ['main', 'preload', 'policy', 'runner', 'target']) cpSync(`build/app/${file}.js`, join(dir, file + '.js'));
+  for (const file of ['main.js', 'preload.js', 'policy.js', 'runner.js', 'target.mjs']) cpSync(join('build/app', file), join(dir, file));
   cpSync(site, join(dir, 'site'), { recursive: true });
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'ModelSwarm', main: 'main.js', version, private: true }));
   const [output] = await packager({

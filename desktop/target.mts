@@ -1,4 +1,4 @@
-import type { HubTarget } from './api';
+import type { HubTarget } from './api.js';
 
 export function sameTarget(left?: HubTarget, right?: HubTarget) {
   return left?.repo === right?.repo && left?.revision === right?.revision && left?.path === right?.path && left?.bytes === right?.bytes;

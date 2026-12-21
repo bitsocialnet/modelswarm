@@ -1,4 +1,4 @@
-import { sameTarget } from './target';
+import { sameTarget } from './target.mjs';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { existsSync, realpathSync, statSync } from 'node:fs';

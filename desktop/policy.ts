@@ -1,4 +1,4 @@
-import { runnablePath, validRepo } from './target';
+import { runnablePath, validRepo } from './target.mjs';
 import type { DesktopAction } from './api';
 
 // Only this origin can use native capabilities. Resources use the same origin

@@ -1,4 +1,4 @@
-import { sameTarget } from '../../desktop/target';
+import { sameTarget } from '../../desktop/target.mts';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { DesktopState, ModelSwarmDesktop, HubTarget } from '../../desktop/api';
 
