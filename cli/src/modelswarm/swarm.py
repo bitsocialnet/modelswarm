@@ -9,7 +9,55 @@ import time
 import libtorrent as lt
 
 from .engine import InterruptedDownload, MIB, public_source_filter, session_settings
+from .manifest import MAX_MANIFEST_BYTES
 from .upstream import PublicHub, UpstreamError
+
+
+def _session(peer):
+    settings = session_settings(peer is None, 0)
+    session = lt.session({**settings, "upload_rate_limit": 2 * MIB, "max_metadata_size": MAX_MANIFEST_BYTES})
+    if peer is None:
+        session.set_ip_filter(public_source_filter())
+    return session
+
+
+def fetch_metadata(pin, staging, cancel, deadline, *, peer=None):
+    """Ask a pinned hybrid swarm for its info dictionary only. No payload files."""
+    if cancel.is_set():
+        raise InterruptedDownload("Transfer cancelled")
+    if time.monotonic() >= deadline:
+        raise TimeoutError("Swarm metadata unavailable")
+    params = lt.add_torrent_params()
+    params.info_hashes = lt.info_hash_t(lt.sha1_hash(bytes.fromhex(pin["v1"])),
+                                        lt.sha256_hash(bytes.fromhex(pin["v2"])))
+    params.save_path = str(staging)
+    # stop_when_ready pauses before a magnet gets metadata. Keep every file
+    # deselected and upload mode locked on without automatic management.
+    params.flags &= ~(lt.torrent_flags.auto_managed | lt.torrent_flags.paused)
+    params.flags |= (lt.torrent_flags.default_dont_download | lt.torrent_flags.upload_mode
+                     | lt.torrent_flags.disable_lsd | lt.torrent_flags.disable_pex
+                     | lt.torrent_flags.override_trackers | lt.torrent_flags.override_web_seeds)
+    session = _session(peer)
+    handle = session.add_torrent(params)
+    try:
+        if peer:
+            handle.connect_peer(peer)
+        while not cancel.is_set():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Swarm metadata unavailable")
+            status = handle.status()
+            if status.errc.value():
+                raise RuntimeError("Swarm metadata transfer failed")
+            if status.has_metadata:
+                # Preserve the exact bencoded bytes for the caller's check of
+                # both pinned identities and the complete hybrid file layout.
+                return b"d4:info" + handle.torrent_file().info_section() + b"e"
+            cancel.wait(min(0.1, remaining))
+        raise InterruptedDownload("Transfer cancelled")
+    finally:
+        session.pause()
+        session.remove_torrent(handle)
 
 
 def upload_params(raw, files, staging, archive):
@@ -116,10 +164,7 @@ def receive(entry, path, archive, raw, cancel, emit, *, peer=None, stall=30, cli
     total = math.ceil(entry["size"] / info.piece_length())
     if info.piece_length() > 64 * MIB or not total:
         raise ValueError("Unexpected piece length")
-    settings = session_settings(peer is None, 0)
-    session = lt.session({**settings, "upload_rate_limit": 2 * MIB})
-    if peer is None:
-        session.set_ip_filter(public_source_filter())
+    session = _session(peer)
     stop = threading.Event()
     handle = session.add_torrent(params)
     http = None

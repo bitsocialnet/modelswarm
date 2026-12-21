@@ -55,22 +55,61 @@ def _archive(hub, pin, deadline, archives=None):
         with _open_regular(path, single_link=True) as source:
             raw = source.read(MAX_MANIFEST_BYTES + 1)
     except FileNotFoundError:
-        pass
+        raw = None
     else:
         try:
             return checked_metadata(raw, pin)
         except ValueError:
             # Refresh invalid content once. Never replace an unsafe path.
             pass
-    with hub._response(url, min(deadline, time.monotonic() + 10)) as response:
-        if (hub._content_length(response) or 0) > MAX_MANIFEST_BYTES:
-            raise ValueError("Oversized swarm metadata")
-        clean = checked_metadata(response.read(MAX_MANIFEST_BYTES + 1), pin)
-    with TemporaryDirectory(dir=cache) as directory:
+    try:
+        with hub._response(url, min(deadline, time.monotonic() + 10)) as response:
+            if (hub._content_length(response) or 0) > MAX_MANIFEST_BYTES:
+                raise ValueError("Oversized swarm metadata")
+            clean = checked_metadata(response.read(MAX_MANIFEST_BYTES + 1), pin)
+    except OriginUnavailable:
+        if raw is not None:
+            raise ValueError("Could not refresh invalid swarm metadata")
+        return None
+    _save(path, clean)
+    return clean
+
+
+def _save(path, clean):
+    with TemporaryDirectory(dir=path.parent) as directory:
         temp = Path(directory) / "verified.torrent"
         temp.write_bytes(clean)
         os.replace(temp, path)
-    return clean
+
+
+def _candidates(hub, pins, deadline, archives, origin_missing, emit):
+    # Try available archives first. Only an outage of both HTTPS sources
+    # on a fresh CLI install should spend time looking up magnet metadata.
+    missing = []
+    for index, pin in enumerate(pins):
+        hub._remaining(deadline)
+        try:
+            raw = _archive(hub, pin, deadline, archives)
+        except (ValueError, UpstreamError):
+            continue
+        if raw is not None:
+            yield pin, raw, len(pins) - index + len(missing)
+        elif origin_missing and archives is None:
+            missing.append(pin)
+
+    for index, pin in enumerate(missing):
+        left = len(missing) - index
+        budget = min(15, hub._remaining(deadline) / (2 * left))
+        emit("hub_source", source=f"Requesting {pin['source']} metadata from peers · peers can see your IP")
+        cache = ensure_directory(hub.cache / "torrents")
+        try:
+            with TemporaryDirectory(dir=cache) as stage:
+                raw = swarm.fetch_metadata(pin, stage, hub.cancel, time.monotonic() + budget)
+            clean = checked_metadata(raw, pin)
+        except (ValueError, RuntimeError, TimeoutError):
+            continue
+        _save(cache / (pin["v2"] + ".torrent"), clean)
+        yield pin, clean, left
 
 
 def pin_for(pins, file):
@@ -102,15 +141,10 @@ def receiver(hub, model, file, check_access, emit, progress, *, archives=None, s
                 progress(completed, total)
 
         prefix = None
-        for index, archive in enumerate(pin["swarms"]):
-            hub._remaining(deadline)
-            try:
-                raw = _archive(hub, archive, deadline, archives)
-            except (ValueError, UpstreamError):
-                continue
+        for archive, raw, left in _candidates(hub, pin["swarms"], deadline, archives, url is None, emit):
             sources = "BitTorrent + HTTPS" if url else "BitTorrent only (origin unavailable)"
             emit("hub_source", source=f"{sources} · {archive['source']} · peers can see your IP and receive pieces")
-            budget = hub._remaining(deadline) / (len(pin["swarms"]) - index + bool(url))
+            budget = hub._remaining(deadline) / (left + bool(url))
             try:
                 swarm.receive(entry, path, archive["v2"], raw, hub.cancel, event, deadline=deadline,
                               client=hub, stall=min(30, budget), stop_with_parent=stop_with_parent)

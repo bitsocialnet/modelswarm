@@ -76,7 +76,7 @@ modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF \
 
 The CLI checks local copies first. On a cache miss it checks the public Hub, retrieves matching OpenFace or Pirate Face metadata by HTTPS if needed, and validates both infohashes. It discards trackers and web seeds. BitTorrent and HTTPS fill missing pieces together. If a swarm stalls, the CLI tries another match or resumes HTTPS from the verified prefix. The whole file must pass SHA-256 before use.
 
-Save the full commit and filename. If the origin later disappears or cannot be reached, that pin allows a peer-only attempt even on a new machine. It still needs the archive metadata and an available peer. A branch name needs a live lookup. Access denials, private or gated metadata and mismatched file identities stop the transfer. For other public files omit `--swarm`. Use `--offline` separately for local files only.
+Save the full commit and filename. If the origin later disappears or cannot be reached, that pin allows a peer-only attempt even on a new machine. If the torrent is also missing locally and its HTTPS host is down, the CLI can request the metadata from peers. It checks both pinned infohashes and the file layout before requesting any model pieces. Recovery still needs a reachable peer with the missing data. A branch name needs a live lookup. Access denials, private or gated metadata and mismatched file identities stop the transfer. For other public files omit `--swarm`. Use `--offline` separately for local files only.
 
 ## Run a signed release
 

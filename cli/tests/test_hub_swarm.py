@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import patch
@@ -14,8 +15,8 @@ import libtorrent as lt
 
 from modelswarm import fit, packing, swarm
 from modelswarm.cli import main
-from modelswarm.engine import session_settings
-from modelswarm.upstream import OriginUnavailable, PublicHub, UpstreamFile
+from modelswarm.engine import InterruptedDownload, session_settings
+from modelswarm.upstream import OriginUnavailable, PublicHub, UpstreamError, UpstreamFile
 from test_hub import GGUF
 from test_upstream import public_hub_fixture
 
@@ -57,6 +58,12 @@ class HubSwarmTests(unittest.TestCase):
         self.peer = ("127.0.0.1", 1)
         self.attempts = []
         receive = swarm.receive
+        metadata = swarm.fetch_metadata
+
+        def metadata_only(*args):
+            return metadata(*args, peer=self.peer)
+
+        self.metadata = self.enterContext(patch.object(swarm, "fetch_metadata", side_effect=metadata_only))
 
         def loopback(entry, path, archive, raw, cancel, emit, **options):
             self.attempts.append(archive)
@@ -150,9 +157,9 @@ class HubSwarmTests(unittest.TestCase):
         self.assertEqual(self.state.requests, [])
         self.receiver.assert_called_once()
 
-    def test_fresh_profile_uses_a_pinned_peer_if_origin_disappears(self):
-        self.state.metadata_status = 404
+    def start_peer(self):
         session = lt.session(session_settings(False, 0))
+        self.addCleanup(session.pause)
         params = lt.add_torrent_params()
         params.ti = lt.torrent_info(self.raw)
         params.save_path = str(self.root)
@@ -162,10 +169,100 @@ class HubSwarmTests(unittest.TestCase):
             time.sleep(0.05)
         self.assertTrue(seed.status().is_seeding)
         self.peer = ("127.0.0.1", session.listen_port())
+        return seed
+
+    def test_fresh_profile_uses_a_pinned_peer_if_origin_disappears(self):
+        self.state.metadata_status = 404
+        self.start_peer()
         self.assert_download(self.command("pull", self.target, "--swarm"))
         self.assertEqual(self.attempts, [self.pin["v2"]])
         self.assertFalse(any("/resolve/" in req["path"] for req in self.state.requests))
         self.assertIn("BitTorrent", self.messages)
+
+    def test_peer_alone_supplies_checked_metadata_and_file_after_both_sites_disappear(self):
+        self.state.metadata_status = 404
+        self.torrent.unlink()
+        seed = self.start_peer()
+        self.assert_download(self.command("pull", self.target, "--swarm"))
+        self.assertEqual(len(self.lookups), 1)
+        self.assertEqual(lt.bdecode(self.torrent.read_bytes()), {b"info": lt.bdecode(self.raw)[b"info"]})
+        self.assertEqual(self.attempts, [self.pin["v2"]])
+        self.metadata.assert_called_once()
+        self.assertGreater(seed.status().total_payload_upload, 0)
+        self.assertFalse(any("/resolve/" in req["path"] for req in self.state.requests))
+        self.assertIn("metadata from peers", self.messages)
+
+    def test_peer_metadata_never_selects_payloads_and_checks_both_identities(self):
+        self.state.metadata_status = 503
+        self.torrent.unlink()
+        seed = self.start_peer()
+        original = self.metadata.side_effect
+        valid = self.pin.copy()
+        self.pin["v1"] = "0" * 40
+
+        # Simulate metadata for the wrong pin independently of the library's magnet check.
+        def verify(_, stage, cancel, deadline):
+            data = original(valid, stage, cancel, deadline)
+            self.assertEqual(seed.status().total_payload_upload, 0)
+            self.assertEqual(list(Path(stage).iterdir()), [])
+            return data
+
+        self.metadata.side_effect = verify
+        self.command("pull", self.target, "--swarm", expected=1)
+        self.metadata.assert_called_once()
+        self.receiver.assert_not_called()
+        self.assertFalse(self.torrent.exists())
+
+    def test_healthy_origin_does_not_wait_for_magnet_lookup(self):
+        self.torrent.unlink()
+        self.assert_download(self.command("pull", self.target, "--swarm"))
+        self.assertIn("HTTPS fallback", self.messages)
+        self.metadata.assert_not_called()
+
+    def test_cached_peer_metadata_works_with_https_when_the_origin_returns(self):
+        self.torrent.write_bytes(lt.bencode({b"info": lt.bdecode(self.raw)[b"info"]}))
+        self.assert_download(self.command("pull", self.target, "--swarm"))
+        self.assertEqual(self.lookups, [])
+        self.assertNotIn("HTTPS fallback", self.messages)
+        self.metadata.assert_not_called()
+
+    def test_available_second_archive_precedes_peer_metadata_requests(self):
+        self.record["swarms"].insert(0, {**self.pin, "v2": "c" * 64})
+        self.state.metadata_status = 404
+        self.start_peer()
+        self.assert_download(self.command("pull", self.target, "--swarm"))
+        self.assertEqual(self.attempts, [self.pin["v2"]])
+        self.metadata.assert_not_called()
+
+    def test_no_magnet_on_access_denial_or_invalid_archive_response(self):
+        self.torrent.unlink()
+        self.state.metadata_status = 404
+        for error in (UpstreamError(403, "forbidden"), UpstreamError(429, "slow down"), ValueError("invalid")):
+            with self.subTest(error=error), patch("modelswarm.peer_delivery._archive", side_effect=error):
+                self.command("pull", self.target, "--swarm", expected=1)
+        self.metadata.assert_not_called()
+        self.receiver.assert_not_called()
+
+    def test_metadata_cancel_and_deadline_leave_no_files_or_payload_session(self):
+        original = self.metadata.side_effect
+        cancel = threading.Event()
+
+        def interrupt(pin, stage, event, deadline):
+            self.assertLessEqual(deadline, time.monotonic() + 15)
+            return original(pin, stage, event, min(deadline, time.monotonic() + 0.1))
+
+        start = time.monotonic()
+        self.metadata.side_effect = interrupt
+        self.torrent.unlink()
+        self.state.metadata_status = 404
+        self.command("pull", self.target, "--swarm", expected=1)
+        cancel.set()
+        with self.assertRaises(InterruptedDownload):
+            original(self.pin, self.torrent.parent, cancel, time.monotonic() + 3)
+        self.assertLess(time.monotonic() - start, 4)
+        self.metadata.assert_called_once()
+        self.receiver.assert_not_called()
+        self.assertFalse(list(self.torrent.parent.iterdir()))
 
     def test_service_outage_uses_only_peers_for_the_pinned_file(self):
         self.state.metadata_status = 503
@@ -184,6 +281,7 @@ class HubSwarmTests(unittest.TestCase):
         self.assert_download(self.command("pull", self.target))
         self.receiver.assert_not_called()
         self.assertEqual(self.lookups, [])
+        self.metadata.assert_not_called()
 
     def test_access_denied_and_changed_digests_fail_before_starting_any_swarm(self):
         self.state.metadata_status = 403
@@ -295,6 +393,7 @@ class HubSwarmTests(unittest.TestCase):
         self.assertIn("Origin unavailable", result["error"])
         self.assertFalse(self.hub.blob_path(self.file).exists())
         self.receiver.assert_not_called()
+        self.metadata.assert_not_called()
 
     def test_skip_one_stale_archive_when_a_second_matches(self):
         stale = {**self.pin, "v2": "c" * 64}
