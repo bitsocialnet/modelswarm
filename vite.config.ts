@@ -53,6 +53,7 @@ export default defineConfig({
     port: 5191,
   },
   build: {
+    license: { fileName: 'third-party-licenses.md' },
     rolldownOptions: {
       input: {
         catalogue: fileURLToPath(new URL('./catalogue.html', import.meta.url)),
