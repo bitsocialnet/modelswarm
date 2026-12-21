@@ -1,5 +1,6 @@
 import { SectionLink } from './components/section-head/section-head';
 import { CacheSharingPanel } from './components/cache-sharing/cache-sharing';
+import { hubQuery } from './lib/hub';
 import { isDesktop } from './lib/desktop';
 import { isEndangered } from './lib/preservation';
 import { Suspense, use, useDeferredValue, useMemo, useRef, useState } from 'react';
@@ -22,7 +23,7 @@ const catalogue = catalogueSnapshot();
 const START = [
   { label: 'New to local models?', text: 'Which file to download', href: '#/how#faq' },
   { label: 'Run one now', text: 'Try Qwen in your browser', href: '#/release' },
-  { label: 'Where files come from', text: 'Direct links and torrents', href: '#/how' },
+  { label: 'Have a model?', text: 'Open a Hub URL or signed release', href: '#/hub' },
 ];
 
 export default function Catalogue() {
@@ -97,10 +98,15 @@ function ModelDirectory({
 }) {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
+  // Keep a pasted URL out of the catalogue and the browser history. Only
+  // navigate after parsing the supported model, revision and path fields.
+  const [address, setAddress] = useState('');
+  const value = address || query;
+  const hub = hubQuery(value.trim());
   const format = params.get('format') ?? '';
   const limit = params.get('size') ?? '';
   const order = params.get('sort') ?? 'catalogue';
-  const preset = Boolean(query || format || limit || order !== 'catalogue');
+  const preset = Boolean(value || format || limit || order !== 'catalogue');
   function change(name: string, value: string) {
     const next = new URLSearchParams(params);
     if (value && !(name === 'sort' && value === 'catalogue')) next.set(name, value);
@@ -128,6 +134,7 @@ function ModelDirectory({
               type='button'
               className={styles.reset}
               onClick={() => {
+                setAddress('');
                 setParams({}, { replace: true });
                 setVisible(pageSize);
               }}
@@ -144,11 +151,24 @@ function ModelDirectory({
           <input
             id='model-search'
             type='search'
-            value={query}
-            placeholder='Model, variant, publisher or license'
+            value={value}
+            placeholder='Model, publisher or Hugging Face URL'
+            autoComplete='off'
+            spellCheck={false}
+            autoCapitalize='none'
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && hub) window.location.assign(hub);
+            }}
             disabled={loading}
             onChange={(event) => {
-              change('q', event.target.value);
+              const text = event.target.value;
+              if (/^[a-z][\w+.-]*:/i.test(text.trim())) {
+                setAddress(text);
+                if (query) change('q', '');
+                return;
+              }
+              setAddress('');
+              change('q', text);
             }}
           />
         </label>
@@ -197,6 +217,17 @@ function ModelDirectory({
           </select>
         </label>
       </search>
+      {hub ? (
+        <p className={styles.note}>
+          <a href={hub}>Open this model on the Hub page</a>
+        </p>
+      ) : (
+        address && (
+          <p className={styles.note} role='status'>
+            Enter a public Hugging Face model or file URL without credentials.
+          </p>
+        )
+      )}
       {failed && (
         <p className={styles.note} role='status'>
           The index could not load. Reload to try again.

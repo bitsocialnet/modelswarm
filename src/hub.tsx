@@ -1,0 +1,407 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Topbar } from './components/topbar/topbar';
+import { DesktopRun } from './components/desktop/desktop-run';
+import { FileCheck } from './components/run-setup/file-check';
+import { RunSetup } from './components/run-setup/run-setup';
+import { ReleaseDiscussion } from './components/discussion/discussion';
+import { Footer } from './sections/footer';
+import { importedModelPage } from './data/catalogue-links';
+import { formatBytes } from './data/catalogue';
+import { doc } from './data/content';
+import pinned from './data/openface.json';
+import { isDesktop, useDesktopSnapshot } from './lib/desktop';
+import { isSharedGatewayPath } from './lib/discussion-origin';
+import { threadLink } from './lib/discussion-links';
+import { hubFile, hubPage, hubQuery, inspectHub, readHubSelection, type HubSelection, type HubSnapshot } from './lib/hub';
+import { readPins, pinKey, pinPage, type ModelPin } from './lib/saved-models';
+import type { VerifiedBundle } from './lib/verify-bundle';
+import { sampleFromLink, settingsFromLink, settingsPage } from './lib/model-fit';
+import styles from './hub.module.css';
+
+function catalogueMatch(repo: string, revision: string, sha: string) {
+  const demo = pinned.demo;
+  if (demo.name.toLowerCase() === repo.toLowerCase() && demo.revision === revision && demo.sha256 === sha) return { link: '#/release', root: demo.piecesRoot };
+  const model = pinned.entries.find((m) => m.name.toLowerCase() === repo.toLowerCase() && m.revision === revision && m.files.some((f) => f.sha256 === sha));
+  return model && { link: importedModelPage(model, sha), root: model.files.find((f) => f.sha256 === sha)!.piecesRoot };
+}
+
+function Browse({ pins }: { pins: ModelPin[] }) {
+  const [error, setError] = useState('');
+  return (
+    <>
+      <form
+        className={styles.form}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const url = hubQuery(String(new FormData(event.currentTarget).get('model')).trim());
+          if (url) window.location.assign(url);
+          else setError('Paste a public Hugging Face model URL or owner/model without credentials. For a subfolder, use an exact file URL.');
+        }}
+      >
+        <label htmlFor='model-reference'>Public model URL or repository</label>
+        <div>
+          <input type='text' id='model-reference' name='model' placeholder='owner/model' required autoComplete='off' spellCheck={false} autoCapitalize='none' />
+          <button type='submit' className='button button-primary'>
+            Open
+          </button>
+        </div>
+      </form>
+      {error && <p role='alert'>{error}</p>}
+      {pins.length > 0 && (
+        <>
+          <h2>Saved files</h2>
+          <p>These links and file details are stored on this device. Weights are downloaded separately.</p>
+          {pins.map((pin) => (
+            <a key={pinPage(pin)} href={pinPage(pin)}>
+              {pin.repo} · {pin.file.path}
+            </a>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
+
+function Bundle({ selection, onOpen }: { selection: HubSelection | null; onOpen: (b?: VerifiedBundle) => void }) {
+  const [status, setStatus] = useState('');
+  const current = useRef<File | undefined>(undefined);
+  async function open(file: File | undefined) {
+    current.current = file;
+    onOpen(undefined);
+    setStatus('');
+    if (!file) return;
+    setStatus('Checking the signature and manifest on this device…');
+    try {
+      const { verifyBundle, MAX_BUNDLE_BYTES } = await import('./lib/verify-bundle');
+      if (file.size > MAX_BUNDLE_BYTES) throw new Error('File too large');
+      const signed = await verifyBundle(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()));
+      if (current.current !== file) return;
+      if (
+        selection?.release &&
+        (selection.release !== signed.cid ||
+          signed.name !== selection.repo ||
+          !signed.files.some((f) => f.revision === selection.revision && f.sha256 === selection.file && f.path === selection.path))
+      ) {
+        setStatus('The signature is valid, but this release does not match the link. Open the matching file or start again.');
+        return;
+      }
+      setStatus('');
+      onOpen(signed);
+    } catch {
+      if (current.current === file) setStatus('This release could not be verified. Check the file with the publisher.');
+    }
+  }
+  return (
+    <section className={styles.signed} aria-labelledby='bundle'>
+      <h2 id='bundle'>Check a signed release</h2>
+      <p>Open {selection?.release ? 'the matching' : 'a publisher’s'} .modelswarm file. The signature check runs locally.</p>
+      {selection?.release && <code>Release · {selection.release}</code>}
+      <input type='file' aria-label='Open signed release' accept='.modelswarm,.json' onChange={(e) => void open(e.target.files?.[0])} />
+      <p role='status'>{status}</p>
+      <p>
+        <a href={doc('cli/RELEASES.md')}>Sign your own release from the command line</a>
+      </p>
+    </section>
+  );
+}
+
+function Signature({ bundle }: { bundle: VerifiedBundle }) {
+  return (
+    <div className={styles.details}>
+      <p className={styles.good}>✓ Signature and manifest match</p>
+      <h2>
+        {bundle.name} · {bundle.version}
+      </h2>
+      <p>Compare this key with the publisher’s own website. Anyone can sign a copy. Check the license and verify the weights separately.</p>
+      <code>{bundle.publisher}</code>
+      <p>License · {bundle.license}</p>
+      {bundle.files.slice(0, 100).map((f) => {
+        const page = f.revision && hubPage({ repo: bundle.name, revision: f.revision, file: f.sha256, path: f.path, release: bundle.cid });
+        return (
+          <div key={f.path}>
+            {page ? <a href={page}>{f.path}</a> : f.path} · {formatBytes(f.bytes)}
+            <code>SHA-256 · {f.sha256}</code>
+          </div>
+        );
+      })}
+      {bundle.files.length > 100 && <p>Showing 100 of {bundle.files.length} files. Use the CLI to inspect the full manifest.</p>}
+    </div>
+  );
+}
+
+type Library = { pins: ModelPin[]; save?: (pins: ModelPin[]) => void };
+
+function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnapshot; selection: HubSelection; bundle?: VerifiedBundle; library: Library }) {
+  const { files, repo, revision } = snapshot;
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const settings = settingsFromLink(params);
+  const picked = selection.path || selection.file;
+  const file = picked
+    ? files.find((f) => (!selection.path || selection.path === f.path) && (!selection.file || selection.file === f.sha256))
+    : (files.find((f) => f.quantization === 'Q4_K_M') ?? files[0]);
+  const state = useDesktopSnapshot();
+  const [checked, setChecked] = useState<{ sha256: string; bytes: number; root: string }>();
+  const [discussion, setDiscussion] = useState<ReturnType<typeof threadLink>>();
+  if (discussion && discussion.origin !== hubPage(selection)) setDiscussion(undefined);
+  if (!file)
+    return (
+      <div role='status'>
+        <p>
+          {picked
+            ? 'The requested file is unavailable, split into parts or unsupported. No other file was selected.'
+            : 'This repository has no standalone GGUF with a published SHA-256 that this client can run.'}
+        </p>
+        <p>
+          <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>Inspect all {snapshot.count} files on Hugging Face</a> or{' '}
+          <a href={doc('cli/README.md')}>use the CLI for other formats</a>.
+        </p>
+        {picked && files.length > 0 && !bundle && <a href={hubPage({ repo, revision })}>Browse all GGUFs</a>}
+      </div>
+    );
+  const page = hubPage({ repo, revision, file: file.sha256, path: file.path, release: bundle?.cid, thread: selection.thread });
+  // Only outgoing links follow the selected discussion. Changing the route here
+  // would disconnect a live session and discard the reader's drafts.
+  const sharePage = discussion?.origin === page ? discussion.page : page;
+  const match = catalogueMatch(repo, revision, file.sha256);
+  const signedRoot = bundle?.files.find((f) => f.path === file.path && f.sha256 === file.sha256)?.piecesRoot;
+  const workerRoot = state.id === file.sha256 ? state.piecesRoot : undefined;
+  const expected = signedRoot ?? match?.root;
+  const local = checked?.sha256 === file.sha256 && checked.bytes === file.bytes ? checked.root : undefined;
+  const root = expected ?? workerRoot ?? local;
+  if ((bundle && !signedRoot) || (workerRoot && workerRoot !== root) || (match && match.root !== root))
+    return <p role='alert'>The release and this file have different pieces roots. Check the publisher’s original manifest.</p>;
+  const kept = library.pins.some((pin) => pinPage(pin) === page);
+  const reportFile = { sha256: file.sha256, pieces_root: root ?? '', path: file.path, quantization: file.quantization };
+  return (
+    <>
+      <div className={styles.lookup}>
+        <p>
+          {files.length} {files.length === 1 ? 'standalone GGUF' : 'standalone GGUFs'} · Revision{' '}
+          <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>{revision.slice(0, 10)}</a>
+          {!bundle && ' · Listed ' + snapshot.observedAt.slice(0, 10)}
+        </p>
+        {match && (
+          <a href={settings ? settingsPage(match.link, settings, sampleFromLink(params)) : match.link}>View catalogue reports and torrent sources for this file</a>
+        )}
+        <RunSetup
+          repo={repo}
+          revision={revision}
+          files={files}
+          file={file}
+          page={sharePage}
+          choose={(next, config, sample) =>
+            void navigate(
+              settingsPage(hubPage({ repo, revision, path: next.path, file: next.sha256, release: bundle?.cid, thread: selection.thread }), config, sample).slice(1) +
+                '#setup',
+            )
+          }
+        >
+          {(config, onSample) =>
+            isDesktop() ? (
+              <DesktopRun
+                key={file.sha256}
+                onSample={onSample}
+                page={page}
+                selected={{ ...file, piecesRoot: root ?? '' }}
+                settings={config}
+                target={{ repo, revision, path: file.path, bytes: file.bytes }}
+              />
+            ) : (
+              <div>
+                <a className='button button-primary' href={file.https}>
+                  Download {formatBytes(file.bytes)}
+                </a>
+                <p>{file.path}</p>
+              </div>
+            )
+          }
+        </RunSetup>
+        {!bundle && library.save && (
+          <button
+            type='button'
+            className='button button-small'
+            onClick={() =>
+              library.save?.(kept ? library.pins.filter((pin) => pinPage(pin) !== page) : [{ repo, revision, file, observedAt: snapshot.observedAt }, ...library.pins])
+            }
+          >
+            {kept ? 'Remove saved link' : 'Save file link for offline use'}
+          </button>
+        )}
+        {!isDesktop() && (
+          <FileCheck
+            key={page}
+            file={file}
+            expected={expected}
+            onMatch={(value) => setChecked(value ? { sha256: file.sha256, bytes: file.bytes, root: value } : undefined)}
+          />
+        )}
+        <details>
+          <summary>Check file identity</summary>
+          <code>SHA-256 · {file.sha256}</code>
+          {root && <code>Pieces root · {root}</code>}
+          <p>
+            {bundle ? 'The publisher signed this file digest.' : 'Hugging Face supplied the digest.'} Check the source and license before running or sharing. Direct
+            browser downloads need your own verification.
+          </p>
+        </details>
+      </div>
+      {root && (
+        <div className={styles.reports}>
+          {bundle ? (
+            <ReleaseDiscussion
+              page={page}
+              reportPage={sharePage}
+              publisher={bundle.publisher}
+              releaseCid={bundle.cid}
+              thread={selection.thread}
+              onThreadChange={(target) => setDiscussion(threadLink(selection, target))}
+              reportFile={reportFile}
+            />
+          ) : (
+            <ReleaseDiscussion page={page} reportPage={match?.link ?? null} reportFile={reportFile} />
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Lookup({ selection, library }: { selection: HubSelection; library: Library }) {
+  const [checked, setChecked] = useState<{ snapshot: HubSnapshot; ref: string }>();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const pending = useRef<AbortController | null>(null);
+  const { repo, revision } = selection;
+  const [params] = useSearchParams();
+  const shared = settingsFromLink(params);
+  const source = selection.file && catalogueMatch(repo, revision, selection.file)?.link;
+  const saved = library.pins.find((pin) => pinPage(pin) === hubPage(selection));
+  const snapshot =
+    checked && (revision === checked.ref || revision === checked.snapshot.revision)
+      ? checked.snapshot
+      : saved
+        ? { repo, revision, files: [saved.file], observedAt: saved.observedAt, count: 1 }
+        : undefined;
+  useEffect(
+    () => () => {
+      pending.current?.abort();
+    },
+    [],
+  );
+  async function lookup() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setLoading(true);
+    setError('');
+    const timer = window.setTimeout(() => controller.abort(), 20000);
+    try {
+      const result = await inspectHub(selection, controller.signal);
+      setChecked({ snapshot: result, ref: revision });
+    } catch (e) {
+      setError(e instanceof Error && e.name === 'Error' ? e.message : 'Couldn’t reach the public listing. Check your connection, then try again.');
+    } finally {
+      window.clearTimeout(timer);
+      pending.current = null;
+      setLoading(false);
+    }
+  }
+  return (
+    <>
+      {!snapshot ? (
+        <>
+          <p>Revision · {selection.revision}</p>
+          {selection.path && <code>{selection.path}</code>}
+          {selection.file && <code>SHA-256 · {selection.file}</code>}
+          {source && (
+            <a className='button' href={shared ? settingsPage(source, shared, sampleFromLink(params)) + '#setup' : source}>
+              Open the catalogue copy
+            </a>
+          )}
+          <button type='button' disabled={loading} className='button button-primary' onClick={() => void lookup()}>
+            {loading ? 'Checking…' : 'Check Hugging Face'}
+          </button>
+          <p>Fetch the public file list from huggingface.co. No weights are downloaded yet.</p>
+        </>
+      ) : (
+        <HubResult snapshot={snapshot} selection={selection} library={library} />
+      )}
+      {error && <p role='alert'>{error}</p>}
+    </>
+  );
+}
+
+function Signed({ selection, bundle, library }: { selection: HubSelection; bundle: VerifiedBundle; library: Library }) {
+  const { revision, repo } = selection;
+  const files = bundle.files.filter((f) => f.revision === revision).map((f) => hubFile(repo, revision, f.path, f.sha256, f.bytes));
+  if (bundle.name !== repo || bundle.cid !== selection.release) return <p role='alert'>Reopen the matching signed release to continue.</p>;
+  return (
+    <>
+      <details>
+        <summary>
+          ✓ Signature checked · {bundle.version} · {bundle.license}
+        </summary>
+        <Signature bundle={bundle} />
+      </details>
+      <p>Keep the .modelswarm file with the badge so readers can verify the publisher locally.</p>
+      {selection.thread && <p>The link supplied a community and post. Review them below. Connecting will check that the thread belongs to this release.</p>}
+      <HubResult selection={selection} bundle={bundle} library={library} snapshot={{ repo, revision, files, observedAt: '', count: bundle.files.length }} />
+    </>
+  );
+}
+
+export default function Hub() {
+  const [params] = useSearchParams();
+  const selection = readHubSelection(params);
+  const [bundle, setBundle] = useState<VerifiedBundle>();
+  const remember = !isSharedGatewayPath(window.location.pathname);
+  const [pins, setPins] = useState(() => {
+    if (remember)
+      try {
+        return readPins(localStorage.getItem(pinKey));
+      } catch {
+        return [];
+      }
+    return [];
+  });
+  const [message, setMessage] = useState('');
+  function save(next: ModelPin[]) {
+    if (next.length > 64) {
+      setMessage('Remove an older saved link before adding another.');
+      return;
+    }
+    try {
+      localStorage.setItem(pinKey, JSON.stringify(next));
+      setPins(next);
+      setMessage('Saved links are local. Model files are unchanged.');
+    } catch {
+      setMessage('Couldn’t update saved links. Check local storage.');
+    }
+  }
+  const library = { pins, save: remember ? save : undefined };
+  const matching = selection?.release && bundle?.cid === selection.release;
+  return (
+    <>
+      <Topbar current='models' />
+      <main id='main' className={'wrap ' + styles.main}>
+        <p>
+          <a href='#/models'>Models</a> / <a href='#/hub'>Open a model</a>
+        </p>
+        <h1>{selection?.repo || 'Open a model'}</h1>
+        {!selection ? (
+          <Browse pins={pins} />
+        ) : selection.release ? (
+          matching && bundle && <Signed selection={selection} bundle={bundle} library={library} />
+        ) : (
+          <Lookup key={selection.repo.toLowerCase()} selection={selection} library={library} />
+        )}
+        {message && <p role='status'>{message}</p>}
+        {(!selection || (selection.release && !matching)) && <Bundle selection={selection} onOpen={setBundle} />}
+        {!selection && bundle && <Signature bundle={bundle} />}
+      </main>
+      <Footer />
+    </>
+  );
+}

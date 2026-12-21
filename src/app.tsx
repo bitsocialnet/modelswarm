@@ -6,6 +6,7 @@ import { Shelf } from './sections/shelf';
 import { Footer } from './sections/footer';
 import { RouteBones } from './components/bones/route-bones';
 
+const Hub = lazy(() => import('./hub'));
 const Catalogue = lazy(() => import('./catalogue'));
 const ModelPage = lazy(() => import('./model'));
 const Release = lazy(() => import('./release'));
@@ -28,6 +29,7 @@ function Home() {
 const titles: Record<string, string> = {
   '/': 'Open-weight AI models, peer to peer',
   '/models': 'Models',
+  '/hub': 'Open a model',
   '/how': 'How it works',
   '/release': 'Qwen2.5-0.5B-Instruct',
   '/profile': 'ModelSwarm demo publisher',
@@ -47,7 +49,7 @@ function PagePosition() {
   const { pathname, hash: fragment, search, state } = useLocation();
   // A modal has its own URL, but opening it must leave the page and its focus target in place.
   const hash = pathname === '/how' && fragment.endsWith('-comparison') ? (state?.comparisonOrigin ?? '#compare') : fragment;
-  const model = pathname === '/model' ? search : '';
+  const model = pathname === '/model' || pathname === '/hub' || pathname === '/release' ? search : '';
   useEffect(() => {
     if (pathname !== '/model') document.title = (titles[pathname] ?? 'Page unavailable') + ' · ModelSwarm';
     if (moveToPage(hash) || !hash) return;
@@ -56,7 +58,9 @@ function PagePosition() {
       if (moveToPage(hash)) observer.disconnect();
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    const timeout = setTimeout(() => observer.disconnect(), 5000);
+    // A publisher badge can require an explicit file selection before the section exists.
+    const awaitsHub = pathname === '/hub' && ['#setup', '#run-reports', '#discussion-title'].includes(hash);
+    const timeout = awaitsHub ? undefined : setTimeout(() => observer.disconnect(), 5000);
     return () => {
       observer.disconnect();
       clearTimeout(timeout);
@@ -124,6 +128,7 @@ export function App() {
         </a>
         <Routes>
           <Route path='/' element={<Home />} />
+          <Route path='/hub' element={<Hub />} />
           <Route path='/models' element={<Catalogue />} />
           <Route path='/model' element={<ModelPage />} />
           <Route path='/release' element={<Release />} />

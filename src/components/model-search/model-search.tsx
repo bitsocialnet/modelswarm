@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { hubQuery } from '../../lib/hub';
 import { catalogueSearch } from '../../data/catalogue';
 import { SearchIcon } from '../icons/icons';
 import styles from './model-search.module.css';
@@ -12,7 +13,7 @@ type ModelSearchProps = {
 
 // Searching opens the catalogue with the query. The site's CSP forbids form submission, so navigation happens in script.
 // Render one per page: each instance claims the "/" shortcut.
-export function ModelSearch({ id, size = 'small', placeholder = 'Search models', className }: ModelSearchProps) {
+export function ModelSearch({ id, size = 'small', placeholder = 'Search or paste a Hugging Face URL', className }: ModelSearchProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   // "/" focuses the search from anywhere except another text field.
@@ -34,14 +35,15 @@ export function ModelSearch({ id, size = 'small', placeholder = 'Search models',
         onSubmit={(event) => {
           event.preventDefault();
           const query = inputRef.current?.value.trim() ?? '';
-          window.location.assign(query ? catalogueSearch(query) : '#/models');
+          const hub = hubQuery(query);
+          window.location.assign(hub ?? (/^https?:\/\//i.test(query) ? '#/hub' : query ? catalogueSearch(query) : '#/models'));
         }}
       >
         <label htmlFor={id} className='visually-hidden'>
           Search models
         </label>
         <SearchIcon size={size === 'large' ? 18 : 14} className={styles.icon} />
-        <input ref={inputRef} id={id} type='search' placeholder={placeholder} autoComplete='off' enterKeyHint='search' />
+        <input ref={inputRef} id={id} type='search' placeholder={placeholder} autoComplete='off' autoCapitalize='none' spellCheck={false} enterKeyHint='search' />
         <kbd className={styles.kbd} aria-hidden='true'>
           /
         </kbd>

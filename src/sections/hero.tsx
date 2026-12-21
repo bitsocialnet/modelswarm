@@ -23,8 +23,9 @@ export function Hero() {
           </h1>
           <p className={styles.lede}>Compare real runs on hardware like yours, then get the exact file directly or from a BitTorrent swarm.</p>
         </div>
-        <ModelSearch id='hero-search' size='large' placeholder='Search models' className={styles.search} />
+        <ModelSearch id='hero-search' size='large' placeholder='Search or paste a Hugging Face URL' className={styles.search} />
         <nav className={styles.quick} aria-label='Quick searches'>
+          <a href='#/hub'>Open a release</a>
           {quick.map(({ label, href }) => (
             <a key={label} href={href}>
               {label}
