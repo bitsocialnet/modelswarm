@@ -60,7 +60,21 @@ The batch accepts the 214 pinned files and runs each prompt three times. Keep in
 
 ## Time to a first answer
 
-The [comparison script](../cli/tests/compare_clients.py) used the same Mac, the same [270,590,560-byte SmolLM2 Q4_K_M](https://huggingface.co/unsloth/SmolLM2-360M-Instruct-GGUF/tree/391ed11137586e383b1be0fab9acf01d282c2e11), the planet prompt and llama-completion b13171. The tools were already installed. Each client started with an empty temporary home and cache. The starting client rotated each round. All nine first attempts produced Jupiter and matched the pinned file digest.
+The [comparison script](../cli/tests/compare_clients.py) used the same Mac, the same [270,590,560-byte SmolLM2 Q4_K_M](https://huggingface.co/unsloth/SmolLM2-360M-Instruct-GGUF/tree/391ed11137586e383b1be0fab9acf01d282c2e11), the planet prompt and llama-completion b13171. The tools were already installed. Each client started with an empty temporary home and cache. The starting client rotated each round. Across two pilots, all 18 first attempts produced Jupiter and matched the pinned file digest.
+
+### Updated client with resumable ranges
+
+The [second pilot](reference/client-ranges.jsonl) used the local wheel built from `c14bd0b`. It requests four ranges on a fresh HTTPS download of this size when the server supports it. ModelSwarm sat between the other two clients on median first-answer time. Its median was 19.3% lower than in our earlier pilot. These are small, sequential samples on one connection. They cannot isolate the code change from network variation or predict the winner on another file.
+
+| Client | Round 1 (s) | Round 2 (s) | Round 3 (s) | Median (s) | Immediate offline replay | Median offline (s) |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| Hugging Face CLI 2.4.0 | 32.885 | 33.141 | 31.632 | 32.885 | 3/3 | 0.320 |
+| OpenFace 0.5.0 | 29.178 | 30.890 | 46.348 | 30.890 | 0/3 | — |
+| ModelSwarm CLI 0.1.0 | 35.553 | 31.713 | 30.651 | 31.713 | 3/3 | 0.353 |
+
+### Earlier client with one HTTPS stream
+
+The [first pilot](reference/client-pilot.jsonl) used a local wheel with the same version number built from `0023e2d`. Each table has its own Hugging Face and OpenFace controls.
 
 | Client | Round 1 (s) | Round 2 (s) | Round 3 (s) | Median (s) | Immediate offline replay | Median offline (s) |
 | --- | ---: | ---: | ---: | ---: | --- | ---: |
@@ -68,11 +82,13 @@ The [comparison script](../cli/tests/compare_clients.py) used the same Mac, the 
 | OpenFace 0.5.0 | 31.567 | 30.156 | 47.515 | 31.567 | 0/3 | — |
 | ModelSwarm CLI 0.1.0, local wheel | 39.281 | 39.399 | 34.593 | 39.281 | 3/3 | 0.349 |
 
-The [individual timings](reference/client-pilot.jsonl) include time from command launch to process exit after the answer, including verification performed by the tool. For Hugging Face and OpenFace we timed the download and runtime commands separately and added them. For ModelSwarm we timed `run`. The harness's independent SHA-256 check is excluded for all three. No public peer discovery or seeding was used.
+### Measurement method
 
-OpenFace's offline pull initially lacked a cached catalogue snapshot. An online `search --refresh` took a median 4.362 s, then offline replays succeeded 3/3 with a median 0.512 s. The Mac sandbox denied network access during every offline attempt. These results describe the specified commands on one connection. ModelSwarm was slower on first download. Three rounds cannot predict other files, networks or versions.
+Timings include time from command launch to process exit after the answer, including verification performed by the tool. For Hugging Face and OpenFace we timed the download and runtime commands separately and added them. For ModelSwarm we timed `run`. The harness's independent SHA-256 check is excluded for all three. No public peer discovery or seeding was used.
 
-To reproduce this small pilot on macOS, install those clients and `llama-completion` on PATH. Run from the root with Python 3.11. This transfers about 2.44 GB plus metadata, uses fresh profiles and removes the temporary downloads when each trial ends.
+OpenFace's offline pull initially lacked a cached catalogue snapshot. An online `search --refresh` took a median 2.977 s in the second pilot and 4.362 s in the first. Offline replays then succeeded 3/3 in both pilots, with respective medians of 0.520 and 0.512 s. The Mac sandbox denied network access during every offline attempt.
+
+To reproduce one pilot on macOS, install those clients and `llama-completion` on PATH. Run from the root with Python 3.11. This transfers about 2.44 GB plus metadata, uses fresh profiles and removes the temporary downloads when each trial ends.
 
 ```sh
 python3.11 cli/tests/compare_clients.py --download --rounds 3 > client-pilot.jsonl
@@ -100,7 +116,8 @@ done
 
 ## Transfer and recovery
 
-- A local HTTP fixture broke the 270,590,560-byte SmolLM2 Q4_K_M transfer after 201,326,592 bytes. In four attempts the client requested only the remaining 69,263,968 bytes and verified the SHA-256. Median listing and download time was 0.510 s with interruption, including a 250 ms retry delay, and 0.192 s in four uninterrupted attempts. Those are loopback timings.
+- With the range-capable wheel, we abruptly exited a separate process at the first saved block beyond 192 MiB. In four loopback trials, a new process requested only the outstanding ranges (68,725,192 bytes once, 69,234,992 bytes three times). Each final SHA-256 matched. This compares bytes requested after restart with bytes saved. It excludes data in flight at exit and does not test power loss. [Range tests](../cli/tests/test_hub_ranges.py) cover dropped replies, changed files and a crash between a write and checkpoint.
+- In the earlier single-stream build a local HTTP fixture broke the 270,590,560-byte SmolLM2 Q4_K_M transfer after 201,326,592 bytes. In four attempts the client requested only the remaining 69,263,968 bytes and verified the SHA-256. Median listing and download time was 0.510 s with interruption, including a 250 ms retry delay, and 0.192 s in four uninterrupted attempts. Those are loopback timings.
 - With the Hub returning a simulated 404, one private peer in each of the actual OpenFace and Pirate Face archives supplied the same Q4_K_M file in separate trials on Mac and Linux. The CLI verified it and the local runtime answered Jupiter. This used cached archive metadata, a direct loopback peer, no DHT and no public seeding. A public torrent's current availability remains unknown.
 - The [Mac integration check](../desktop/README.md) recovered SmolLM2 Q5_K_M from a loopback peer with only the packaged metadata. After restarting, **On this Mac** opened the 289,944,160-byte download, verified it again and answered with no saved link. A separate live 105,454,432-byte Hub download outside the bundled set worked after a restart via a saved link.
 - On 21 December the first 16 KiB were retrieved over HTTPS for each of the 214 pinned files. The [check](../catalogue/README.md#check-pinned-download-availability) pairs identity and size with 235 archive matches. It does not establish that 214 complete transfers will succeed.
