@@ -1,8 +1,6 @@
 """Noninteractive ModelSwarm make/verify/pull commands; results are JSON."""
 
 import argparse
-from contextlib import contextmanager
-import errno
 import hashlib
 import json
 import math
@@ -17,7 +15,7 @@ import threading
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from . import __version__
-from .cache import cache_root, cached_files, ensure_directory, materialize, snapshot_revision
+from .cache import cache_root, cached_files, ensure_directory, materialize, release_lock, snapshot_revision
 from .engine import InterruptedDownload, MIB, check_file, describe_file, download_file, peer_address, public_source_filter
 from .formats import detect_format, is_flagged, is_flagged_path
 from .manifest import HEX256, MAX_FILES, SCHEMA, encode_manifest, load_manifest, validate_manifest, validate_relative_path, validate_source_url
@@ -162,39 +160,6 @@ def verify(args):
         except (OSError, ValueError, RuntimeError) as error:
             errors.append({"path": entry["path"], "error": str(error)})
     return {"command": "verify", "manifest_sha256": digest, "verified": checked, "errors": errors, "signed": False}
-
-
-class ReleaseBusyError(ValueError):
-    pass
-
-
-@contextmanager
-def release_lock(directory, digest):
-    lock = directory / f"{digest}.lock"
-    if lock.is_symlink():
-        raise ValueError("symlink lock is not allowed")
-    descriptor = os.open(lock, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    try:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode) or os.fstat(descriptor).st_nlink != 1:
-            raise ValueError("invalid lock file")
-        try:
-            if os.name == "nt":
-                import msvcrt
-                if os.fstat(descriptor).st_size == 0:
-                    os.write(descriptor, b"0")
-                os.lseek(descriptor, 0, os.SEEK_SET)
-                msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as error:
-            if (error.errno in (errno.EAGAIN, errno.EWOULDBLOCK)
-                    or (os.name == "nt" and error.errno == errno.EACCES)):
-                raise ReleaseBusyError("another pull is using this manifest and cache") from error
-            raise
-        yield
-    finally:
-        os.close(descriptor)
 
 
 def human_progress(args):

@@ -102,12 +102,20 @@ def _text(path):
     return True
 
 
-def detect_format(path):
+def data_filename(path):
+    name = Path(path)
+    return (not is_flagged_path(path) and (name.suffix.casefold() in
+            TEXT_SUFFIXES | {".json", ".gguf", ".safetensors"}
+            or name.name.casefold() in TEXT_NAMES))
+
+
+def detect_format(path, *, filename=None):
     path = Path(path)
+    name = Path(filename) if filename is not None else path
     size = path.stat().st_size
     with path.open("rb") as stream:
         prefix = stream.read(64)
-    suffix = path.suffix.casefold()
+    suffix = name.suffix.casefold()
     # Filename risk takes priority over a forged data-only magic prefix.
     if suffix in CODE_SUFFIXES:
         return "code"
@@ -136,7 +144,7 @@ def detect_format(path):
             return "json"
         except (ValueError, UnicodeError, RecursionError):
             return "unknown"
-    if suffix in TEXT_SUFFIXES or path.name.casefold() in TEXT_NAMES:
+    if suffix in TEXT_SUFFIXES or name.name.casefold() in TEXT_NAMES:
         return "text" if _text(path) else "unknown"
     return "unknown"
 

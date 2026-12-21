@@ -9,14 +9,12 @@ from pathlib import Path
 import re
 import signal
 import socket
-import tempfile
 import threading
 from urllib.parse import quote, unquote, urlsplit, parse_qs
 
-from .cache import cache_root, cached_snapshot_file, ensure_directory, snapshot_revision
+from .cache import ReleaseBusyError, cache_root, cached_snapshot_file, ensure_directory, snapshot_revision
 from .engine import InterruptedDownload, check_file, peer_address, public_source_filter
-from .formats import (TEXT_NAMES, TEXT_SUFFIXES, detect_format, is_flagged,
-                      is_flagged_path)
+from .formats import data_filename, detect_format, is_flagged, is_flagged_path
 from .manifest import load_manifest, validate_relative_path
 from .upstream import PublicHub, UpstreamError
 
@@ -37,13 +35,6 @@ class Model:
     source: str
 
 
-def data_filename(path):
-    name = Path(path)
-    return (not is_flagged_path(path) and (name.suffix.casefold() in
-            TEXT_SUFFIXES | {".json", ".gguf", ".safetensors"}
-            or name.name.casefold() in TEXT_NAMES))
-
-
 class Endpoint:
     def __init__(self, args, emit):
         self.args, self.emit = args, emit
@@ -53,30 +44,25 @@ class Endpoint:
         self.registered = {}
         self.provenance = {}
         # Freeze manifests at startup; request workers never reread mutable input.
-        self.scratch = tempfile.TemporaryDirectory(prefix="endpoint-", dir=ensure_directory(self.cache / ".modelswarm"))
-        try:
-            for path in args.manifest:
-                manifest, digest = load_manifest(path)
-                if manifest["name"] in self.registered:
-                    raise ValueError("register at most one manifest per model name")
-                self.registered[manifest["name"]] = (manifest, digest)
-            from .releases import resolve
-            for uri in args.release:
-                manifest, digest, provenance = resolve(uri, rpc=args.rpc, timeout=args.rpc_timeout,
-                                                      allow_local=args.allow_local_sources)
-                if manifest["name"] in self.registered:
-                    raise ValueError("register at most one manifest or release per model name")
-                self.registered[manifest["name"]] = (manifest, digest)
-                self.provenance[manifest["name"]] = provenance
-            self.upstream = None if args.no_upstream else PublicHub(
-                self.cache, base_url=args.upstream, timeout=min(args.timeout, PublicHub.MAX_TIMEOUT), cancel=self.cancel)
-        except Exception:
-            self.scratch.cleanup()
-            raise
+        ensure_directory(self.cache / ".modelswarm")
+        for path in args.manifest:
+            manifest, digest = load_manifest(path)
+            if manifest["name"] in self.registered:
+                raise ValueError("register at most one manifest per model name")
+            self.registered[manifest["name"]] = (manifest, digest)
+        from .releases import resolve
+        for uri in args.release:
+            manifest, digest, provenance = resolve(uri, rpc=args.rpc, timeout=args.rpc_timeout,
+                                                  allow_local=args.allow_local_sources)
+            if manifest["name"] in self.registered:
+                raise ValueError("register at most one manifest or release per model name")
+            self.registered[manifest["name"]] = (manifest, digest)
+            self.provenance[manifest["name"]] = provenance
+        self.upstream = None if args.no_upstream else PublicHub(
+            self.cache, base_url=args.upstream, timeout=min(args.timeout, PublicHub.MAX_TIMEOUT), cancel=self.cancel)
 
     def close(self):
         self.cancel.set()
-        self.scratch.cleanup()
 
     def model(self, repo, revision):
         if repo in self.registered:
@@ -132,15 +118,10 @@ class Endpoint:
                 path = Path(result["snapshot"]) / entry.path
                 check_file(selected, path)
                 return path
-            path, actual = self.upstream.obtain(model.repo, model.commit, entry.path)
+            path, actual = self.upstream.obtain(model.repo, model.commit, entry.path, resume=True)
             if (actual.size, actual.digest, actual.algorithm) != (entry.size, entry.digest, entry.algorithm):
                 raise UpstreamError(502, "Pinned upstream metadata changed", "IntegrityError")
-            # Preserve the original suffix for conservative inspection without
-            # copying a potentially large verified blob.
-            with tempfile.TemporaryDirectory(prefix="inspect-", dir=self.scratch.name) as directory:
-                named = Path(directory) / Path(entry.path).name
-                named.symlink_to(path)
-                detected = detect_format(named)
+            detected = detect_format(path, filename=entry.path)
             if not self.args.allow_unsafe and is_flagged(detected):
                 raise UpstreamError(403, "Downloaded file is excluded by format policy", "FormatBlocked")
             return path
@@ -354,7 +335,6 @@ def handler_for(backend):
             if self.command == "HEAD":
                 self.respond_headers(200, entry.size, "application/octet-stream", **headers)
                 return
-            from .cli import ReleaseBusyError
             try:
                 path = backend.obtain(model, entry)
             except ReleaseBusyError as error:

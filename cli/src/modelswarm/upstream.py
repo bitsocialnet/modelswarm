@@ -8,6 +8,7 @@ owns response streaming and model-format policy.
 from collections import OrderedDict
 from contextlib import contextmanager
 from dataclasses import dataclass
+import errno
 import hashlib
 import http.client
 import ipaddress
@@ -16,6 +17,7 @@ import os
 from pathlib import Path
 import queue
 import re
+import shutil
 import socket
 import ssl
 import tempfile
@@ -24,9 +26,9 @@ import time
 from types import MappingProxyType
 from typing import Mapping
 import unicodedata
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
-from .cache import _open_regular, cache_root, ensure_directory
+from .cache import _open_regular, cache_root, ensure_directory, release_lock
 from .manifest import MAX_FILE_BYTES, MAX_FILES, NAME_PART, validate_relative_path
 
 
@@ -78,6 +80,38 @@ def validate_revision(revision):
     return revision
 
 
+def parse_model_ref(value, revision=None):
+    """Parse a public model reference locally. Never send a pasted URL as-is."""
+    if not isinstance(value, str) or len(value) > 8192 or any(ord(c) < 32 or c == "\\" for c in value):
+        raise ValueError("invalid Hugging Face model reference")
+    repo, url_revision, path = value, None, None
+    if "://" in value:
+        url = urlsplit(value)
+        if url.scheme != "https" or url.netloc.lower() not in ("huggingface.co", "hf.co"):
+            raise ValueError("use a public https://huggingface.co model URL without credentials")
+        parts = url.path.removeprefix("/").removesuffix("/").split("/")
+        if parts[0] in {"api", "datasets", "spaces", "models", "collections"}:
+            raise ValueError("expected a model repository URL")
+        # The Hub also accepts legacy unnamespaced models such as /gpt2.
+        routes = ("tree", "resolve", "blob")
+        count = 1 if len(parts) == 1 or (len(parts) >= 3 and parts[1] in routes and parts[2] not in routes) else 2
+        repo = "/".join(parts[:count])
+        rest = parts[count:]
+        if rest:
+            if len(rest) < 2 or rest[0] not in routes:
+                raise ValueError("use a model URL, /tree/REVISION, or /blob/REVISION/FILE")
+            url_revision = unquote(rest[1], errors="strict")
+            if rest[0] == "tree":
+                if len(rest) != 2:
+                    raise ValueError("select a file or use the repository root instead of a subdirectory")
+            else:
+                path = validate_relative_path(unquote("/".join(rest[2:]), errors="strict"))
+    if url_revision is not None and revision is not None and revision != url_revision:
+        raise ValueError("URL revision conflicts with --revision")
+    selected = url_revision if url_revision is not None else revision
+    return validate_repo(repo), validate_revision("main" if selected is None else selected), path
+
+
 def _unique_keys(pairs):
     value = {}
     for key, item in pairs:
@@ -95,6 +129,14 @@ def _new_digest(file):
     if file.algorithm == "sha256":
         return hashlib.sha256()
     return hashlib.sha1(b"blob " + str(file.size).encode("ascii") + b"\0")
+
+
+def _remaining_storage(file, stream):
+    info = os.fstat(stream.fileno())
+    if info.st_size > file.size:
+        raise UpstreamError(502, "partial file exceeds pinned size", "UpstreamVerificationError")
+    allocated = min(info.st_size, info.st_blocks * 512) if hasattr(info, "st_blocks") else info.st_size
+    return file.size - allocated
 
 
 class PublicHub:
@@ -201,7 +243,7 @@ class PublicHub:
         raise error or OSError("upstream connection failed")
 
     @contextmanager
-    def _response(self, url, deadline):
+    def _response(self, url, deadline, *, offset=0, last=None):
         for _ in range(6):
             connection = response = None
             stop = threading.Event()
@@ -228,7 +270,11 @@ class PublicHub:
                 target = parts.path or "/"
                 if parts.query:
                     target += "?" + parts.query
-                connection.request("GET", target, headers={"User-Agent": "modelswarm/0.0.1", "Accept-Encoding": "identity", "Connection": "close"})
+                headers = {"User-Agent": "modelswarm/0.0.1", "Accept-Encoding": "identity", "Connection": "close"}
+                ranged = offset > 0 or last is not None
+                if ranged:
+                    headers["Range"] = f"bytes={offset}-" + (str(last) if last is not None else "")
+                connection.request("GET", target, headers=headers)
                 response = connection.getresponse()
                 self._remaining(deadline)
                 if response.status in (301, 302, 303, 307, 308):
@@ -237,7 +283,7 @@ class PublicHub:
                         raise UpstreamError(502, "upstream redirect has no target", "UpstreamUnavailable")
                     url = urljoin(url, location)
                     continue
-                if response.status != 200:
+                if response.status != 200 and not (ranged and response.status == 206):
                     code = response.getheader("X-Error-Code")
                     known = {"RepoNotFound", "RevisionNotFound", "EntryNotFound", "GatedRepo"}
                     if code not in known:
@@ -252,6 +298,10 @@ class PublicHub:
             except UpstreamError:
                 raise
             except (OSError, http.client.HTTPException) as error:
+                # The body consumer may be writing a local multi-GB file. Network
+                # retries cannot resolve disk quota, file size, or space failures.
+                if isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EFBIG, getattr(errno, "EDQUOT", -1)):
+                    raise
                 self._remaining(deadline)
                 status = 504 if isinstance(error, TimeoutError) else 502
                 raise UpstreamError(status, "public upstream connection failed", "UpstreamUnavailable") from error
@@ -277,7 +327,7 @@ class PublicHub:
         except ValueError as error:
             raise UpstreamError(502, "upstream Content-Length is invalid", "UpstreamVerificationError") from error
 
-    def metadata(self, repo, revision="main"):
+    def metadata(self, repo, revision="main", *, persist=False, offline=False):
         validate_repo(repo)
         validate_revision(revision)
         if _COMMIT.fullmatch(revision):
@@ -286,25 +336,22 @@ class PublicHub:
                 if cached is not None:
                     self._models.move_to_end((repo, revision))
                     return cached
-        deadline = time.monotonic() + self.timeout
-        url = f"{self.base_url}/api/models/{quote(repo, safe='/')}/revision/{quote(revision, safe='')}?blobs=true"
-        with self._response(url, deadline) as response:
-            length = self._content_length(response)
-            if length is not None and length > MAX_METADATA_BYTES:
-                raise UpstreamError(502, "upstream metadata exceeds the size limit", "UpstreamMetadataError")
-            encoded = bytearray()
-            while True:
-                self._remaining(deadline)
-                block = response.read(min(_CHUNK, MAX_METADATA_BYTES + 1 - len(encoded)))
-                if not block:
-                    break
-                encoded.extend(block)
-                if len(encoded) > MAX_METADATA_BYTES:
-                    raise UpstreamError(502, "upstream metadata exceeds the size limit", "UpstreamMetadataError")
+        if offline:
+            try:
+                with _open_regular(self._metadata_path(repo, revision), single_link=True) as source:
+                    encoded = source.read(MAX_METADATA_BYTES + 1)
+            except FileNotFoundError as error:
+                raise UpstreamError(404, "no offline metadata for this repository and revision", "CacheMiss") from error
+            if len(encoded) > MAX_METADATA_BYTES:
+                raise UpstreamError(502, "cached metadata exceeds the size limit", "UpstreamMetadataError")
+        else:
+            encoded = self._get_metadata(repo, revision)
         try:
             data = json.loads(encoded, object_pairs_hook=_unique_keys)
             if not isinstance(data, dict):
                 raise ValueError("upstream metadata must be an object")
+            if "id" in data and (not isinstance(data["id"], str) or data["id"].casefold() != repo.casefold()):
+                raise ValueError("upstream returned a different repository; use its canonical model ID")
             private = data.get("private", False)
             if private is True:
                 raise UpstreamError(404, "repository is not available from the public upstream", "RepoNotFound")
@@ -351,6 +398,18 @@ class PublicHub:
                     raise ValueError("upstream file collides with another file's directory")
         except (ValueError, KeyError, TypeError, UnicodeError, RecursionError) as error:
             raise UpstreamError(502, f"invalid upstream metadata: {error}", "UpstreamMetadataError") from error
+        if persist and not offline:
+            # Save only validated public metadata for explicit offline reads. A
+            # mutable ref may change, so also retain its immutable commit.
+            for name in {commit, revision}:
+                target = self._metadata_path(repo, name)
+                descriptor, temporary = tempfile.mkstemp(dir=ensure_directory(target.parent))
+                try:
+                    with os.fdopen(descriptor, "wb") as stream:
+                        stream.write(encoded)
+                    os.replace(temporary, target)
+                finally:
+                    Path(temporary).unlink(missing_ok=True)
         model = UpstreamModel(repo, commit, MappingProxyType(files))
         with self._lock:
             self._models[(repo, commit)] = model
@@ -358,6 +417,28 @@ class PublicHub:
             while len(self._models) > 16:
                 self._models.popitem(last=False)
         return model
+
+    def _metadata_path(self, repo, revision):
+        tag = hashlib.sha256(f"{repo}\0{revision}".encode()).hexdigest()
+        return self.cache / "models" / (tag + ".json")
+
+    def _get_metadata(self, repo, revision):
+        deadline = time.monotonic() + self.timeout
+        url = f"{self.base_url}/api/models/{quote(repo, safe='/')}/revision/{quote(revision, safe='')}?blobs=true"
+        with self._response(url, deadline) as response:
+            length = self._content_length(response)
+            if length is not None and length > MAX_METADATA_BYTES:
+                raise UpstreamError(502, "upstream metadata exceeds the size limit", "UpstreamMetadataError")
+            encoded = bytearray()
+            while True:
+                self._remaining(deadline)
+                block = response.read(min(_CHUNK, MAX_METADATA_BYTES + 1 - len(encoded)))
+                if not block:
+                    break
+                encoded.extend(block)
+                if len(encoded) > MAX_METADATA_BYTES:
+                    raise UpstreamError(502, "upstream metadata exceeds the size limit", "UpstreamMetadataError")
+        return encoded
 
     def _verify_cached(self, path, file, deadline):
         digest, size = _new_digest(file), 0
@@ -374,7 +455,29 @@ class PublicHub:
         if size != file.size or digest.hexdigest() != file.digest:
             raise UpstreamError(502, "cached upstream file failed digest/size verification", "UpstreamVerificationError")
 
-    def obtain(self, repo, commit, path):
+    def partial_path(self, file):
+        """The on-disk prefix for a resumable public transfer."""
+        return self.cache / "partial" / f"{file.algorithm}-{file.digest}.part"
+
+    def blob_path(self, file):
+        return self.cache / "blobs" / f"{file.algorithm}-{file.digest}"
+
+    def check_space(self, files):
+        """Budget every distinct blob before starting a multi-file pull."""
+        remaining = 0
+        for blob, file in {self.blob_path(file): file for file in files}.items():
+            if os.path.lexists(blob):
+                continue
+            try:
+                with _open_regular(self.partial_path(file), single_link=True) as stream:
+                    remaining += _remaining_storage(file, stream)
+            except FileNotFoundError:
+                remaining += file.size
+        if shutil.disk_usage(ensure_directory(self.cache)).free < remaining:
+            raise ValueError(f"not enough free disk space for this selection: need {remaining:,} bytes")
+
+    def obtain(self, repo, commit, path, *, resume=False, progress=None, offline=False, reuse=()):
+        """Return verified bytes. An interrupted Range transfer stays private until verified."""
         deadline = time.monotonic() + self.timeout
         validate_repo(repo)
         if not isinstance(commit, str) or not _COMMIT.fullmatch(commit):
@@ -383,47 +486,169 @@ class PublicHub:
             validate_relative_path(path)
         except ValueError as error:
             raise UpstreamError(400, str(error), "BadRequest") from error
-        model = self.metadata(repo, commit)
+        model = self.metadata(repo, commit, offline=offline)
         file = model.files.get(path)
         if file is None:
             raise UpstreamError(404, "file is absent from the pinned upstream revision", "EntryNotFound")
         self._remaining(deadline)
-        blobs = ensure_directory(self.cache / "blobs")
-        blob = blobs / f"{file.algorithm}-{file.digest}"
+        blob = self.blob_path(file)
+        blobs = ensure_directory(blob.parent)
         if os.path.lexists(blob):
             try:
                 self._verify_cached(blob, file, deadline)
             except (OSError, ValueError) as error:
                 raise UpstreamError(502, "upstream cache path is unsafe or unreadable", "UpstreamVerificationError") from error
+            if resume:
+                self.discard_partial(file)
             return blob, file
-        descriptor, temporary_name = tempfile.mkstemp(prefix=".incoming-", dir=blobs)
-        temporary = Path(temporary_name)
-        try:
-            digest, size = _new_digest(file), 0
-            url = f"{self.base_url}/{quote(repo, safe='/')}/resolve/{commit}/{quote(path, safe='/')}"
-            with os.fdopen(descriptor, "wb") as output:
-                with self._response(url, deadline) as response:
-                    length = self._content_length(response)
-                    if length is not None and length != file.size:
-                        raise UpstreamError(502, "upstream file size differs from pinned metadata", "UpstreamVerificationError")
-                    while True:
+        free = shutil.disk_usage(blobs).free
+        if free >= file.size and self._import_cached(reuse, file, blob, deadline):
+            if resume:
+                self.discard_partial(file)
+            return blob, file
+        if offline:
+            raise UpstreamError(404, f"file not available offline: {path}", "CacheMiss")
+        url = f"{self.base_url}/{quote(repo, safe='/')}/resolve/{commit}/{quote(path, safe='/')}"
+        with self._partial(blob, file, resume) as temporary:
+            if temporary is None:
+                self._verify_cached(blob, file, deadline)
+                return blob, file
+            with _open_regular(temporary, single_link=True, writable=True) as output:
+                needed = _remaining_storage(file, output)
+                if free < needed:
+                    raise ValueError(f"not enough free disk space for {file.path}: need {needed:,} bytes")
+                for attempt in range(3):
+                    try:
+                        self._download(url, output, file, deadline, progress)
+                        break
+                    except UpstreamError as error:
+                        if (not resume or attempt == 2 or error.code != "UpstreamUnavailable"
+                                or error.status < 500):
+                            raise
+                        output.seek(0)
+                        self.cancel.wait(min(0.25 * 2 ** attempt, self._remaining(deadline)))
                         self._remaining(deadline)
-                        block = response.read(min(_CHUNK, file.size + 1 - size))
-                        if not block:
-                            break
-                        size += len(block)
-                        if size > file.size:
-                            raise UpstreamError(502, "upstream file exceeds its pinned size", "UpstreamVerificationError")
-                        digest.update(block)
-                        output.write(block)
-                if size != file.size or digest.hexdigest() != file.digest:
-                    raise UpstreamError(502, "upstream file failed digest/size verification", "UpstreamVerificationError")
                 output.flush()
                 os.fsync(output.fileno())
             try:
                 os.link(temporary, blob, follow_symlinks=False)
             except FileExistsError:
                 self._verify_cached(blob, file, deadline)
-            return blob, file
-        finally:
-            temporary.unlink(missing_ok=True)
+        return blob, file
+
+    def discard_partial(self, file):
+        """After separate verification, release only a matching, inactive private prefix."""
+        partial = self.partial_path(file)
+        if not os.path.lexists(partial):
+            return
+        try:
+            with release_lock(ensure_directory(partial.parent), self.blob_path(file).name):
+                with _open_regular(partial, single_link=True) as stream:
+                    info = os.fstat(stream.fileno())
+                if info.st_size <= file.size and os.path.samestat(info, partial.lstat()):
+                    partial.unlink()
+        except (OSError, ValueError):
+            # Keep a busy, changed or non-private entry intact.
+            return
+
+    def _import_cached(self, candidates, file, blob, deadline):
+        # Avoid linking a mutable third-party cache into our own snapshot. Hash
+        # the exact bytes being copied, then publish without replacement.
+        for path in candidates:
+            try:
+                with _open_regular(path) as source:
+                    if os.fstat(source.fileno()).st_size != file.size:
+                        continue
+                    digest = _new_digest(file)
+                    descriptor, temporary = tempfile.mkstemp(dir=blob.parent)
+                    try:
+                        with os.fdopen(descriptor, "wb") as target:
+                            remaining = file.size
+                            while remaining:
+                                self._remaining(deadline)
+                                chunk = source.read(min(remaining, _CHUNK))
+                                if not chunk:
+                                    break
+                                digest.update(chunk)
+                                target.write(chunk)
+                                remaining -= len(chunk)
+                        if remaining or digest.hexdigest() != file.digest:
+                            continue
+                        try:
+                            os.link(temporary, blob, follow_symlinks=False)
+                        except FileExistsError:
+                            self._verify_cached(blob, file, deadline)
+                        return True
+                    finally:
+                        Path(temporary).unlink(missing_ok=True)
+            except (FileNotFoundError, NotADirectoryError, PermissionError, ValueError):
+                continue
+        return False
+
+    @contextmanager
+    def _partial(self, blob, file, resume):
+        if not resume:
+            descriptor, name = tempfile.mkstemp(prefix=".incoming-", dir=blob.parent)
+            os.close(descriptor)
+            temporary = Path(name)
+            try:
+                yield temporary
+            finally:
+                temporary.unlink(missing_ok=True)
+            return
+        temporary = self.partial_path(file)
+        with release_lock(ensure_directory(temporary.parent), blob.name):
+            if os.path.lexists(blob):
+                # Another process published the blob between lookup and locking.
+                yield None
+                return
+            if not os.path.lexists(temporary):
+                temporary.touch(mode=0o600, exist_ok=False)
+            yield temporary
+            temporary.unlink()
+
+    def _download(self, url, output, file, deadline, progress):
+        # A partial is untrusted after every restart. Rehash it and authenticate
+        # the final whole file even when the server honors the requested offset.
+        size = os.fstat(output.fileno()).st_size
+        digest = _new_digest(file)
+        while output.tell() < size:
+            self._remaining(deadline)
+            block = output.read(min(_CHUNK, size - output.tell()))
+            if not block:
+                raise UpstreamError(502, "partial file changed during verification", "UpstreamVerificationError")
+            digest.update(block)
+        if progress:
+            progress(size, file.size)
+        if size < file.size:
+            with self._response(url, deadline, offset=size) as response:
+                if response.status == 206:
+                    expected = f"bytes {size}-{file.size - 1}/{file.size}"
+                    if response.getheader("Content-Range") != expected:
+                        raise UpstreamError(502, "upstream returned an unexpected byte range", "UpstreamVerificationError")
+                length = self._content_length(response)
+                remaining = file.size - size if response.status == 206 else file.size
+                if length is not None and length != remaining:
+                    raise UpstreamError(502, "upstream file size differs from pinned metadata", "UpstreamVerificationError")
+                if response.status == 200 and size:
+                    # The server ignored Range. Use its complete response from byte zero.
+                    digest, size = _new_digest(file), 0
+                    output.seek(0)
+                    output.truncate()
+                while True:
+                    self._remaining(deadline)
+                    block = response.read(min(_CHUNK, file.size + 1 - size))
+                    if not block:
+                        break
+                    size += len(block)
+                    if size > file.size:
+                        raise UpstreamError(502, "upstream file exceeds its pinned size", "UpstreamVerificationError")
+                    digest.update(block)
+                    output.write(block)
+                    if progress:
+                        progress(size, file.size)
+        if size < file.size:
+            raise UpstreamError(502, "incomplete upstream file", "UpstreamUnavailable")
+        if digest.hexdigest() != file.digest:
+            output.truncate(0)
+            raise UpstreamError(502, "upstream file failed digest/size verification", "UpstreamVerificationError")

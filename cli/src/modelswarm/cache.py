@@ -5,6 +5,8 @@ extending an existing snapshot adds complete files atomically, not as a group.
 The cache is local user state, not a directory writable by an adversarial user.
 """
 
+from contextlib import contextmanager
+import errno
 import hashlib
 import json
 import os
@@ -18,6 +20,39 @@ import tempfile
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\Z")
 _CHUNK = 4 * 1024 * 1024
+
+
+class ReleaseBusyError(ValueError):
+    pass
+
+
+@contextmanager
+def release_lock(directory, digest):
+    lock = directory / f"{digest}.lock"
+    if lock.is_symlink():
+        raise ValueError("symlink lock is not allowed")
+    descriptor = os.open(lock, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode) or os.fstat(descriptor).st_nlink != 1:
+            raise ValueError("invalid lock file")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                if os.fstat(descriptor).st_size == 0:
+                    os.write(descriptor, b"0")
+                os.lseek(descriptor, 0, os.SEEK_SET)
+                msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            if (error.errno in (errno.EAGAIN, errno.EWOULDBLOCK)
+                    or (os.name == "nt" and error.errno == errno.EACCES)):
+                raise ReleaseBusyError("another pull is using this cache entry") from error
+            raise
+        yield
+    finally:
+        os.close(descriptor)
 
 
 def cache_root(value=None):
@@ -62,19 +97,20 @@ def ensure_directory(path):
     return _directories(path, create=True)
 
 
-def _open_regular(path, *, single_link=False):
+def _open_regular(path, *, single_link=False, writable=False):
     path = Path(os.path.abspath(path))
     _directories(path.parent, create=False)
     before = path.lstat()
     if not stat.S_ISREG(before.st_mode) or (single_link and before.st_nlink != 1):
         raise ValueError(f"expected a regular private file: {path}")
-    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    mode = os.O_RDWR if writable else os.O_RDONLY
+    descriptor = os.open(path, mode | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     info = os.fstat(descriptor)
     if (not stat.S_ISREG(info.st_mode) or (info.st_dev, info.st_ino) != (before.st_dev, before.st_ino)
             or (single_link and info.st_nlink != 1)):
         os.close(descriptor)
         raise ValueError(f"file changed while opening: {path}")
-    return os.fdopen(descriptor, "rb")
+    return os.fdopen(descriptor, "r+b" if writable else "rb")
 
 
 def _verify_file(path, entry, *, single_link=False, output=None):
@@ -132,6 +168,16 @@ def _publish_blob(blobs, entry, source):
     return blob
 
 
+def _link_snapshot_file(link, blob):
+    try:
+        link.symlink_to(os.path.relpath(blob, link.parent))
+    except OSError as error:
+        # Windows without Developer Mode denies symlink creation to ordinary users.
+        if os.name != "nt" or getattr(error, "winerror", None) != 1314:
+            raise
+        os.link(blob, link, follow_symlinks=False)
+
+
 def _check_snapshot(snapshot, blobs, entries, *, verify_payloads):
     existing = set()
     if not os.path.lexists(snapshot):
@@ -157,7 +203,11 @@ def _check_snapshot(snapshot, blobs, entries, *, verify_payloads):
                 raise ValueError(f"unexpected snapshot file: {path}")
             entry = entries[relative]
             blob = blobs / entry["sha256"]
-            if not path.is_symlink() or os.readlink(path) != os.path.relpath(blob, path.parent):
+            if path.is_symlink():
+                valid = os.readlink(path) == os.path.relpath(blob, path.parent)
+            else:
+                valid = os.name == "nt" and path.samefile(blob)
+            if not valid:
                 raise ValueError(f"snapshot file is not its expected blob link: {path}")
             if verify_payloads:
                 _verify_file(blob, entry)
@@ -287,7 +337,7 @@ def materialize(cache, manifest, digest, verified):
             for relative in additions:
                 link = temporary / relative
                 ensure_directory(link.parent)
-                link.symlink_to(os.path.relpath(blobs / entries[relative]["sha256"], link.parent))
+                _link_snapshot_file(link, blobs / entries[relative]["sha256"])
             # Caller holds the per-manifest lock; reject even an empty foreign dir.
             if os.path.lexists(snapshot):
                 raise ValueError(f"snapshot appeared during publication: {snapshot}")
@@ -299,6 +349,5 @@ def materialize(cache, manifest, digest, verified):
         for relative in additions:
             link = snapshot / relative
             ensure_directory(link.parent)
-            # symlink() publishes a complete link and fails if a path exists.
-            link.symlink_to(os.path.relpath(blobs / entries[relative]["sha256"], link.parent))
+            _link_snapshot_file(link, blobs / entries[relative]["sha256"])
     return snapshot

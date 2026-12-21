@@ -153,7 +153,7 @@ def _validate_torrent(entry):
         if padding and any(unquote(urlsplit(source["url"]).path.rsplit("/", 1)[-1]) != basename
                            for source in entry["sources"]):
             raise ValueError("payload source URL must end with the model file name for a padded torrent")
-        if padding and (storage.file_path(1) != f"{basename}/.pad/{padding}"
+        if padding and (Path(storage.file_path(1)).as_posix() != f"{basename}/.pad/{padding}"
                         or storage.file_size(1) != padding or storage.file_offset(1) != entry["size"]
                         or int(storage.file_flags(1)) != int(lt.file_storage.flag_pad_file)):
             raise ValueError("torrent contains unexpected padding")

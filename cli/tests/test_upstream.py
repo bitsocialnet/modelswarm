@@ -29,6 +29,8 @@ class FixtureState:
     metadata_error_code: str = "RepoNotFound"
     body_delay: float = 0
     headers_delay: float = 0
+    ranges: str = "accept"
+    truncate_once: int = 0
 
     def metadata(self):
         siblings = []
@@ -110,7 +112,22 @@ def public_hub_fixture(files=None, lfs_paths=()):
                 payload = state.payload_overrides.get(relative, state.files[relative])
                 record = next(item for item in state.metadata()["siblings"] if item["rfilename"] == relative)
                 digest = record.get("lfs", {}).get("sha256", record["blobId"])
-                self.reply(200, payload, {"ETag": f'"{digest}"', "X-Repo-Commit": state.commit}, body)
+                headers = {"ETag": f'"{digest}"', "X-Repo-Commit": state.commit}
+                if state.truncate_once:
+                    end, state.truncate_once = state.truncate_once, 0
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload[:end])
+                    return
+                requested = self.headers.get("Range")
+                if requested and state.ranges != "ignore":
+                    start = int(requested.removeprefix("bytes=").removesuffix("-"))
+                    position = start + (state.ranges == "mismatch")
+                    headers["Content-Range"] = f"bytes {position}-{len(payload) - 1}/{len(payload)}"
+                    self.reply(206, payload[start:], headers, body)
+                    return
+                self.reply(200, payload, headers, body)
                 return
             self.reply(404, headers={"X-Error-Code": "RepoNotFound"}, body=body)
 
@@ -193,6 +210,8 @@ class UpstreamTests(unittest.TestCase):
 
     def test_missing_invalid_and_colliding_metadata_is_rejected(self):
         mutations = [
+            lambda data: data.update(id="other/model"),
+            lambda data: data.update(id=None),
             lambda data: data["siblings"][0].pop("blobId"),
             lambda data: data["siblings"][0].update(size=-1),
             lambda data: data["siblings"][0].update(size=True),
