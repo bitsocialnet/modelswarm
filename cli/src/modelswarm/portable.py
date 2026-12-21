@@ -108,19 +108,25 @@ def _encode_bundle(value):
     return (json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
 
 
-def _file_info(name, entry):
+def _file_info(name, entry, release, *, community=None, post=None):
     result = {key: entry[key] for key in ("path", "sha256", "size", "pieces_root", "format")}
     path = entry["path"]
     # Keep this aligned with validRepo/runnablePath in src/lib/hub.ts.
     if (entry["format"] == "gguf" and entry["size"] >= 24 and standalone_path(path)
-            and name.split("/")[0].lower() not in {"datasets", "spaces", "api", "models"}
+            and name.split("/")[0].lower() not in {"datasets", "spaces", "api", "models", "collections"}
             and len(path) <= 512 and all(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", part) for part in path.split("/"))):
         prefix = f"https://huggingface.co/{name}/resolve/"
         for source in entry["sources"]:
             revision, _, remote_path = source["url"].removeprefix(prefix).partition("/")
             if source["url"].startswith(prefix) and COMMIT.fullmatch(revision) and remote_path == path:
-                query = urlencode({"repo": name, "revision": revision, "file": entry["sha256"]})
-                result["model_link"] = f"https://modelswarm.org/#/hub?{query}"
+                query = {"repo": name, "revision": revision, "file": entry["sha256"], "path": path}
+                result["model_link"] = "https://modelswarm.org/#/hub?" + urlencode(query)
+                query["release"] = release
+                if community and post:
+                    query.update(community=community, post=post)
+                badge = "https://modelswarm.org/hardware-results.svg"
+                link = "https://modelswarm.org/#/hub?" + urlencode(query) + "#run-reports"
+                result["badge_markdown"] = f"[![ModelSwarm hardware results]({badge})]({link})"
                 break
     return result
 
@@ -159,7 +165,7 @@ def sign_release(args):
             "publisher": result["publisher"], "record_cid": result["cid"],
             "manifest_url": result["release"]["manifest"]["url"],
             "manifest_sha256": result["release"]["manifest"]["sha256"],
-            "files": [_file_info(manifest["name"], entry) for entry in manifest["files"]]}
+            "files": [_file_info(manifest["name"], entry, result["cid"]) for entry in manifest["files"]]}
 
 
 def _verify_bundle(path, publisher, expected_sha256, timeout):
@@ -215,7 +221,7 @@ def inspect_release(args):
     return {"command": "inspect", "signed": True, "publisher": args.publisher, "record_cid": signed["cid"],
             "manifest_url": signed["release"]["manifest"]["url"], "manifest_sha256": digest, "name": manifest["name"],
             "version": manifest["version"], "license": manifest["license"],
-            "files": [_file_info(manifest["name"], entry) for entry in manifest["files"]]}
+            "files": [_file_info(manifest["name"], entry, signed["cid"]) for entry in manifest["files"]]}
 
 
 def share_release(args):
@@ -237,7 +243,9 @@ def share_release(args):
     if result["publisher"] != publisher or result["releaseCid"] != signed["cid"]:
         raise ValueError("community crosspost differs from the signed release")
     return {"command": "share", "community": args.community, "publisher": publisher, "post_cid": result["postCid"],
-            "release_cid": signed["cid"], "manifest_sha256": digest, "signed": True}
+            "release_cid": signed["cid"], "manifest_sha256": digest, "signed": True,
+            "files": [_file_info(manifest["name"], entry, signed["cid"], community=args.community, post=result["postCid"])
+                      for entry in manifest["files"]]}
 
 
 def add_publisher_commands(commands):

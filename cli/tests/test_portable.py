@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 
 from modelswarm.cli import main
 from modelswarm.manifest import load_manifest
-from modelswarm.portable import MAX_BUNDLE_BYTES, read_bundle
+from modelswarm.portable import MAX_BUNDLE_BYTES, _file_info, read_bundle
 from modelswarm.releases import BRIDGE, bridge, read_key
 from modelswarm.upstream import PublicHub, UpstreamFile, UpstreamModel
 from test_cli import gguf, peers
@@ -33,6 +33,20 @@ def command(*args, expected=0):
 
 
 class BundleInputTests(unittest.TestCase):
+    def test_publisher_badge_distinguishes_aliases_and_preserves_the_shared_thread(self):
+        name, revision = "fixture/demo", "a" * 40
+        cid, post, community = "Qm" + "a" * 44, "Qm" + "b" * 44, "12D3KooW" + "c" * 44
+        links = set()
+        for path in ("copy.gguf", "folder/copy.gguf"):
+            entry = {"path": path, "size": 25, "sha256": "1" * 64, "pieces_root": "2" * 64, "format": "gguf",
+                     "sources": [{"url": f"https://huggingface.co/{name}/resolve/{revision}/{path}"}]}
+            data = _file_info(name, entry, cid, community=community, post=post)
+            self.assertIn("&path=" + path.replace("/", "%2F"), data["model_link"])
+            self.assertIn(f"&release={cid}&community={community}&post={post}#run-reports", data["badge_markdown"])
+            self.assertNotIn("rpc", data["badge_markdown"])
+            links.add(data["model_link"])
+        self.assertEqual(len(links), 2)
+
     def test_windows_rejects_long_signed_paths_before_transfer(self):
         registry = MagicMock()
         registry.QueryValueEx.return_value = (0, 4)
@@ -236,7 +250,9 @@ class PortableReleaseTests(unittest.TestCase):
                 remote = command(*options, "-o", self.root / "from-hub", "--sha256", digest)
                 self.assertEqual(len([request for request in state.requests if "/resolve/" in request["path"]]), 1)
                 self.assertEqual(remote["manifest_sha256"], local["manifest_sha256"])
-                self.assertEqual(remote["files"], local["files"])
+                self.assertEqual(remote["files"][0]["model_link"], local["files"][0]["model_link"])
+                self.assertIn("&path=folder%2Ftiny.gguf", remote["files"][0]["model_link"])
+                self.assertIn(f"&release={remote['record_cid']}#run-reports", remote["files"][0]["badge_markdown"])
                 self.assertIn(f"revision={state.commit}&file={digest}", remote["files"][0]["model_link"])
         manifest, _, _ = read_bundle(self.root / "from-hub", self.publisher)
         self.assertEqual([file["path"] for file in manifest["files"]], ["folder/tiny.gguf"])

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 24" width="264" height="24" role="img" aria-label="ModelSwarm hardware results">
+  <title>ModelSwarm hardware results</title>
+  <path fill="#14160f" d="M5 0h226v19l-5 5H0V5z"/>
+  <path fill="#c8ff2e" d="M98 0h166v19l-5 5H98z"/>
+  <g font-family="Verdana,Arial,sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+    <text x="49" y="16" fill="#eef2e0">ModelSwarm</text>
+    <text x="181" y="16" fill="#0d0e0a">See hardware results</text>
+  </g>
+</svg>

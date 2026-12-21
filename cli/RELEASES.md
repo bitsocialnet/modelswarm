@@ -36,7 +36,7 @@ To sign **entirely offline**, start with a canonical manifest from [modelswarm m
 modelswarm sign ./release.json --key ~/.config/modelswarm/publisher.key.json -o model.modelswarm
 ```
 
-Review and share **only** the resulting `.modelswarm` file. It contains the signed announcement, the manifest and any optional `--card` text. It contains no model weights. Signing does not publish a profile, upload a file or seed anything. A `model_link` in the JSON output points to the matching Hub file in ModelSwarm. Readers still need the bundle to check your signature.
+Review and share **only** the resulting `.modelswarm` file. It contains the signed announcement, the manifest and any optional `--card` text. It contains no model weights. Signing does not publish a profile, upload a file or seed anything. For a supported Hub GGUF, `files[].model_link` points to the exact public revision, filename and digest. Share the `.modelswarm` file alongside the **See hardware results** badge in `files[].badge_markdown`. Readers open the bundle to check its signature locally. The badge from `share` also fills in the community and post. Readers still choose whether to connect. The badge targets modelswarm.org and requires a site build with portable releases and the badge asset.
 
 As a reader, obtain the expected publisher ID through a trusted channel. Inspect the bundle without any network connection, then fetch the selected files if you choose.
 
