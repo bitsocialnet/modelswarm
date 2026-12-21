@@ -1,4 +1,5 @@
-// Explicit public download test for a pinned 105 MB file outside the catalogue.
+// Default: public 105 MB Hub file. --loopback: packaged extra variant with a missing origin.
+import { execFileSync } from 'node:child_process';
 // The second launch uses the same temporary profile with renderer requests blocked.
 import { _electron as electron } from 'playwright-core';
 import { createHash } from 'node:crypto';
@@ -8,13 +9,36 @@ import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
 
 const app = resolve(process.env.MODELSWARM_APP ?? 'build/ModelSwarm-darwin-arm64/ModelSwarm.app');
+const loopback = process.argv[2] === '--loopback';
+assert.ok(process.argv.length === 2 || (loopback && process.argv.length === 4), 'Use --loopback <path to SmolLM2 Q5_K_M>');
 const profile = realpathSync(mkdtempSync(join(tmpdir(), 'modelswarm-public-hub-')));
-const repo = 'bartowski/SmolLM2-135M-Instruct-GGUF';
-const revision = '09816acd5d99df7be770d85ea30822623dab342c';
-const file = 'SmolLM2-135M-Instruct-Q4_K_M.gguf';
-const sha256 = '2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d';
+const repo = loopback ? 'unsloth/SmolLM2-360M-Instruct-GGUF' : 'bartowski/SmolLM2-135M-Instruct-GGUF';
+const revision = loopback ? '391ed11137586e383b1be0fab9acf01d282c2e11' : '09816acd5d99df7be770d85ea30822623dab342c';
+const file = loopback ? 'SmolLM2-360M-Instruct-Q5_K_M.gguf' : 'SmolLM2-135M-Instruct-Q4_K_M.gguf';
+const sha256 = loopback ? '0d3040f47b83cd279fc653877059829cbd6e17f972f82a03f686f7d5f3834440' : '2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d';
 const listing = 'https://huggingface.co/api/models/' + repo + '/revision/' + revision + '?blobs=true';
 const target = join(profile, 'models', sha256, 'payload', 'weights.gguf');
+
+const bytes = loopback ? 289944160 : 105454432;
+
+function recover() {
+  const native = join(app, 'Contents/Resources/native');
+  const log = execFileSync(join(native, 'python/bin/python3.11'), ['-IBS', 'tests/hub_loopback.py', native, profile, resolve(process.argv[3])], {
+    env: { ...process.env, HOME: profile },
+    input: JSON.stringify({ target: { repo, revision, path: file, bytes }, sha256 }),
+    encoding: 'utf8',
+    timeout: 90_000,
+  });
+  const events = log
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  assert.ok(events.some((row) => row.event === 'source' && row.source.includes('BitTorrent only')));
+  assert.equal(events.at(-1).event, 'result');
+  assert.equal(events.at(-1).metrics.profile.sample_match, true);
+  console.log('Recovered', bytes, 'bytes via loopback without the origin.', events.at(-1).answer);
+  return events.find((row) => row.event === 'identity').root;
+}
 
 async function exercise(cold) {
   const client = await electron.launch({
@@ -22,7 +46,7 @@ async function exercise(cold) {
     executablePath: join(app, 'Contents/MacOS/ModelSwarm'),
     args: [
       `--user-data-dir=${profile}`,
-      ...(cold ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND', '--proxy-server=http://127.0.0.1:1', '--proxy-bypass-list=<-loopback>']),
+      ...(cold && !loopback ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND', '--proxy-server=http://127.0.0.1:1', '--proxy-bypass-list=<-loopback>']),
     ],
     timeout: 20_000,
   });
@@ -38,7 +62,7 @@ async function exercise(cold) {
           done({ cancel: external && request.url !== allowed });
         });
       },
-      cold ? listing : '',
+      cold && !loopback ? listing : '',
     );
     const page = await client.firstWindow({ timeout: 15_000 });
     page.setDefaultTimeout(25_000);
@@ -53,6 +77,19 @@ async function exercise(cold) {
       const input = page.getByRole('searchbox', { name: 'Search models' });
       await input.fill('https://huggingface.co/' + repo + '/resolve/' + revision + '/' + file);
       await input.press('Enter');
+      if (loopback) {
+        const consent = page.getByRole('checkbox', { name: /Use BitTorrent alongside HTTPS/ });
+        await consent.waitFor();
+        assert.equal(await consent.isChecked(), false);
+        assert.equal(await page.locator('#weight').inputValue(), file);
+        await consent.check();
+        await page.locator('#weight').selectOption({ index: 0 });
+        await consent.waitFor();
+        assert.equal(await consent.isChecked(), false);
+        assert.deepEqual(await requests(), []);
+        assert.deepEqual(errors, []);
+        return;
+      }
       const check = page.getByRole('button', { name: 'Check Hugging Face' });
       await check.waitFor();
       assert.deepEqual(await requests(), []);
@@ -108,8 +145,9 @@ async function exercise(cold) {
 }
 
 try {
-  const root = await exercise(true);
-  assert.equal(statSync(target).size, 105454432);
+  const first = await exercise(true);
+  const root = loopback ? recover() : first;
+  assert.equal(statSync(target).size, bytes);
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(target)) hash.update(chunk);
   assert.equal(hash.digest('hex'), sha256);
