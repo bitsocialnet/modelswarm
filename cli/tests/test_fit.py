@@ -225,6 +225,29 @@ class FitTests(unittest.TestCase):
         self.command("run", REPO, "--fit", "gpu:16", "--offline", expected=1)
         self.assertEqual(self.launch.call_count, 1)
 
+    def test_unfinished_high_precision_file_does_not_hide_working_offline_variant(self):
+        self.cache(Q4)
+        larger = self.files[Q8]
+        part = self.client.partial_path(larger)
+        part.parent.mkdir(parents=True)
+        incomplete = bytes(larger.size)
+        part.write_bytes(incomplete)
+        self.command("run", REPO, "--fit", "cpu:16", "--offline")
+        self.assertEqual(self.launch.call_args.args[2]["files"], [Q4])
+        self.assertEqual(part.read_bytes(), incomplete)
+        self.command("run", REPO, "--fit", "cpu:16", "--offline", "--file", Q8, expected=1)
+        self.launch.assert_called_once()
+
+    def test_offline_fit_needs_no_space_for_unavailable_weights(self):
+        self.cache(Q4)
+        part = self.client.partial_path(self.files[Q8])
+        part.parent.mkdir(parents=True)
+        part.write_bytes(GGUF[:4])
+        with patch("modelswarm.upstream.shutil.disk_usage", return_value=SimpleNamespace(free=0)):
+            self.command("run", REPO, "--fit", "cpu:16", "--offline")
+        self.assertEqual(self.launch.call_args.args[2]["files"], [Q4])
+        self.assertEqual(part.read_bytes(), GGUF[:4])
+
     def test_offline_fit_recovers_only_complete_verified_partials(self):
         item = self.files[Q4]
         part = self.client.partial_path(item)

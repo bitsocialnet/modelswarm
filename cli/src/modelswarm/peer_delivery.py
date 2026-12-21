@@ -45,9 +45,15 @@ def _archive(hub, pin, deadline):
     path = cache / (pin["v2"] + ".torrent")
     try:
         with _open_regular(path, single_link=True) as source:
-            return checked_metadata(source.read(MAX_MANIFEST_BYTES + 1), pin)
+            raw = source.read(MAX_MANIFEST_BYTES + 1)
     except FileNotFoundError:
         pass
+    else:
+        try:
+            return checked_metadata(raw, pin)
+        except ValueError:
+            # Refresh invalid content once. Never replace an unsafe path.
+            pass
     with hub._response(url, min(deadline, time.monotonic() + 10)) as response:
         if (hub._content_length(response) or 0) > MAX_MANIFEST_BYTES:
             raise ValueError("Oversized swarm metadata")
@@ -59,10 +65,17 @@ def _archive(hub, pin, deadline):
     return clean
 
 
+def pin_for(pins, file):
+    pin = pins.get((file.path, file.digest))
+    if pin and pin.get("swarms") and pin["bytes"] == file.size and file.algorithm == "sha256":
+        return pin
+    return None
+
+
 def receiver(hub, model, file, check_access, emit, progress):
     """Return a transfer callback. Only a cache miss may start a network session."""
-    pin = fit.catalogue_files(model.repo, model.commit).get((file.path, file.digest))
-    if not pin or not pin.get("swarms") or pin["bytes"] != file.size or file.algorithm != "sha256":
+    pin = pin_for(fit.catalogue_files(model.repo, model.commit), file)
+    if not pin:
         raise ValueError("No pinned swarm for this exact file and revision. Omit --swarm for HTTPS.")
 
     def receive(path, deadline):

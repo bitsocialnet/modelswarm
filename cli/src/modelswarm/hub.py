@@ -4,7 +4,6 @@ from functools import cache
 import os
 from pathlib import Path
 import re
-import stat
 import sys
 import time
 
@@ -117,20 +116,17 @@ def _fit_memory(args):
     return capacity
 
 
-def _local_candidate(hub, root, repo, file):
-    # Existence is a selection hint only. obtain() still verifies every byte.
-    if os.path.lexists(hub.blob_path(file)):
-        return True
-    # A crash after the final write can leave a complete, unpromoted prefix.
-    partial = hub.partial_path(file)
-    for path in (partial, *cache_candidates(root, repo, file)):
-        try:
-            info = path.lstat()
-        except OSError:
-            continue
-        if stat.S_ISREG(info.st_mode) and info.st_size == file.size and (path != partial or info.st_nlink == 1):
-            return True
-    return False
+def _local_candidate(hub, root, repo, snapshot, file):
+    # A peer download with gaps can have its final length. Ask the local
+    # verifier once and retain the verified blob for the selected variant.
+    check_windows_paths([snapshot / file.path])
+    try:
+        blob, _ = hub.obtain_local(file, progress=None, reuse=cache_candidates(root, repo, file))
+        return blob
+    except UpstreamError as error:
+        if error.code != "CacheMiss":
+            raise
+        return None
 
 
 def _listing(hub, repo, revision, offline, requested, expected, *, swarm=False):
@@ -187,6 +183,8 @@ def pull(args, emit):
     if args.list:
         records = [_item(entry) for entry in model.files.values() if data_filename(entry.path)]
         return {**result, "available": records}
+    snapshot = hub.cache / ("models--" + repo.replace("/", "--")) / "snapshots" / model.commit
+    available = None
     if capacity is not None:
         from .fit import recommend
         pinned = bool(requested) or args.sha256 is not None
@@ -196,9 +194,15 @@ def pull(args, emit):
             choices = [item for item in model.files.values() if _standalone(item)]
         if not choices:
             raise ValueError("no standalone GGUF with a SHA-256 available to fit")
-        available = None
+        if not pinned and swarm:
+            from .fit import catalogue_files
+            from .peer_delivery import pin_for
+            pins = catalogue_files(repo, model.commit)
+            choices = [item for item in choices if pin_for(pins, item)]
+            if not choices:
+                raise ValueError("No pinned swarm for any standalone file at this revision. Omit --swarm for HTTPS.")
         if not pinned and args.offline and args.command == "run":
-            available = cache(lambda entry: _local_candidate(hub, args.cache_dir, repo, entry))
+            available = cache(lambda entry: _local_candidate(hub, args.cache_dir, repo, snapshot, entry))
         choice, plan = recommend(model, choices, capacity, args.context, args.cache_type or "f16",
                                  pinned=pinned, available=available)
         if args.command == "fit":
@@ -213,7 +217,6 @@ def pull(args, emit):
         selected = [choice]
     else:
         selected = select_files(model, requested, args.sha256, run=args.command == "run")
-    snapshot = hub.cache / ("models--" + repo.replace("/", "--")) / "snapshots" / model.commit
     check_windows_paths(snapshot / entry.path for entry in selected)
     if swarm and (len(selected) != 1 or not _standalone(selected[0])):
         raise ValueError("--swarm requires one standalone catalogue GGUF")
@@ -233,7 +236,9 @@ def pull(args, emit):
 
         try:
             reuse = cache_candidates(args.cache_dir, repo, entry)
-            if swarm:
+            if available is not None:
+                blob = available(entry)
+            elif swarm:
                 from .peer_delivery import receiver
 
                 def check_access(deadline):
@@ -249,7 +254,7 @@ def pull(args, emit):
                 blob, _ = hub.obtain(repo, model.commit, entry.path, resume=True, progress=report,
                                      offline=local_only, reuse=reuse)
         except UpstreamError as error:
-            if args.offline or not local_only or error.code != "CacheMiss":
+            if args.offline or swarm or not local_only or error.code != "CacheMiss":
                 raise
             # A saved listing can authorize local reuse only. A fresh client
             # checks current public access once before the first network fetch,

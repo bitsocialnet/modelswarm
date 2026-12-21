@@ -550,7 +550,7 @@ class PublicHub:
         prefix = None
         with _open_regular(path, single_link=True, writable=True) as output:
             needed = _remaining_storage(file, output)
-            if free < needed:
+            if free < needed and (url is not None or receive is not None):
                 raise ValueError(f"not enough free disk space for {file.path}: need {needed:,} bytes")
             if os.fstat(output.fileno()).st_size == file.size:
                 # A peer transfer may be sparse. Promote a complete file without

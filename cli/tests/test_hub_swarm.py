@@ -15,7 +15,7 @@ import libtorrent as lt
 from modelswarm import fit, packing, swarm
 from modelswarm.cli import main
 from modelswarm.engine import session_settings
-from modelswarm.upstream import PublicHub, UpstreamFile
+from modelswarm.upstream import OriginUnavailable, PublicHub, UpstreamFile
 from test_hub import GGUF
 from test_upstream import public_hub_fixture
 
@@ -65,8 +65,12 @@ class HubSwarmTests(unittest.TestCase):
 
         self.receiver = self.enterContext(patch.object(swarm, "receive", side_effect=loopback))
         response = PublicHub._response
+        self.lookups = []
 
         def local_only(client, url, *args, **kwargs):
+            if url.startswith("https://openface.co/api/v1/torrents/"):
+                self.lookups.append(url)
+                raise OriginUnavailable(503, "no matching archive available", "UpstreamUnavailable")
             if not url.startswith(self.url + "/"):
                 raise AssertionError("Unexpected remote connection")
             return response(client, url, *args, **kwargs)
@@ -179,6 +183,7 @@ class HubSwarmTests(unittest.TestCase):
         self.torrent.write_bytes(b"invalid")
         self.assert_download(self.command("pull", self.target))
         self.receiver.assert_not_called()
+        self.assertEqual(self.lookups, [])
 
     def test_access_denied_and_changed_digests_fail_before_starting_any_swarm(self):
         self.state.metadata_status = 403
@@ -213,6 +218,20 @@ class HubSwarmTests(unittest.TestCase):
             self.assertIn("--swarm", result["error"])
         self.assertEqual(self.state.requests, [])
         self.receiver.assert_not_called()
+
+    def test_bad_cached_metadata_gets_one_refresh_without_following_links(self):
+        from modelswarm.peer_delivery import _archive
+        self.torrent.write_bytes(b"invalid")
+        response = io.BytesIO(self.raw)
+        response.getheader = lambda name: str(len(self.raw))
+        with patch.object(self.hub, "_response", return_value=response) as fetch:
+            self.assertEqual(_archive(self.hub, self.pin, time.monotonic() + 15), self.raw)
+            self.assertEqual(self.torrent.read_bytes(), self.raw)
+            fetch.assert_called_once()
+            os.link(self.torrent, self.root / "other")
+            with self.assertRaises(ValueError):
+                _archive(self.hub, self.pin, time.monotonic() + 15)
+            fetch.assert_called_once()
 
     def test_archive_lookup_saves_only_checked_file_metadata_and_reuses_it(self):
         from modelswarm.peer_delivery import _archive
@@ -290,6 +309,18 @@ class HubSwarmTests(unittest.TestCase):
             self.assert_download(launch.call_args.args[2])
             self.assertIn("BitTorrent + HTTPS", self.messages)
             self.assertEqual(self.attempts, [self.pin["v2"]])
+
+    def test_automatic_swarm_fit_filters_to_matching_archives_but_keeps_explicit_pins(self):
+        larger = "tiny-Q8_0.gguf"
+        self.state.files[larger] = self.payload + b"x"
+        self.state.lfs_paths.add(larger)
+        args = ["run", self.state.repo, "--swarm", "--fit", "cpu:8"]
+        with patch("modelswarm.runtime.executable", return_value="test"), patch("modelswarm.runtime.launch") as launch:
+            self.command(*args)
+            self.assert_download(launch.call_args.args[2])
+            self.command(*args, "--file", larger, expected=1)
+            self.assertIn("No pinned swarm", self.messages)
+            launch.assert_called_once()
 
     def test_current_head_has_to_match_a_covered_file(self):
         self.state.files[self.name] += b"other"
