@@ -1,0 +1,19 @@
+[
+  {
+    "id": "b-q35-4b-throughput-2026-08-25",
+    "date": "2026-08-25",
+    "source": "trap5 · Local LLM Benchmark History 2026",
+    "url": "https://huggingface.co/datasets/trap5/local-llm-bench-history-2026/blob/8209fbffd4913a851f14bace772f6978b8873383/series.jsonl",
+    "file": {
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "bytes": 2740937888,
+      "quantization": "Q4_K_M"
+    },
+    "hardware": "NVIDIA GeForce RTX 2080 · 8 GiB",
+    "runtime": "llama.cpp b9944 · CUDA · Linux",
+    "context_tokens": 163840,
+    "prompt_tokens_per_second": 2541.77,
+    "generation_tokens_per_second": 79.75,
+    "note": "Adapted from the author’s written summary. The raw logs are unavailable. Median of 3 uncached prompts with 2,817 tokens in and 256 out. Context is allocated capacity. llama-server router, one slot, 99 GPU layers, Flash Attention, Q4_0 keys and values, thinking off, temperature 0.4, top-p 0.95, top-k 20, repetition penalty 1.05. The source reports SHA-256 and size only."
+  }
+]
