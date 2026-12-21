@@ -52,7 +52,8 @@ def reuse(entry, path, home):
 
 
 def hub_spec(target, entry):
-    return UpstreamFile(target["path"], entry["size"], entry["sha256"], "sha256")
+    # A Hub prefix is keyed by digest, including when a catalogue filename differs.
+    return UpstreamFile((target or entry)["path"], entry["size"], entry["sha256"], "sha256")
 
 
 def discard_hub_prefix(target, entry, folder):
@@ -72,7 +73,7 @@ def _hub_prefix(hub, file, entry, path, *, recover, restart=False):
                 return size
             if size == file.size:
                 try:
-                    check_file(entry, partial, check_root=False)
+                    check_file(entry, partial, check_root=bool(entry.get("pieces_root")))
                 except ValueError:
                     pass
                 else:
@@ -91,9 +92,22 @@ def staged_hub(target, entry, folder, path, *, client=None, recover=False):
     file = hub_spec(target, entry)
     blob = hub.blob_path(file)
     if recover and os.path.lexists(blob):
-        with _open_regular(blob, single_link=True):
-            check_file(entry, blob, check_root=False)
-        os.replace(blob, path)
+        partial = hub.partial_path(file)
+        with release_lock(ensure_directory(partial.parent), blob.name), _open_regular(blob) as stream:
+            # PublicHub links the verified prefix to the blob before unlinking
+            # the prefix. A crash can leave exactly these two names for it.
+            info = os.fstat(stream.fileno())
+            if info.st_nlink != 1 and not (
+                    info.st_nlink == 2 and os.path.lexists(partial) and os.path.samestat(info, partial.lstat())):
+                raise ValueError("Expected a private download")
+            check_file(entry, blob, check_root=bool(entry.get("pieces_root")))
+            if not os.path.samestat(info, blob.lstat()) or os.fstat(stream.fileno()).st_nlink != info.st_nlink:
+                raise ValueError("Downloaded blob changed during verification")
+            if info.st_nlink == 2:
+                if not os.path.samestat(info, partial.lstat()):
+                    raise ValueError("Download prefix changed during verification")
+                partial.unlink()
+            os.replace(blob, path)
         hub.discard_partial(file)
         return file.size
     return _hub_prefix(hub, file, entry, path, recover=recover)
@@ -146,6 +160,9 @@ def swarm_archives(native, entry):
 def _receive_http(handle, info, first, count, url, size, hub, stop, deadline):
     """Feed missing pieces to the same verifier as peers. No unbounded disk queue."""
     width = info.piece_length()
+    # Keep at most four outstanding HTTPS pieces and at most 128 MiB of
+    # unverified payload even on archives with 64 MiB pieces.
+    queue_limit = min(4, 128 * MIB // width)
     index = 0
     pending = deque()
     while index < count and not stop.is_set():
@@ -169,7 +186,7 @@ def _receive_http(handle, info, first, count, url, size, hub, stop, deadline):
             while index < limit:
                 while pending and handle.have_piece(pending[0]):
                     pending.popleft()
-                if len(pending) >= 4:
+                if len(pending) >= queue_limit:
                     start = time.monotonic()
                     while not handle.have_piece(pending[0]):
                         if stop.wait(0.025) or time.monotonic() - start > 5:
@@ -209,7 +226,7 @@ def receive_archive(entry, folder, archive, raw, cancel, emit, *, peer=None, sta
     params.flags &= ~lt.torrent_flags.upload_mode
     first = info.layout().file_offset(index) // info.piece_length()
     total = math.ceil(entry["size"] / info.piece_length())
-    if info.piece_length() > 32 * MIB or not total:
+    if info.piece_length() > 64 * MIB or not total:
         raise ValueError("Unexpected piece length")
     settings = session_settings(peer is None, 0)
     session = lt.session({**settings, "upload_rate_limit": 2 * MIB})

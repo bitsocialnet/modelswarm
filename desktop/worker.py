@@ -217,14 +217,17 @@ def main():
     ensure_active(cancel)
     if command != "seed":
         emit("file", digest=entry["sha256"], name=entry["path"])
-    if target and state != "ready":
+    if command != "seed" and state != "ready":
         recovered = staged_hub(target, entry, folder, path, recover=True)
-        if recovered:
-            # Recovery reports the full size only after checking and moving the file.
+        # Only the Hub downloader can resume a short HTTP prefix. All views
+        # can adopt complete files after verifying them against their own pins.
+        if recovered and (target or recovered == entry["size"]):
             state = "ready" if recovered == entry["size"] else "paused"
             if command == "status":
                 emit("progress", completed=recovered, total=entry["size"], unit="bytes")
     if command == "status":
+        if state == "ready":
+            discard_hub_prefix(target, entry, folder)
         if target and state == "ready":
             _, info = create_file_torrent(path)
             emit("identity", digest=entry["sha256"], root=str(info.layout().root(0)))
@@ -235,6 +238,7 @@ def main():
                 fetch_hub(target, entry, folder, path, cancel, emit)
             else:
                 download(entry, folder, False, cancel)
+        discard_hub_prefix(target, entry, folder)
         emit("status", phase="ready")
     elif command == "seed":
         if state != "ready":
@@ -256,8 +260,6 @@ def main():
                 cached = reuse(entry, path, Path.home())
             ensure_active(cancel)
             if cached:
-                if target:
-                    discard_hub_prefix(target, entry, folder)
                 emit("source", source=cached + " cache")
             elif target:
                 signal.signal(signal.SIGTERM, lambda *_: cancel.set())
@@ -274,6 +276,7 @@ def main():
         # or the transition to inference after the final cancellation check.
         signal.signal(signal.SIGTERM, terminate)
         ensure_active(cancel)
+        discard_hub_prefix(target, entry, folder)
         pieces_root = entry.get("pieces_root")
         if not pieces_root:
             _, info = create_file_torrent(path)

@@ -25,7 +25,7 @@ def record(data, path="model.gguf"):
     return {"path": path, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "license": "mit"}
 
 
-def archive_fixture(folder):
+def archive_fixture(folder, *, piece_length=65536):
     weights = folder / "weights"
     weights.mkdir()
     files = lt.file_storage()
@@ -38,7 +38,7 @@ def archive_fixture(folder):
     ]:
         (source / name).write_bytes(data)
         files.add_file("archive/" + name, len(data))
-    torrent = lt.create_torrent(files, 65536)
+    torrent = lt.create_torrent(files, piece_length)
     lt.set_piece_hashes(torrent, str(folder))
     raw = lt.bencode(torrent.generate())
     info = lt.torrent_info(raw)

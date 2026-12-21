@@ -126,6 +126,16 @@ class Delivery(unittest.TestCase):
         self.assertEqual(self.requests, [("/weights", 65536 * 4)])
         self.assertEqual(list(self.target.parent.glob('*.unused')), [])
 
+    def test_large_hybrid_pieces_work_with_padded_final_bytes(self):
+        # One alternate Qwen archive uses 64 MiB pieces. Keep the real piece
+        # length but transfer only a small payload and its virtual padding.
+        alternate = self.root / "alternate"
+        alternate.mkdir()
+        _, self.raw, _, _, _ = archive_fixture(alternate, piece_length=64 * 2**20)
+        self.identity = str(lt.torrent_info(self.raw).info_hashes().v2)
+        self.assertEqual(self.fetch(self.server()).read_bytes(), self.data)
+        self.assertEqual(self.spans, [(0, len(self.data) - 1)])
+
     def test_sparse_resume_skips_interior_pieces(self):
         data = bytearray(self.data)
         data[9] ^= 1
@@ -200,6 +210,65 @@ class Delivery(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(),self.data)
         self.assertFalse(blob.exists())
         self.assertFalse(part.exists())
+
+    def test_recover_interrupted_blob_link_only_after_writer_releases_lock(self):
+        target = {"repo": "a/b", "revision": "a" * 40, "path": "sub/model.gguf", "bytes": len(self.data)}
+        hub = PublicHub(self.out)
+        file = delivery.hub_spec(target, self.entry)
+        part, blob = hub.partial_path(file), hub.blob_path(file)
+        part.parent.mkdir(parents=True)
+        part.write_bytes(self.data)
+        meta = UpstreamModel(target["repo"], target["revision"], {file.path: file})
+        with patch.object(hub, "metadata", return_value=meta), patch.object(Path, "unlink", side_effect=InterruptedError):
+            with self.assertRaises(InterruptedError):
+                hub.obtain(meta.repo, meta.commit, file.path, resume=True, offline=True)
+        self.assertTrue(blob.samefile(part))
+
+        def recover():
+            return delivery.staged_hub(target, self.entry, self.out, self.target, client=hub, recover=True)
+
+        with release_lock(part.parent, blob.name), self.assertRaises(ReleaseBusyError):
+            recover()
+        self.assertTrue(blob.samefile(part))
+        self.assertFalse(self.target.exists())
+        self.assertEqual(recover(), len(self.data))
+        self.assertEqual(self.target.read_bytes(), self.data)
+        self.assertEqual(self.target.stat().st_nlink, 1)
+        self.assertFalse(blob.exists())
+        self.assertFalse(part.exists())
+
+    def test_blob_recovery_rejects_unrelated_links_and_corrupt_pairs(self):
+        target = {"repo": "a/b", "revision": "a" * 40, "path": "sub/model.gguf", "bytes": len(self.data)}
+        hub = PublicHub(self.out)
+        file = delivery.hub_spec(target, self.entry)
+        part, blob = hub.partial_path(file), hub.blob_path(file)
+        part.parent.mkdir(parents=True)
+        blob.parent.mkdir()
+        blob.write_bytes(self.data)
+        outside = self.root / "outside"
+        outside.hardlink_to(blob)
+
+        def reject():
+            with self.assertRaises(ValueError):
+                delivery.staged_hub(target, self.entry, self.out, self.target, client=hub, recover=True)
+            self.assertFalse(self.target.exists())
+            self.assertTrue(blob.exists())
+
+        reject()
+        part.symlink_to(blob)
+        reject()
+        part.unlink()
+        part.write_bytes(self.data)
+        reject()
+        self.assertEqual(part.read_bytes(), self.data)
+        part.unlink()
+        part.hardlink_to(blob)
+        reject()
+        self.assertTrue(outside.samefile(part))
+        outside.unlink()
+        blob.write_bytes(bytes(len(self.data)))
+        reject()
+        self.assertTrue(blob.samefile(part))
 
     def test_complete_prefix_recovers_without_network_and_respects_lock(self):
         target = {"repo": "a/b", "revision": "a" * 40, "path": "sub/model.gguf", "bytes": len(self.data)}
@@ -301,6 +370,66 @@ class Delivery(unittest.TestCase):
                 worker.main()
             self.assertEqual(fetch.call_args.args[0], target)
             self.assertEqual(fetch.call_args.args[3], path)
+
+    def catalogue_worker(self, command, selected):
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+        argv = ["worker", command, str(self.out), selected, "--request"]
+        request = io.StringIO('{"prompt":"Test","reuse":true}')
+        with patch.object(sys, "argv", argv), patch.object(sys, "stdin", request), \
+                patch.object(worker, "model", return_value=self.entry), patch.object(worker, "emit") as emit, \
+                patch.object(Path, "home", return_value=self.root / "home"), patch.object(worker, "infer") as infer, \
+                patch.object(PublicHub, "_response", side_effect=AssertionError("Unexpected Hub request")), \
+                patch.object(worker, "download", side_effect=AssertionError("Unexpected download")):
+            worker.main()
+        return emit, infer
+
+    def test_catalogue_recovers_complete_hub_bytes_before_download(self):
+        digest = self.entry["sha256"]
+        folder = self.out / digest
+        payload = folder / "payload" / self.entry["path"]
+        hub = PublicHub(folder)
+        file = delivery.hub_spec({"path": "renamed.gguf"}, self.entry)
+        for selected, source in (("demo", hub.partial_path(file)), (digest, hub.blob_path(file))):
+            with self.subTest(selected=selected):
+                source.parent.mkdir(parents=True)
+                source.write_bytes(self.data)
+                if selected == "demo":
+                    with patch.dict(self.entry, pieces_root="f" * 64):
+                        emit, _ = self.catalogue_worker("status", selected)
+                    emit.assert_any_call("status", phase="idle")
+                    self.assertTrue(source.exists())
+                    self.assertFalse(payload.exists())
+                _, infer = self.catalogue_worker("pull", selected)
+                infer.assert_called_once()
+                self.assertEqual(infer.call_args.args[0], payload)
+                self.assertEqual(payload.read_bytes(), self.data)
+                self.assertFalse(source.exists())
+                payload.unlink()
+
+    def test_catalogue_cache_hit_releases_only_matching_inactive_hub_prefix(self):
+        digest = self.entry["sha256"]
+        hub = PublicHub(self.out / digest)
+        file = delivery.hub_spec({"path": "renamed.gguf"}, self.entry)
+        prefix = hub.partial_path(file)
+        prefix.parent.mkdir(parents=True)
+        prefix.write_bytes(self.data[:1000])
+        other = prefix.with_name("sha256-" + "f" * 64 + ".part")
+        other.write_bytes(b"keep")
+        cache = self.root / "home/.ollama/models/blobs/fixture"
+        cache.parent.mkdir(parents=True)
+        cache.write_bytes(self.data)
+        emit, infer = self.catalogue_worker("pull", digest)
+        emit.assert_any_call("source", source="Ollama cache")
+        infer.assert_called_once()
+        self.assertFalse(prefix.exists())
+        prefix.write_bytes(self.data[:500])
+        with release_lock(prefix.parent, hub.blob_path(file).name):
+            self.catalogue_worker("status", digest)
+        self.assertEqual(prefix.read_bytes(), self.data[:500])
+        self.catalogue_worker("status", digest)
+        self.assertFalse(prefix.exists())
+        self.assertEqual(other.read_bytes(), b"keep")
+        self.assertEqual(cache.read_bytes(), self.data)
 
     def test_torrent_selection_and_fallback(self):
         self.assertEqual(list(delivery.swarm_archives(self.root, self.entry)), [(self.identity, self.raw)])
