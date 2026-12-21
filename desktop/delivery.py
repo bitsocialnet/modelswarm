@@ -11,6 +11,7 @@ from cache_seeding import scan
 from modelswarm.cache import _open_regular, ensure_directory, release_lock
 from modelswarm.engine import InterruptedDownload, MIB, check_file
 from modelswarm import fit, peer_delivery
+from modelswarm.ranges import Ranges
 from modelswarm.swarm import receive
 from modelswarm.formats import standalone_path
 from modelswarm.upstream import PublicHub, UpstreamError, UpstreamFile, UpstreamModel, validate_repo
@@ -67,16 +68,21 @@ def _hub_prefix(hub, file, entry, path, *, recover, restart=False):
     with release_lock(ensure_directory(partial.parent), hub.blob_path(file).name):
         with _open_regular(partial, single_link=True, writable=restart) as stream:
             size = os.fstat(stream.fileno()).st_size
-            if size < file.size or (not recover and size == file.size):
+            if size < file.size:
                 return size
             if size == file.size:
+                ranges = Ranges(partial, stream, file.size)
+                if recover and ranges.known_gaps():
+                    return ranges.received()
+                if not recover:
+                    return ranges.received() if ranges.restore() else size
                 try:
                     check_file(entry, partial, check_root=bool(entry.get("pieces_root")))
                 except ValueError:
-                    pass
-                else:
-                    os.replace(partial, path)
-                    return size
+                    return ranges.received() if ranges.restore() else 0
+                os.replace(partial, path)
+                ranges.marker.unlink(missing_ok=True)
+                return size
             # Only reset an oversized prefix after checking the public metadata.
             # A file of the expected length can contain useful sparse pieces.
             if restart and size > file.size:

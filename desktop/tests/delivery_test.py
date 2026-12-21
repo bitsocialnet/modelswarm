@@ -363,6 +363,31 @@ class Delivery(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(), self.data)
         self.assertFalse(part.exists())
 
+    def test_cancelled_parallel_download_reports_only_received_bytes_then_resumes(self):
+        target = {"repo": "a/b", "revision": "a" * 40, "path": "sub/model.gguf", "bytes": len(self.data)}
+        entry = delivery.target_entry(target, self.entry["sha256"])
+        hub = self.server()
+        self.enterContext(patch("modelswarm.upstream._PARALLEL_MIN", 1))
+        counts = []
+
+        def pause(count, total):
+            if count:
+                counts.append(count)
+                hub.cancel.set()
+
+        with self.assertRaisesRegex(UpstreamError, "cancelled"):
+            hub.obtain(target["repo"], target["revision"], target["path"], resume=True, progress=pause)
+        hub.cancel.clear()
+        self.assertTrue(0 < counts[0] < len(self.data))
+        self.spans.clear()
+        with patch.object(delivery, "check_file", side_effect=AssertionError("Unexpected full-file scan")):
+            self.assertEqual(delivery.staged_hub(target, entry, self.out, self.target, client=hub, recover=True), counts[0])
+        self.assertFalse(self.target.exists())
+        self.assertFalse(self.spans)
+        delivery.fetch_hub(target, entry, self.out, self.target, self.cancel, lambda *_, **k: None, client=hub)
+        self.assertEqual(sum(end + 1 - start for start, end in self.spans), len(self.data) - counts[0])
+        self.assertEqual(self.target.read_bytes(), self.data)
+
     def test_bad_complete_prefix_requires_verified_request_to_restart(self):
         target = {"repo": "a/b", "revision": "a" * 40, "path": "sub/model.gguf", "bytes": len(self.data)}
         entry = delivery.target_entry(target, self.entry["sha256"])
