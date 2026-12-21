@@ -33,7 +33,7 @@ jobs:
       - name: Check the installed executable
         run: modelswarm run --help
       - name: Test public and offline model commands with loopback fixtures
-        run: python -m unittest discover -s cli/tests -p test_hub.py -v
+        run: python -m unittest discover -s cli/tests -p "test_hub*.py" -v
       - name: Check the public Hub client
         run: python -m unittest discover -s cli/tests -p test_upstream.py -v
       - name: Exercise local hardware estimates

@@ -11,7 +11,7 @@ import time
 from .cache import _open_regular, cache_root, check_windows_paths, ensure_directory
 from .formats import data_filename, detect_format, is_flagged, standalone_path
 from .manifest import HEX256, MAX_TOTAL_BYTES, validate_relative_path
-from .upstream import PublicHub, UpstreamFile, parse_model_ref
+from .upstream import PublicHub, UpstreamError, UpstreamFile, parse_model_ref
 
 
 _Q4 = re.compile(r"(?:^|[._-])Q4_K_M\.gguf$", re.I)
@@ -68,9 +68,12 @@ def cache_candidates(cache, repo, file):
     hf = Path(os.getenv("HF_HUB_CACHE") or hf_home / "hub")
     ollama = Path(os.getenv("OLLAMA_MODELS") or home / ".ollama/models")
     blob = Path("models--" + repo.replace("/", "--")) / "blobs" / file.digest
-    return (cache_root(cache) / blob, hf / blob, ollama / "blobs" / ("sha256-" + file.digest),
-            home / ".lmstudio/models" / repo / file.path,
-            home / ".cache/lm-studio/models" / repo / file.path)
+    candidates = (cache_root(cache) / blob, hf / blob, ollama / "blobs" / ("sha256-" + file.digest),
+                  home / ".lmstudio/models" / repo / file.path,
+                  home / ".cache/lm-studio/models" / repo / file.path)
+    if "/" in repo:
+        candidates += (home / ".openface/models" / repo.replace("/", "--") / file.path,)
+    return candidates
 
 
 def cached_release_file(hub, entry):
@@ -128,6 +131,18 @@ def _local_candidate(hub, root, repo, file):
     return False
 
 
+def _listing(hub, repo, revision, offline):
+    # Only a full commit can reuse a saved listing implicitly. Re-parse it
+    # through the same public metadata checks and fail closed on corruption.
+    if not offline and re.fullmatch(r"[0-9a-f]{40}", revision):
+        try:
+            return hub.metadata(repo, revision, offline=True), True
+        except UpstreamError as error:
+            if error.code != "CacheMiss":
+                raise
+    return hub.metadata(repo, revision, persist=True, offline=offline), offline
+
+
 def pull(args, emit):
     repo, revision, file = parse_model_ref(args.manifest, args.revision)
     if file and args.file and args.file != [file]:
@@ -138,7 +153,7 @@ def pull(args, emit):
         raise ValueError("--sha256 must be 64 lowercase hexadecimal characters")
     capacity = _fit_memory(args) if getattr(args, "fit", None) is not None else None
     hub = PublicHub(args.cache_dir, timeout=args.timeout)
-    model = hub.metadata(repo, revision, persist=True, offline=args.offline)
+    model, local_only = _listing(hub, repo, revision, args.offline)
     result = {"command": "pull", "source": "huggingface", "signed": False,
               "name": repo, "revision": model.commit, "cache_dir": str(cache_root(args.cache_dir))}
     if args.list:
@@ -185,8 +200,20 @@ def pull(args, emit):
                 emit("hub_progress", path=entry.path, completed=completed, bytes=total)
                 last = now
 
-        blob, _ = hub.obtain(repo, model.commit, entry.path, resume=True, progress=report,
-                             offline=args.offline, reuse=cache_candidates(args.cache_dir, repo, entry))
+        try:
+            blob, _ = hub.obtain(repo, model.commit, entry.path, resume=True, progress=report,
+                                 offline=local_only, reuse=cache_candidates(args.cache_dir, repo, entry))
+        except UpstreamError as error:
+            if args.offline or not local_only or error.code != "CacheMiss":
+                raise
+            # A saved listing can authorize local reuse only. A fresh client
+            # checks current public access once before the first network fetch,
+            # without satisfying that check from its in-memory model cache.
+            hub = PublicHub(args.cache_dir, timeout=args.timeout)
+            if hub.metadata(repo, model.commit) != model:
+                raise ValueError("the saved listing differs from the public metadata for this commit")
+            local_only = False
+            blob, _ = hub.obtain(repo, model.commit, entry.path, resume=True, progress=report)
         detected = detect_format(blob, filename=entry.path)
         suffix = Path(entry.path).suffix.lower()
         if is_flagged(detected) or (suffix in {".gguf", ".safetensors", ".json"} and suffix != "." + detected):

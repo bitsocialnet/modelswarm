@@ -506,7 +506,7 @@ class PublicHub:
             if resume:
                 self.discard_partial(file)
             return blob, file
-        if offline:
+        if offline and not (resume and os.path.lexists(self.partial_path(file))):
             raise UpstreamError(404, f"file not available offline: {path}", "CacheMiss")
         url = f"{self.base_url}/{quote(repo, safe='/')}/resolve/{commit}/{quote(path, safe='/')}"
         with self._partial(blob, file, resume) as temporary:
@@ -519,7 +519,7 @@ class PublicHub:
                     raise ValueError(f"not enough free disk space for {file.path}: need {needed:,} bytes")
                 for attempt in range(3):
                     try:
-                        self._download(url, output, file, deadline, progress)
+                        self._download(url, output, file, deadline, progress, offline=offline)
                         break
                     except UpstreamError as error:
                         if (not resume or attempt == 2 or error.code != "UpstreamUnavailable"
@@ -607,10 +607,14 @@ class PublicHub:
             yield temporary
             temporary.unlink()
 
-    def _download(self, url, output, file, deadline, progress):
+    def _download(self, url, output, file, deadline, progress, *, offline):
         # A partial is untrusted after every restart. Rehash it and authenticate
         # the final whole file even when the server honors the requested offset.
         size = os.fstat(output.fileno()).st_size
+        # A crash can leave all bytes on disk just before promotion to a blob.
+        # Rehash under the partial's lock, without a request or an offline fallback.
+        if offline and size != file.size:
+            raise UpstreamError(404, f"file not available offline: {file.path}", "CacheMiss")
         digest = _new_digest(file)
         while output.tell() < size:
             self._remaining(deadline)
