@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from modelswarm import __version__
 from modelswarm.upstream import PublicHub, UpstreamError
 
 
@@ -205,6 +206,7 @@ class UpstreamTests(unittest.TestCase):
                 hub = PublicHub(self.root, url)
                 hub.obtain(state.repo, state.commit, "config.json")
             for request in state.requests:
+                self.assertEqual(request["headers"]["User-Agent"], f"modelswarm/{__version__}")
                 self.assertNotIn("Authorization", request["headers"])
                 self.assertNotIn("Cookie", request["headers"])
                 self.assertNotIn("Proxy-Authorization", request["headers"])

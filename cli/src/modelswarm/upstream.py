@@ -28,6 +28,7 @@ from typing import Mapping
 import unicodedata
 from urllib.parse import quote, unquote, urljoin, urlsplit
 
+from . import __version__
 from .cache import _open_regular, cache_root, ensure_directory, release_lock
 from .manifest import MAX_FILE_BYTES, MAX_FILES, NAME_PART, validate_relative_path
 
@@ -275,7 +276,7 @@ class PublicHub:
                 target = parts.path or "/"
                 if parts.query:
                     target += "?" + parts.query
-                headers = {"User-Agent": "modelswarm/0.0.1", "Accept-Encoding": "identity", "Connection": "close"}
+                headers = {"User-Agent": f"modelswarm/{__version__}", "Accept-Encoding": "identity", "Connection": "close"}
                 ranged = offset > 0 or last is not None
                 if ranged:
                     headers["Range"] = f"bytes={offset}-" + (str(last) if last is not None else "")
