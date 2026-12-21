@@ -101,6 +101,17 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(report["profile"]["backend"], "Metal")
         self.assertNotIn("private-name", str(report))
 
+    def test_cpu_only_runtime_can_print_an_automatic_gpu_layer_count(self):
+        # Observed with the b13171 Linux ARM64 CPU plugin in a Debian VM.
+        self.result.stderr += ("load_backend: loaded CPU backend from /private/path.so\n"
+                               "load_tensors: offloaded 33/33 layers to GPU\n"
+                               "load_tensors:   CPU_Mapped model buffer size = 49.23 MiB\n"
+                               "load_tensors:   CPU_REPACK model buffer size = 12.56 MiB\n")
+        self.execute("--sample", "planet-v1")
+        report = json.loads(self.output.read_bytes())
+        self.assertNotIn("offloaded_layers", report["profile"])
+        self.assertEqual(report["profile"]["backend"], "CPU")
+
     def test_real_failure_saves_without_inventing_performance(self):
         self.result = subprocess.CompletedProcess([], 1, "", "prompt is too long (9216 tokens, max 8188)")
         self.assertEqual(self.execute("--prompt", "my private question", expected=1), "")

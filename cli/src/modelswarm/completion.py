@@ -65,8 +65,13 @@ def _timings(log, settings, prompt, samples, answer):
     device = re.search(r"llama_prepare_model_devices: using device (MTL|CUDA|Vulkan|ROCm|SYCL)\d+\b", log)
     if device and "offloaded_layers" in profile:
         profile["backend"] = "Metal" if device[1] == "MTL" else device[1]
-    elif settings["gpuLayers"] == 0 and "offloaded_layers" not in profile:
-        profile["backend"] = "CPU"
+    else:
+        # The Linux CPU build can log a positive GPU layer count in auto
+        # mode. Without a selected device that line alone proves no offload.
+        profile.pop("offloaded_layers", None)
+        buffers = set(re.findall(r"load_tensors:\s+(\S+) model buffer size", log))
+        if settings["gpuLayers"] == 0 or (buffers and buffers <= {"CPU", "CPU_Mapped", "CPU_REPACK"}):
+            profile["backend"] = "CPU"
     report = {"context_tokens": settings["context"], "profile": profile}
     too_long = re.search(r"prompt is too long \((\d+) tokens", log)
     if too_long and int(too_long[1]) <= 131072:
