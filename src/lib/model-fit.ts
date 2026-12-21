@@ -22,9 +22,13 @@ export function estimate(file: HubFile, settings: RunSettings) {
   return { required, kv, rough: !probe?.kvBytesPerToken, maxContext: probe?.maxContext };
 }
 
-export function recommend(files: HubFile[], memory: Memory, settings: RunSettings) {
+export function memoryBudget(memory: Memory) {
   // Leave headroom for the OS on shared memory and for allocations outside llama.cpp.
-  const budget = memory.gib - (memory.kind === 'gpu' ? Math.max(0.5, memory.gib * 0.05) : Math.max(2, memory.gib * 0.2));
+  return Math.max(0, memory.gib - (memory.kind === 'gpu' ? Math.max(0.5, memory.gib * 0.05) : Math.max(2, memory.gib * 0.2)));
+}
+
+export function recommend(files: HubFile[], memory: Memory, settings: RunSettings) {
+  const budget = memoryBudget(memory);
   const fit = (f: HubFile, context: number) => {
     const { required, maxContext } = estimate(f, { ...settings, context });
     return required <= budget && (!maxContext || context <= maxContext);

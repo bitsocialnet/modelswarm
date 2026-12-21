@@ -2,7 +2,7 @@ import { Logo } from '../logo/logo';
 import { ModelSearch } from '../model-search/model-search';
 import styles from './topbar.module.css';
 
-export function Topbar({ current, search = true }: { current?: 'models' | 'how' | 'release'; search?: boolean }) {
+export function Topbar({ current, search = true }: { current?: 'models' | 'how' | 'runs'; search?: boolean }) {
   return (
     <header className={styles.topbar}>
       <div className={`wrap ${styles.inner}`}>
@@ -15,7 +15,7 @@ export function Topbar({ current, search = true }: { current?: 'models' | 'how' 
           <a className={styles.link} href='#/models' aria-current={current === 'models' ? 'page' : undefined}>
             Models
           </a>
-          <a className={styles.link} href='#/release#run-reports' aria-current={current === 'release' ? 'page' : undefined}>
+          <a className={styles.link} href='#/runs' aria-current={current === 'runs' ? 'page' : undefined}>
             Run reports
           </a>
           <a className={styles.link} href='#/how' aria-current={current === 'how' ? 'page' : undefined}>

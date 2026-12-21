@@ -57,7 +57,7 @@ export default function Release() {
   const desktop = isDesktop();
   return (
     <>
-      <Topbar current='release' />
+      <Topbar />
       <main className={`wrap ${styles.main}`} id='main'>
         <Bones name='release-head' bones={releaseHead} loading={false} label='Opening the release…'>
           <header className={styles.intro}>

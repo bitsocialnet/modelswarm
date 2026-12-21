@@ -3,7 +3,7 @@ import { ReportExchange } from './report-exchange';
 import type { ReportReference } from '../../lib/discussion-links';
 import { useDesktopBusy } from '../../lib/desktop';
 import { settingsPage } from '../../lib/model-fit';
-import { describeProfile, matchesRunReport, type RunReportFile, type RunReportInput } from '../../lib/run-report';
+import { verdictLabels, describeProfile, matchesRunReport, type RunReportFile, type RunReportInput } from '../../lib/run-report';
 import styles from './run-report-table.module.css';
 
 export type ReportRow = {
@@ -31,16 +31,6 @@ type TableProps = {
   children?: ReactNode;
 };
 
-const verdictLabels: Record<RunReportInput['verdict'], string> = {
-  works: 'Works',
-  slow: 'Slow',
-  'out-of-memory': 'Out of memory',
-  crashes: 'Crashes',
-  'context-limit': 'Prompt too long',
-  'timed-out': 'Timed out',
-  'no-output': 'No output',
-  'runtime-error': 'Runtime error',
-};
 const filters = [
   { value: 'all', label: 'All' },
   { value: 'works', label: 'Works' },

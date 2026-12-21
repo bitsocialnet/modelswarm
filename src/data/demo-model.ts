@@ -1,4 +1,4 @@
-import release from './demo-release.json';
+import release from './demo-release.json' with { type: 'json' };
 
 const upstream = 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF';
 const revision = '9217f5db79a29953eb74d5343926648285ec7e67';

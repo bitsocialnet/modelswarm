@@ -221,3 +221,14 @@ export function matchesRunReport(report: RunReportInput, query: string, maxPeakG
     .split(/\s+/)
     .every((word) => machine.includes(word));
 }
+
+export const verdictLabels: Record<RunReportInput['verdict'], string> = {
+  works: 'Works',
+  slow: 'Slow',
+  'out-of-memory': 'Out of memory',
+  crashes: 'Crashes',
+  'context-limit': 'Prompt too long',
+  'timed-out': 'Timed out',
+  'no-output': 'No output',
+  'runtime-error': 'Runtime error',
+};

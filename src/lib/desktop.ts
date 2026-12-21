@@ -28,7 +28,9 @@ export function isBusyPhase(phase: DesktopState['phase']) {
   return phase === 'checking' || phase === 'downloading' || phase === 'pausing' || phase === 'running';
 }
 
-const busySnapshot = () => isDesktop() && isBusyPhase(state.phase);
+// The launcher starts in 'checking' without a selected file. Browsing
+// reports before the first selection must still allow setup links.
+const busySnapshot = () => isDesktop() && !!state.id && isBusyPhase(state.phase);
 
 export function useDesktopBusy() {
   return useSyncExternalStore(subscribe, busySnapshot);

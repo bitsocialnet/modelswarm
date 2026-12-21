@@ -6,6 +6,7 @@ import { Shelf } from './sections/shelf';
 import { Footer } from './sections/footer';
 import { RouteBones } from './components/bones/route-bones';
 
+const Runs = lazy(() => import('./runs'));
 const Hub = lazy(() => import('./hub'));
 const Catalogue = lazy(() => import('./catalogue'));
 const ModelPage = lazy(() => import('./model'));
@@ -29,6 +30,7 @@ function Home() {
 const titles: Record<string, string> = {
   '/': 'Open-weight AI models, peer to peer',
   '/models': 'Models',
+  '/runs': 'Run reports',
   '/hub': 'Open a model',
   '/how': 'How it works',
   '/release': 'Qwen2.5-0.5B-Instruct',
@@ -128,6 +130,7 @@ export function App() {
         </a>
         <Routes>
           <Route path='/' element={<Home />} />
+          <Route path='/runs' element={<Runs />} />
           <Route path='/hub' element={<Hub />} />
           <Route path='/models' element={<Catalogue />} />
           <Route path='/model' element={<ModelPage />} />

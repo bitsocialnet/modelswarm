@@ -19,12 +19,13 @@ export function Hero() {
       <div className={`wrap ${styles.grid}`}>
         <div className={styles.copy}>
           <h1 id='hero-title' className={styles.title}>
-            Find, discuss and download <span className={styles.nowrap}>open-weight</span> AI models, peer to peer
+            Find an <span className={styles.nowrap}>open-weight</span> AI model that fits your hardware
           </h1>
-          <p className={styles.lede}>Compare real runs on hardware like yours, then get the exact file directly or from a BitTorrent swarm.</p>
+          <p className={styles.lede}>Compare measured runs, choose a file for your memory budget, and download it directly or peer to peer.</p>
         </div>
         <ModelSearch id='hero-search' size='large' placeholder='Search or paste a Hugging Face URL' className={styles.search} />
         <nav className={styles.quick} aria-label='Quick searches'>
+          <a href='#/runs?view=fit'>Find a fit</a>
           <a href='#/hub'>Open a release</a>
           {quick.map(({ label, href }) => (
             <a key={label} href={href}>
