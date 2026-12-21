@@ -15,6 +15,7 @@ import threading
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from . import __version__
+from .upstream import UpstreamError
 from .cache import cache_root, cached_files, ensure_directory, materialize, release_lock, snapshot_revision
 from .engine import InterruptedDownload, MIB, check_file, describe_file, download_file, peer_address, public_source_filter
 from .formats import detect_format, is_flagged, is_flagged_path
@@ -167,24 +168,33 @@ def human_progress(args):
     return progress == "human" or (progress == "auto" and sys.stderr.isatty())
 
 
+def resolve_manifest(args, view):
+    if args.publisher is not None:
+        from .portable import read_bundle
+        return read_bundle(args.manifest, args.publisher, args.manifest_sha256, args.rpc_timeout)
+    if not args.manifest.startswith("pkc://"):
+        manifest, digest = load_manifest(args.manifest, args.manifest_sha256)
+        return manifest, digest, {}
+    if args.manifest_sha256 is not None and not HEX256.fullmatch(args.manifest_sha256):
+        raise ValueError("expected manifest SHA-256 must be 64 lowercase hexadecimal characters")
+    if view is not None:
+        view.resolving(args.manifest)
+    from .releases import resolve
+    manifest, digest, provenance = resolve(args.manifest, rpc=args.rpc,
+        timeout=args.rpc_timeout, allow_local=args.allow_local_sources)
+    if args.manifest_sha256 is not None and args.manifest_sha256 != digest:
+        raise ValueError("signed manifest does not match the requested SHA-256")
+    return manifest, digest, provenance
+
+
 def pull(args):
     view = None
     if human_progress(args):
         from .view import PullView
         view = PullView(sys.stderr)
-    provenance = {}
-    if str(args.manifest).startswith("pkc://"):
-        if args.manifest_sha256 is not None and not HEX256.fullmatch(args.manifest_sha256):
-            raise ValueError("expected manifest SHA-256 must be 64 lowercase hexadecimal characters")
-        if view is not None:
-            view.resolving(str(args.manifest))
-        from .releases import resolve
-        manifest, digest, provenance = resolve(str(args.manifest), rpc=args.rpc,
-            timeout=args.rpc_timeout, allow_local=args.allow_local_sources)
-        if args.manifest_sha256 is not None and args.manifest_sha256 != digest:
-            raise ValueError("signed manifest does not match the requested SHA-256")
-    else:
-        manifest, digest = load_manifest(args.manifest, args.manifest_sha256)
+    if args.publisher is not None and (args.manifest.startswith("pkc://") or args.rpc is not None):
+        raise ValueError("--publisher verifies a local signed bundle without a pkc:// URL or RPC")
+    manifest, digest, provenance = resolve_manifest(args, view)
     entries = select(manifest, args.file)
     flagged = [entry["path"] for entry in entries if is_flagged(entry["format"]) or is_flagged_path(entry["path"])]
     if flagged and args.file and not args.allow_unsafe:
@@ -323,6 +333,7 @@ def parser():
             command.add_argument("directory", type=Path)
         else:
             publisher_options(command)
+            command.add_argument("--publisher", help="expected publisher Peer ID to verify a local signed release bundle")
             command.add_argument("--cache-dir", type=Path)
             command.add_argument("--allow-unsafe", action="store_true", help="explicitly include code, pickle and unknown formats; never execute them")
             command.add_argument("--peer", action="append", default=[], help="explicit peer host:port or [IPv6]:port")
@@ -373,6 +384,8 @@ def parser():
     command.add_argument("--card", type=Path, help="optional UTF-8 model card, at most 24 KiB")
     publisher_options(command)
     command.set_defaults(function=publish)
+    from .portable import add_publisher_commands
+    add_publisher_commands(commands)
     return result
 
 
@@ -399,6 +412,6 @@ def main(argv=None):
     except InterruptedDownload as error:
         report_error(error, readable)
         return 130
-    except (OSError, ValueError, RuntimeError, TimeoutError) as error:
+    except (OSError, ValueError, RuntimeError, TimeoutError, UpstreamError) as error:
         report_error(error, readable)
         return 1

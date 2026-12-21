@@ -79,6 +79,11 @@ function canonical(value) {
   return value;
 }
 
+// PKC crossposts identify the embedded comment by its key-sorted JSON bytes.
+export function encodeRecord(comment) {
+  return JSON.stringify(canonical(comment));
+}
+
 function cidValue(value, label) {
   if (typeof value !== 'string' || value.length > 128) invalid(`${label} must be an IPFS CID`);
   try { return CID.parse(value); } catch { invalid(`${label} must be an IPFS CID`); }
@@ -148,7 +153,7 @@ function validateRelease(value) {
 
 /** Canonicalize the exact v0 release envelope before passing it as PKC comment.content. */
 export function encodeRelease(value) {
-  const text = JSON.stringify(canonical(validateRelease(value)));
+  const text = encodeRecord(validateRelease(value));
   if (Buffer.byteLength(text, 'utf8') > MAX_RECORD_BYTES) invalid('release content exceeds 40 KiB');
   return text;
 }
@@ -200,7 +205,7 @@ export async function verifyDiscussion({ rawComment, cid, community, parent }) {
   const { release, publisher } = await verifyRelease({
     rawComment: JSON.stringify(original), cid: comment.crosspost.cid, publisher: original.communityPublicKey,
   });
-  return { postCid: cid, releaseCid: comment.crosspost.cid, publisher, release };
+  return { postCid: cid, releaseCid: comment.crosspost.cid, author, publisher, release };
 }
 
 export async function readDiscussionRecord(fetchCid, { cid, community, parent, skipInvalid = false }) {

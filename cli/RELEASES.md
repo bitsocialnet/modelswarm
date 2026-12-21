@@ -1,22 +1,76 @@
 # Signed publisher releases
 
-`keygen`, `profile-init`, `profile-start`, `profile-renew`, `publish`, `pull pkc://…` and `serve --release` implement a prototype over real PKC author communities. The publisher signs locally with Ed25519; readers verify the immutable record and its manifest before enabling downloads. See [evaluation](RELEASES-EVALUATION.md) and the [restart and renewal evaluation](PERSISTENCE-EVALUATION.md) for evidence and limits.
+Publishers sign locally with their own Bitsocial key. [Share a portable release](#share-a-portable-release) as one file with no account or node, or [publish to a profile](#create-and-publish) through a compatible PKC provider. Both use the same signed release content and manifest v0. See [profile evaluation](RELEASES-EVALUATION.md) and the [restart and renewal evaluation](PERSISTENCE-EVALUATION.md) for evidence and limits.
 
 ## Install the optional bridge
 
-Install the [Python CLI](README.md) first, then install the separate Node bridge from this checkout:
+Install the [Python CLI](README.md), Node and Corepack first. Set up the optional signing dependencies once per installation. For a local virtual environment, replace `modelswarm` with `cli/.venv/bin/modelswarm` throughout.
 
 ```sh
-cd cli/src/modelswarm/bridge
-corepack yarn install --immutable
-cd ../../../..
+modelswarm setup-bridge
 ```
 
-The bridge pins `@pkcprotocol/pkc-js` 0.0.194 and uses Node 22.23.5+ (22.x) or 24.22.3+ (24.x), Corepack Yarn 4.17.1 and the native `better-sqlite3` dependency. Install and run with the same Node major version; switching versions may require rebuilding the native dependency. `MODELSWARM_NODE` selects another Node executable. The Python wheel includes bridge source/lockfile, but does not bundle Node, native dependencies or a node operator. A single-command cross-platform installer remains work to do.
+The bridge pins `@pkcprotocol/pkc-js` 0.0.194 and uses Node 22.23.5+ (22.x) or 24.22.3+ (24.x), Corepack Yarn 4.17.1 and the native `better-sqlite3` dependency. The setup command runs `corepack yarn install --immutable` in the installed bridge directory, which must be writable. Use the same Node major version to install and run the bridge. Set `MODELSWARM_NODE` to an absolute Node executable path to select another version. Ordinary local manifest commands and public Hub pulls need no bridge.
 
-Local manifest commands and ordinary upstream fallback do not need this bridge. Profile operations require an accessible PKC RPC node compatible with the pinned SDK. Set `MODELSWARM_RPC` or pass `--rpc`; remote connections require `wss://`, while loopback accepts `ws://`. RPC URLs may contain a capability in their path: keep them private. There is no assumed/default Forge URL. Publishing currently requires an operator-controlled node capable of creating and hosting delegated profiles.
+## Share a portable release
+
+Create a publisher key once. Keep the private file outside any directory you share and back it up. Publish the **publisher ID** printed by `keygen` on your own website or model card so readers can check it independently.
+
+```sh
+modelswarm keygen -o ~/.config/modelswarm/publisher.key.json
+```
+
+For a public Hugging Face release, choose an exact repository commit and GGUF. Verify the license label yourself. The CLI checks the file against its published size and SHA-256 before signing. A file URL with a full commit also works as the value of `--hub`, in place of the separate repository, revision and filename.
+
+```sh
+modelswarm sign --hub OWNER/MODEL --revision FULL_40_HEX_COMMIT \
+  --file model-Q4_K_M.gguf --license apache-2.0 \
+  --key ~/.config/modelswarm/publisher.key.json -o model.modelswarm
+```
+
+Use `--local-file ./model-Q4_K_M.gguf` to check the weights you already have. This contacts the Hub for metadata only. Otherwise the CLI downloads the requested files into the verified cache and can resume interrupted transfers. You can repeat `--file` to include several variants, or specify `--sha256` for an extra pin on a single variant. The release version defaults to the full commit. Use `--version` to name distinct releases from the same commit.
+
+To sign **entirely offline**, start with a canonical manifest from [modelswarm make](README.md#make-verify-and-pull). Its sources must be public HTTPS or absent for peer-only transfer.
+
+```sh
+modelswarm sign ./release.json --key ~/.config/modelswarm/publisher.key.json -o model.modelswarm
+```
+
+Review and share **only** the resulting `.modelswarm` file. It contains the signed announcement, the manifest and any optional `--card` text. It contains no model weights. Signing does not publish a profile, upload a file or seed anything. A `model_link` in the JSON output points to the matching Hub file in ModelSwarm. Readers still need the bundle to check your signature.
+
+As a reader, obtain the expected publisher ID through a trusted channel. Inspect the bundle without any network connection, then fetch the selected files if you choose.
+
+```sh
+modelswarm inspect ./model.modelswarm --publisher PUBLISHER_ID
+modelswarm pull ./model.modelswarm --publisher PUBLISHER_ID --no-discovery
+```
+
+`--no-discovery` uses the manifest’s HTTPS sources or a peer you specify. Omitting that flag enables BitTorrent discovery and can expose your IP address to peers. Both commands accept `--manifest-sha256` as an additional pin. The reader can write a copy of the verified manifest with `inspect --manifest-out ./release.json`. Keep using the bundle to authenticate future pulls.
+
+The `modelswarm/bundle/v0` JSON envelope carries a native PKC release publication with fixed depth zero, its local CID, the publisher ID and the base64-encoded canonical manifest. The signature binds the manifest SHA-256 and its location, which defaults to the UnixFS CID of those exact bytes. Local CIDs identify content and do not imply that anyone pinned it on IPFS. Preserve the bundle byte for byte. It can hold up to 16 MiB of manifest data in a 24 MiB file.
+
+## Post to a community without hosting a profile
+
+To open a discussion, choose an existing Bitsocial community that accepts ordinary PKC crossposts. You need access to a compatible RPC provider, which can be self-hosted. Keep its private URL in `MODELSWARM_RPC` or pass `--rpc`. There is no default provider. Neither a personal node nor a profile is required.
+
+The community receives the signed announcement and any model card. Other readers need to fetch the manifest separately. Pick one location **before signing**.
+
+- For HTTPS, add `--manifest-url https://YOUR-MIRROR/release.json` to `sign`. Use a direct public URL with no credentials, query parameters or fragment. Export the bytes with `inspect` and host the file unchanged at that URL.
+- For IPFS, keep the default and pin the exported bytes with the default Kubo `add` layout. Confirm the CID matches the `manifest_url` printed by `inspect`. The pinned RPC supports IPFS manifests up to 1 MiB. Use HTTPS for larger files.
+
+```sh
+modelswarm inspect model.modelswarm --publisher PUBLISHER_ID --manifest-out release.json
+
+# Only after hosting or pinning release.json, with MODELSWARM_RPC set
+modelswarm share model.modelswarm --community COMMUNITY_ID \
+  --key ~/.config/modelswarm/publisher.key.json
+```
+
+`share` is a public write. It requires the original publisher key, checks the hosted bytes against the signed SHA-256 and submits a locally signed crosspost. It verifies the resulting post before reporting `post_cid` and `release_cid`. It does not upload the manifest, host a profile or seed weights. The hub and other readers can retain copies. If publication times out, check the community for the release CID before trying again to avoid a duplicate. Interactive challenges are unsupported. A hub owner can use [the community exporter](../catalogue/community.py) to sync verified releases and replies.
 
 ## Create and publish
+
+For a discoverable profile, use an operator-controlled PKC node capable of creating and hosting delegated publisher profiles. Set `MODELSWARM_RPC` or pass `--rpc`. Remote connections require `wss://`, while loopback accepts `ws://`. RPC URL paths can contain private capabilities. No hosted Forge endpoint is assumed. Skip the key generation step if you already have a publisher key.
 
 ```sh
 export MODELSWARM_RPC='wss://YOUR-PKC-NODE/PRIVATE-RPC-CAPABILITY'
@@ -32,7 +86,7 @@ cli/.venv/bin/modelswarm publish ./release.json --key ~/.config/modelswarm/publi
   --manifest-url https://YOUR-MIRROR/release.json --card ./MODEL_CARD.md
 ```
 
-The generated key file has mode 0600, is never overwritten, and must be backed up privately. `keygen` resolves the explicitly selected output directory, including path aliases such as `/tmp`; an existing file or symlink at the output filename is still refused. The publisher identity is its `12D3KooW…` Peer ID. The owner key stays in the CLI process/bridge stdin; RPC receives signed records and public identity. `profile-init` creates a distinct node-held minter, signs its initial delegation locally and starts hosting. It leaves that profile running when the command exits. It is an initial setup command, not profile migration or delegation renewal.
+Back up your key privately. ModelSwarm refuses to overwrite it and uses mode 0600 on POSIX systems. On Windows choose a private user folder and check its permissions. `keygen` resolves the explicitly selected output directory, including `~` and path aliases such as `/tmp`. An existing file or symlink at the output filename is still refused. The publisher identity is its `12D3KooW…` Peer ID. The owner key stays in the CLI process and passes to the bridge over stdin. RPC receives signed records and public identity. `profile-init` creates a distinct node-held minter, signs its initial delegation locally and starts hosting. It leaves that profile running when the command exits. It is an initial setup command, not profile migration or delegation renewal.
 
 ## Keep a profile hosted
 
@@ -105,4 +159,6 @@ MODELSWARM_KUBO_BIN=/absolute/path/to/kubo-0.43.1/ipfs \
   cli/.venv/bin/python -m unittest discover -s cli/tests -v
 ```
 
-Install [test dependencies](README.md#tests) first. `test_persistence.py` stops, kills and resumes that node on one data directory and takes about a minute. `test_two_nodes.py` adds a second node in the same private swarm that reads the publisher without using its RPC. The real profile tests start a fresh private Kubo swarm and a loopback PKC RPC node, then stop them and remove their disposable repositories. They do not publish public releases. Without Kubo 0.43.1 those integration tests explicitly skip; a skipped suite is not evidence of profile functionality.
+Install [test dependencies](README.md#tests) first. `test_portable.py` covers local signing, pinned Hub metadata, offline inspection, tampering and a verified peer transfer. `test_community_catalogue.py` also posts a portable release from a key with no hosted profile, syncs it on an independent node and verifies the reply on the first node.
+
+The real profile tests start a fresh private Kubo swarm and a loopback PKC RPC node, then stop them and remove their disposable repositories. They do not publish public releases. `test_persistence.py` stops, kills and resumes that node on one data directory and takes about a minute. `test_two_nodes.py` adds a second node in the same private swarm that reads the publisher without using its RPC. Without Kubo 0.43.1 those integration tests explicitly skip.

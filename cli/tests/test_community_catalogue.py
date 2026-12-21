@@ -183,6 +183,44 @@ class CommunityCatalogueTests(PersistentNode, unittest.TestCase):
             time.sleep(1)
         self.fail(f"Community snapshot did not receive expected updates: {snapshot}")
 
+    def test_portable_publisher_without_a_profile_can_receive_replies(self):
+        community = self.run_community(self.fixture, "init", "--key", self.key)["community"]
+        # A different key signs a local bundle. It never creates, starts or
+        # registers a publisher profile with either private fixture node.
+        key = self.root / "new-publisher.json"
+        publisher = self.command("keygen", "-o", key)["publisher"]
+        self.secrets.append(json.loads(key.read_text())["privateKey"])
+        manifest, bundle = self.root / "tiny.json", self.root / "tiny.modelswarm"
+        self.command("make", self.source, "-o", manifest, "--name", "fixture/tiny", "--license", "MIT")
+        signed = self.command("sign", manifest, "--key", key, "-o", bundle)
+        self.assert_no_secrets(bundle.read_text())
+        self.assertEqual(signed["manifest_url"], self.ipfs_add(manifest))
+        submit = ["share", bundle, "--community", community, *self.rpc_options()]
+        wrong_key = self.command(*submit, "--key", self.key, ok=False)
+        self.assertIn("expected publisher", wrong_key["error"])
+        shared = self.command(*submit, "--key", key)
+        self.assertEqual(shared["publisher"], publisher)
+        self.assertEqual(shared["release_cid"], signed["record_cid"])
+
+        node = FixtureNode(self.root / "reader", self.root / "reader.log", kubo_bin=self.node.kubo_bin,
+                           node_bin=self.node.node_bin, swarm_key=self.node.data / "kubo" / "swarm.key",
+                           peers=self.fixture["swarm"])
+        self.addCleanup(node.kill)
+        reader = node.start()
+        [entry] = self.snapshot_when(reader, community, self.root / "reader-site", bool)
+        self.assertEqual(entry["publisher"], publisher)
+        self.assertEqual(entry["releaseCid"], shared["release_cid"])
+        self.assertEqual(entry["postCid"], shared["post_cid"])
+        reader_key = self.root / "reader.key.json"
+        author = self.command("keygen", "-o", reader_key)["publisher"]
+        reply = self.run_community(reader, "reply", community, shared["post_cid"], "--key", reader_key,
+                                   "--text", "The portable release worked on my machine.")
+        [refreshed] = self.snapshot_when(self.fixture, community, self.root / "publisher-site",
+                                         lambda entries: entries and entries[0]["replies"])
+        self.assertEqual(refreshed["replies"], [reply])
+        self.assertEqual(reply["author"], author)
+        self.assertEqual(self.requests, [])
+
     def test_new_release_and_reader_reply_cross_the_private_swarm(self):
         community = self.run_community(self.fixture, "init", "--key", self.key)["community"]
         node = FixtureNode(self.root / "reader", self.root / "reader.log", kubo_bin=self.node.kubo_bin,

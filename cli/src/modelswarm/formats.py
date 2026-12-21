@@ -3,10 +3,12 @@
 import codecs
 import json
 import math
+import re
 from pathlib import Path
 import struct
 
 
+_AUXILIARY = re.compile(r"(?:^|[/._-])(?:mmproj|imatrix|mtp|draft|adapter|lora)(?:[/._-]|$)|-\d{5}-of-\d{5}\.gguf$", re.I)
 FORMATS = frozenset({"gguf", "safetensors", "json", "text", "code", "pickle", "unknown"})
 FLAGGED_FORMATS = frozenset({"code", "pickle", "unknown"})
 MAX_HEADER_BYTES = 16 * 1024 * 1024
@@ -100,6 +102,10 @@ def _text(path):
     except UnicodeError:
         return False
     return True
+
+
+def standalone_path(path):
+    return path.lower().endswith(".gguf") and not _AUXILIARY.search(path)
 
 
 def data_filename(path):

@@ -1,10 +1,11 @@
 // Single-request subprocess boundary. Secrets arrive only over stdin; stdout is
 // one bounded JSON result, never native PKC objects/errors containing signers.
 import { once } from 'node:events';
+import { createHash } from 'node:crypto';
 import PKC, { createAnchorIpnsRecord } from '@pkcprotocol/pkc-js';
 import { CID } from 'multiformats/cid';
 import { of as ipfsHash } from 'typestub-ipfs-only-hash';
-import { encodeRelease, parsePublisher, readDiscussionRecord, scanDiscussionFeed, verifyRelease } from './protocol.mjs';
+import { encodeRecord, encodeRelease, parsePublisher, readDiscussionRecord, scanDiscussionFeed, verifyRelease } from './protocol.mjs';
 
 import { connectForge, discussionPages, ForgeError, hostOnForge } from './forge-hosting.mjs';
 
@@ -12,17 +13,24 @@ class RequestError extends Error {}
 const fail = (message) => { throw new RequestError(message); };
 const MAX_INPUT = 128 * 1024;
 const MAX_MANIFEST = 1024 * 1024; // Pinned PKC fetchCid RPC limit; no size override.
+const MAX_BUNDLE_INPUT = 24 * 1024 * 1024; // 16 MiB manifest as base64 and one PKC record.
 let pkc;
 let timer;
 const resources = [];
 
 async function input() {
   let data = '';
+  process.stdin.setEncoding('utf8');
+  let bytes = 0;
   for await (const chunk of process.stdin) {
+    bytes += Buffer.byteLength(chunk);
+    if (bytes > MAX_BUNDLE_INPUT) fail('Bridge request is too large');
     data += chunk;
-    if (Buffer.byteLength(data) > MAX_INPUT) fail('Bridge request is too large');
   }
-  try { return JSON.parse(data); } catch { fail('Bridge request must be JSON'); }
+  let request;
+  try { request = JSON.parse(data); } catch { fail('Bridge request must be JSON'); }
+  if (bytes > MAX_INPUT && !['bundle-sign', 'bundle-verify'].includes(request?.op)) fail('Bridge request is too large');
+  return request;
 }
 function rpcUrl(value) {
   if (typeof value !== 'string' || value.length > 8192) fail('A PKC RPC URL is required');
@@ -138,7 +146,9 @@ async function publishDiscussion(community, privateKey, fields, parent) {
   });
   const verification = await event(comment, 'challengeverification', () => comment.publish());
   if (!verification?.challengeSuccess || !comment.cid) fail('The community rejected publication');
-  return readDiscussion(comment.cid, community, parent);
+  const observed = await readDiscussion(comment.cid, community, parent);
+  if (observed.author !== author.address || (fields.crosspost && observed.releaseCid !== fields.crosspost.cid)) fail('The published record differs from the signed submission');
+  return observed;
 }
 
 function readDiscussion(cid, community, parent, skipInvalid = false) {
@@ -153,11 +163,41 @@ async function discussionFeed(community, maxPosts) {
   return { community, ...await scanDiscussionFeed(profile.posts, (cid, parent) => readDiscussion(cid, community, parent, true), maxPosts) };
 }
 
+// A portable record has the native, signed PKC publication and a fixed top-level
+// depth. Its CID identifies these local bytes only. No profile or pin is implied.
+async function portableRelease(request) {
+  const bytes = Buffer.from(request.manifest, 'base64');
+  if (bytes.length > 16 * 1024 * 1024 || bytes.toString('base64') !== request.manifest) fail('Invalid bundled manifest');
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  let { rawComment, cid, publisher } = request;
+  if (request.op === 'bundle-sign') {
+    await client();
+    const owner = await signer(request.privateKey);
+    publisher = owner.address;
+    const { name, version, modelCard } = request;
+    const manifest = { sha256, url: request.manifestUrl ?? 'ipfs://' + await ipfsHash(bytes) };
+    const content = encodeRelease({ schema: 'modelswarm/release/v0', name, version, modelCard, manifest });
+    const comment = await pkc.createComment({ signer: owner, communityPublicKey: publisher, title: name + ' ' + version, content });
+    if (Buffer.byteLength(JSON.stringify(comment.raw.pubsubMessageToPublish)) > 40000) fail('Signed publication exceeds 40,000 bytes. Shorten the model card.');
+    rawComment = encodeRecord({ ...comment.raw.pubsubMessageToPublish, depth: 0 });
+    cid = await ipfsHash(rawComment);
+  }
+  const { release, comment } = await verifyRelease({ rawComment, cid, publisher });
+  if (comment.title !== release.name + ' ' + release.version || Object.keys(comment).length !== 7
+      || comment.content !== encodeRelease(release) || rawComment !== encodeRecord(comment)) fail('Noncanonical signed release');
+  const { url } = release.manifest;
+  if (release.manifest.sha256 !== sha256 || /[?#]/.test(url) || (!url.startsWith('https://') && url !== 'ipfs://' + await ipfsHash(bytes))) {
+    fail('Bundled manifest differs from the signed release');
+  }
+  return { publisher, cid, rawComment, release };
+}
+
 async function main(request) {
   const timeout=request.timeout ?? 120;
   if(!Number.isFinite(timeout)||timeout<=0||timeout>3600) fail('PKC timeout must be finite and between 0 and 3600 seconds');
   timer=setTimeout(timeoutResult,timeout*1000);
   process.env.PKC_RPC_CALL_TIMEOUT_MS=String(Math.ceil(timeout*1000));
+  if (request.op === 'bundle-sign' || request.op === 'bundle-verify') return portableRelease(request);
   if(request.op==='keygen') {
     await client();
     const key=await pkc.createSigner();
@@ -187,7 +227,9 @@ async function main(request) {
   if (request.op === 'community-list') return discussionFeed(parsePublisher(request.community), request.maxPosts);
   if (request.op === 'community-share') {
     const community = parsePublisher(request.community);
-    const original = await readRelease(request.cid, parsePublisher(request.publisher));
+    const publisher = parsePublisher(request.publisher);
+    const original = request.rawComment === undefined ? await readRelease(request.cid, publisher) :
+      await verifyRelease({ rawComment: request.rawComment, cid: request.cid, publisher });
     if (original.release.name !== request.name || original.release.version !== request.version) fail('Pinned release does not match the requested model and version');
     return publishDiscussion(community, request.privateKey, { crosspost: { cid: original.cid, comment: original.comment } });
   }
