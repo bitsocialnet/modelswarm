@@ -1,0 +1,232 @@
+"""Public Hub file selection and verified snapshots for pull and run."""
+
+from functools import cache
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+import time
+
+from .cache import _open_regular, cache_root, ensure_directory
+from .formats import data_filename, detect_format, is_flagged, standalone_path
+from .manifest import HEX256, MAX_TOTAL_BYTES, validate_relative_path
+from .upstream import PublicHub, UpstreamFile, parse_model_ref
+
+
+_Q4 = re.compile(r"(?:^|[._-])Q4_K_M\.gguf$", re.I)
+
+
+def is_model_ref(value):
+    # A local manifest always wins, including the ambiguous owner/name case.
+    if "://" in value:
+        return True
+    return (value.count("/") == 1 and not value.lower().endswith((".json", ".modelswarm"))
+            and not value.startswith(("/", ".")) and not os.path.lexists(value))
+
+
+def _standalone(file):
+    return standalone_path(file.path) and file.size >= 24 and file.algorithm == "sha256"
+
+
+def select_files(model, files, expected, *, run=False):
+    if files:
+        for path in files:
+            validate_relative_path(path)
+            if path not in model.files:
+                raise ValueError(f"file absent from the pinned revision: {path}")
+        selected = [model.files[path] for path in dict.fromkeys(files)]
+    elif expected is not None:
+        selected = [file for file in model.files.values() if file.digest == expected]
+    elif run or any(path.lower().endswith(".gguf") for path in model.files):
+        options = [file for file in model.files.values() if _standalone(file)]
+        if not options:
+            raise ValueError("no standalone GGUF with a SHA-256 found; use pull --list to inspect available files")
+        preferred = [file for file in options if _Q4.search(file.path)]
+        if len(options) > 1 and len(preferred) != 1:
+            raise ValueError("multiple GGUF files available; use pull --list and select one with --file")
+        selected = preferred or options
+    else:
+        selected = [file for file in model.files.values() if data_filename(file.path)]
+    if expected is not None and (len(selected) != 1 or selected[0].digest != expected):
+        raise ValueError("--sha256 must match exactly one selected file in the pinned metadata")
+    if run and (len(selected) != 1 or not _standalone(selected[0])):
+        raise ValueError("run needs one standalone GGUF file with a SHA-256, excluding shards and sidecars")
+    if not selected or any(not data_filename(file.path) for file in selected):
+        raise ValueError("public pulls require a GGUF, safetensors, JSON or supported text file")
+    if sum(file.size for file in selected) > MAX_TOTAL_BYTES:
+        raise ValueError("selection exceeds the transfer size limit; narrow it with --file")
+    return selected
+
+
+def cache_candidates(cache, repo, file):
+    # Only look up this file in known caches. Never traverse user directories.
+    if file.algorithm != "sha256":
+        return ()
+    home = Path.home()
+    hf_home = Path(os.getenv("HF_HOME") or home / ".cache/huggingface")
+    hf = Path(os.getenv("HF_HUB_CACHE") or hf_home / "hub")
+    ollama = Path(os.getenv("OLLAMA_MODELS") or home / ".ollama/models")
+    blob = Path("models--" + repo.replace("/", "--")) / "blobs" / file.digest
+    return (cache_root(cache) / blob, hf / blob, ollama / "blobs" / ("sha256-" + file.digest),
+            home / ".lmstudio/models" / repo / file.path,
+            home / ".cache/lm-studio/models" / repo / file.path)
+
+
+def cached_release_file(hub, entry):
+    """Find local Hub bytes for a signed entry. Caller checks all signed hashes."""
+    file = UpstreamFile(entry["path"], entry["size"], entry["sha256"], "sha256")
+    path = hub.blob_path(file)
+    try:
+        with _open_regular(path):
+            return path
+    except FileNotFoundError:
+        return None
+
+
+def _link(blob, output):
+    # The private Hub snapshot contains hard links, including on Windows where
+    # symlinks often require administrator privileges or Developer Mode.
+    ensure_directory(output.parent)
+    try:
+        os.link(blob, output, follow_symlinks=False)
+    except FileExistsError:
+        if output.is_symlink() or not output.samefile(blob):
+            raise ValueError(f"unexpected file in Hub snapshot: {output}") from None
+
+
+def _item(file):
+    return {"path": file.path, "bytes": file.size, file.algorithm: file.digest}
+
+
+def _check_windows_paths(snapshot, selected):
+    if sys.platform != "win32" or str(snapshot).startswith("\\\\?\\"):
+        return
+    # MAX_PATH includes the terminating NUL and counts UTF-16 code units.
+    if not any(len(str(snapshot / file.path).encode("utf-16-le")) >= 2 * 260 for file in selected):
+        return
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+            enabled, _ = winreg.QueryValueEx(key, "LongPathsEnabled")
+    except (ImportError, OSError):
+        return  # An unknown policy is not evidence that the OS will reject it.
+    if enabled == 0:
+        raise ValueError(r"Windows long paths are disabled. Choose a shorter --cache-dir, e.g. C:\ms")
+
+
+def _fit_memory(args):
+    from .fit import memory
+    if not 512 <= args.context <= 131072:
+        raise ValueError("fit requires --context between 512 and 131072 tokens")
+    capacity = memory(args.fit, cpu_only=args.gpu_layers == 0)
+    if args.command == "run":
+        if capacity["kind"] == "cpu":
+            if args.runtime != "llama.cpp" or args.gpu_layers not in (None, 0):
+                raise ValueError("CPU fit requires llama.cpp with --gpu-layers 0. Specify gpu:N or unified:N for offload")
+            args.gpu_layers = 0
+        elif capacity["kind"] == "gpu" and args.gpu_layers == 0:
+            raise ValueError("GPU fit conflicts with --gpu-layers 0. Specify cpu:N for CPU inference")
+    return capacity
+
+
+def _local_candidate(hub, root, repo, file):
+    # Existence is a selection hint only. obtain() still verifies every byte.
+    if os.path.lexists(hub.blob_path(file)):
+        return True
+    for path in cache_candidates(root, repo, file):
+        try:
+            info = path.lstat()
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode) and info.st_size == file.size:
+            return True
+    return False
+
+
+def pull(args, emit):
+    repo, revision, file = parse_model_ref(args.manifest, args.revision)
+    if file and args.file and args.file != [file]:
+        raise ValueError("URL path conflicts with --file")
+    if args.list and (file or args.file or args.sha256):
+        raise ValueError("use --list with a repository, without a file or SHA-256")
+    if args.sha256 is not None and not HEX256.fullmatch(args.sha256):
+        raise ValueError("--sha256 must be 64 lowercase hexadecimal characters")
+    capacity = _fit_memory(args) if getattr(args, "fit", None) is not None else None
+    hub = PublicHub(args.cache_dir, timeout=args.timeout)
+    model = hub.metadata(repo, revision, persist=True, offline=args.offline)
+    result = {"command": "pull", "source": "huggingface", "signed": False,
+              "name": repo, "revision": model.commit, "cache_dir": str(cache_root(args.cache_dir))}
+    if args.list:
+        records = [_item(entry) for entry in model.files.values() if data_filename(entry.path)]
+        return {**result, "available": records}
+    requested = [file] if file else args.file
+    if capacity is not None:
+        from .fit import recommend
+        pinned = bool(requested) or args.sha256 is not None
+        if pinned:
+            choices = select_files(model, requested, args.sha256, run=True)
+        else:
+            choices = [item for item in model.files.values() if _standalone(item)]
+        if not choices:
+            raise ValueError("no standalone GGUF with a SHA-256 available to fit")
+        available = None
+        if not pinned and args.offline and args.command == "run":
+            available = cache(lambda entry: _local_candidate(hub, args.cache_dir, repo, entry))
+        choice, plan = recommend(model, choices, capacity, args.context, args.cache_type or "f16",
+                                 pinned=pinned, available=available)
+        if args.command == "fit":
+            return {"command": "fit", "name": repo, "revision": model.commit, "file": _item(choice), **plan}
+        if args.fixed_context and plan["context"] != args.context:
+            raise ValueError(f"no eligible GGUF fits at the requested {args.context} tokens. "
+                             f"Try --context {plan['context']} for {choice.path}")
+        args.context = plan["context"]
+        emit("hub_fit", explanation=plan["explanation"])
+        selected = [choice]
+    else:
+        selected = select_files(model, requested, args.sha256, run=args.command == "run")
+    snapshot = hub.cache / ("models--" + repo.replace("/", "--")) / "snapshots" / model.commit
+    _check_windows_paths(snapshot, selected)
+    if len(selected) > 1 and not args.offline:
+        hub.check_space(selected)
+    verified = []
+    for entry in selected:
+        emit("hub_file", path=entry.path, bytes=entry.size, revision=model.commit)
+        last = 0
+
+        def report(completed, total):
+            nonlocal last
+            now = time.monotonic()
+            if completed == total or now - last > 1:
+                emit("hub_progress", path=entry.path, completed=completed, bytes=total)
+                last = now
+
+        blob, _ = hub.obtain(repo, model.commit, entry.path, resume=True, progress=report,
+                             offline=args.offline, reuse=cache_candidates(args.cache_dir, repo, entry))
+        detected = detect_format(blob, filename=entry.path)
+        suffix = Path(entry.path).suffix.lower()
+        if is_flagged(detected) or (suffix in {".gguf", ".safetensors", ".json"} and suffix != "." + detected):
+            raise ValueError(f"unexpected or unsafe file format for {entry.path}: {detected}")
+        verified.append((blob, entry))
+    for blob, entry in verified:
+        _link(blob, snapshot / entry.path)
+        emit("hub_verified", path=entry.path, digest=entry.digest)
+    emit("hub_snapshot", snapshot=str(snapshot))
+    return {**result, "snapshot": str(snapshot), "files": [entry.path for entry in selected],
+            "verified": [_item(entry) for entry in selected]}
+
+
+def display(event, **fields):
+    if event == "hub_fit":
+        message = fields["explanation"]
+    elif event == "hub_progress":
+        total = fields["bytes"]
+        percent = 100 * fields["completed"] / total if total else 100
+        message = f'{percent:5.1f}% received · {fields["completed"]:,} of {total:,} bytes'
+    elif event == "hub_verified":
+        message = f'Verified {fields["path"]} · {fields["digest"]}'
+    elif event == "hub_file":
+        message = f'Hugging Face · {fields["path"]} · {fields["bytes"]:,} bytes · {fields["revision"]}'
+    else:
+        message = fields["snapshot"]
+    print(message, file=sys.stderr, flush=True)

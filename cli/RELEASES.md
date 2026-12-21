@@ -47,6 +47,12 @@ modelswarm pull ./model.modelswarm --publisher PUBLISHER_ID --no-discovery
 
 `--no-discovery` uses the manifest’s HTTPS sources or a peer you specify. Omitting that flag enables BitTorrent discovery and can expose your IP address to peers. Both commands accept `--manifest-sha256` as an additional pin. The reader can write a copy of the verified manifest with `inspect --manifest-out ./release.json`. Keep using the bundle to authenticate future pulls.
 
+To chat with a downloaded GGUF, install a [supported runtime](README.md#runtime-options) and choose its exact path from `inspect`. Offline mode rechecks the signed bundle and cached file before launching.
+
+```sh
+modelswarm run ./model.modelswarm --publisher PUBLISHER_ID --file model-Q4_K_M.gguf --offline
+```
+
 The `modelswarm/bundle/v0` JSON envelope carries a native PKC release publication with fixed depth zero, its local CID, the publisher ID and the base64-encoded canonical manifest. The signature binds the manifest SHA-256 and its location, which defaults to the UnixFS CID of those exact bytes. Local CIDs identify content and do not imply that anyone pinned it on IPFS. Preserve the bundle byte for byte. It can hold up to 16 MiB of manifest data in a 24 MiB file.
 
 ## Post to a community without hosting a profile

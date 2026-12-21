@@ -1,10 +1,20 @@
-# ModelSwarm CLI prototype
+# ModelSwarm CLI
 
-`modelswarm make`, `verify` and `pull` implement the unsigned manifest/CLI milestone with Python 3.11+ and pinned libtorrent 2.1.1. `modelswarm serve` now exposes a [local Hugging Face endpoint with verified public fallback](ENDPOINT.md). The [signed publisher release milestone](RELEASES.md) adds `keygen`, `profile-init`, `profile-start`, `profile-renew`, `publish`, profile/CID pulls and signed endpoint registration. The landing page remains a separate static app. See [MANIFEST.md](MANIFEST.md) for v0 and [EVALUATION.md](EVALUATION.md) for tested behavior and remaining work.
+Download open-weight models from public Hugging Face repositories or verified ModelSwarm releases. Run a GGUF in an installed runtime. Use [signed releases](RELEASES.md) to share a manifest and [the local endpoint](ENDPOINT.md) to use verified weights with the Hugging Face SDK.
 
 ## Install locally
 
-From the repository root, with `uv` installed:
+From this checkout's root, install the command with [uv](https://docs.astral.sh/uv/guides/tools/) and Python 3.11.
+
+```sh
+uv tool install --python 3.11 ./cli
+```
+
+The same command accepts a locally built wheel in place of `./cli`. Build one with `uv build --wheel cli`. Make sure uv's executable directory is on your PATH. This checkout is installed locally and has not been published to PyPI.
+
+The native [libtorrent 2.1.1 wheels](https://pypi.org/project/libtorrent/2.1.1/#files) for CPython 3.11 cover Linux x64 and arm64, Windows x86 and x64, macOS 14+ on Apple Silicon and macOS 15+ on Intel.
+
+For development, use an editable install in the worktree.
 
 ```sh
 uv venv --python 3.11 cli/.venv
@@ -12,7 +22,67 @@ uv pip install --python cli/.venv/bin/python -e cli
 cli/.venv/bin/modelswarm --help
 ```
 
-This installs the `modelswarm` command only in the worktree's environment. Nothing is published to PyPI or installed globally. Source installation was tested on macOS arm64 and Linux x86-64. Other platforms remain unverified.
+## Choose a file for this machine
+
+Use `fit` to get an estimate without downloading weights. Choose local detection or enter the memory budget yourself. For a single step that chooses a file, verifies it and launches a local runtime, use `run --fit`.
+
+```sh
+modelswarm fit unsloth/SmolLM2-360M-Instruct-GGUF --detect
+modelswarm fit Qwen/Qwen3-14B-GGUF --memory gpu:16 --context 32768
+modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF --fit auto --prompt "What is the largest planet?"
+```
+
+- Detection uses Apple unified memory, the capacity of a single NVIDIA GPU when available on Linux or Windows, or system RAM for CPU inference. The capacity stays on this computer. Use `--memory gpu:16`, `cpu:32` or `unified:24` for a manual estimate. Pass the same value to `run --fit` instead of `auto`.
+- The estimate reserves room for the OS or GPU, weights, context cache and runtime overhead. The [catalogue checks](../catalogue/README.md#check-pinned-download-availability) provide context limits and cache costs where available. Unknown architectures use an approximate allowance. Other apps and runtime support can change the result.
+- The recommendation keeps the context when possible and prefers the largest fitting 4–8 bit variant. `fit` may suggest a shorter context. `run --fit` starts at 2,048 tokens unless you specify `--context`, and respects explicit context, file and digest pins. CPU fitting requires llama.cpp and sets zero GPU layers. For signed bundles choose the file explicitly.
+- `fit --offline` can use saved public metadata. An unpinned `run --fit auto --offline` looks for a local variant and verifies it before running.
+
+## Download and run a public model
+
+The example below uses a 271 MB SmolLM2 file. `--list` reads public metadata only. `run` downloads the selected file over HTTPS, verifies it and passes it to [llama.cpp](https://github.com/ggml-org/llama.cpp). Install `llama-completion` or `llama-cli` on PATH before using `run`.
+
+```sh
+modelswarm pull unsloth/SmolLM2-360M-Instruct-GGUF --list
+
+modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF \
+  --revision 391ed11137586e383b1be0fab9acf01d282c2e11 \
+  --file SmolLM2-360M-Instruct-Q4_K_M.gguf \
+  --sha256 16c7f1667fea34bacad196a57b548effcb37614db4ab5677a20c8c7b823b9e63 \
+  --runtime llama.cpp --context 2048 --cache-type f16 \
+  --prompt "Name the largest planet in our Solar System."
+
+modelswarm run https://huggingface.co/unsloth/SmolLM2-360M-Instruct-GGUF/blob/391ed11137586e383b1be0fab9acf01d282c2e11/SmolLM2-360M-Instruct-Q4_K_M.gguf --offline
+```
+
+- Replace `run` with `pull` and omit runtime and prompt options to download only. Paste a public model, revision, file or direct download URL. An existing local manifest takes priority over a matching `owner/model` ID. Use `./` for a local path or the full HTTPS URL for a model.
+- For repositories with GGUFs, the default choice is the single standalone GGUF or a unique Q4_K_M. If several choices remain, select one with `--file`. A supplied SHA-256 must match exactly one selected file before transfer. For a repository without GGUFs, `pull` selects supported data files, including safetensors, JSON and text. Use `--list` to review sizes and repeat `--file` to limit a download. Split GGUFs and companion files can be downloaded explicitly. Only standalone GGUFs with SHA-256 metadata can run.
+- The [public upstream client](ENDPOINT.md#resolution-integrity-and-policy) resolves a full commit, checks every file's digest, size and format, and excludes private, gated, executable, pickle and unknown files. This path uses HTTPS without account credentials or peers. It makes no claim of publisher authorship. `--allow-unsafe` applies to manifest pulls only.
+- ModelSwarm looks for the requested SHA-256 in its own cache, the Hugging Face cache and known Ollama and LM Studio paths. It copies matching bytes into a private cache without a network download and checks the digest during the copy. Its snapshot uses hard links to the verified blobs. Treat the snapshots as read-only. Run the same command with `--offline` to recheck cached bytes with the saved repository metadata. Use a full commit to avoid a stale branch name.
+- Interrupted transfers retain the incomplete file privately. ModelSwarm retries transient interruptions twice within the original deadline. Repeat the command to continue a paused transfer. Public Hub timeouts are in seconds per request or file, up to 3,600 (`run` defaults to 3,600 and `pull` to 300). A server ignoring the byte range restarts that file from zero. Completed files are verified before appearing in the snapshot.
+
+## Run a signed release
+
+Follow [signed release setup](RELEASES.md) once. Obtain the expected publisher's Peer ID from a trusted channel. Use `inspect` to see the signed files and choose one standalone GGUF.
+
+```sh
+modelswarm inspect ./model.modelswarm --publisher PUBLISHER_ID
+modelswarm run ./model.modelswarm --publisher PUBLISHER_ID --file model.gguf
+modelswarm run ./model.modelswarm --publisher PUBLISHER_ID --file model.gguf --offline
+# With MODELSWARM_RPC set to your provider
+modelswarm run 'pkc://PUBLISHER_ID/example/model@v1#RELEASE_CID' --file model.gguf
+```
+
+Both forms verify the publisher and manifest, then check the selected file's SHA-256, torrent pieces and format before launching. Add `--manifest-sha256` to pin the signed manifest or `--sha256` to pin the GGUF. A local unsigned manifest supports `pull` and `verify` only.
+
+`run` uses previously verified bytes or the release's public HTTPS sources with peer discovery disabled. For a peer-only release, first [pull from peers](#peers-discovery-and-recovery) with the same publisher pin. A local signed bundle can run offline using the cached release or a matching public Hub blob in the same ModelSwarm cache. A `pkc://` reference always needs an RPC provider to resolve the signed record.
+
+## Runtime options
+
+Omit `--prompt` to chat. Use `--prompt -` to read a single prompt from stdin without putting the text in the shell history. `run` sends the runtime output to stdout and progress and errors to stderr. It never posts prompts, results or hardware information to ModelSwarm. The selected runtime may keep its own history. Offline mode controls ModelSwarm transfers. Check your runtime’s own network and update settings separately.
+
+- `--runtime llama.cpp` passes `--context` (default 4,096), optional `--gpu-layers` and `--cache-type f16|q8_0|q4_0`. Quantized caches enable flash attention. A single prompt disables reasoning, sets temperature zero and allows up to 128 new tokens by default. Use `--max-tokens` with `--prompt` to change that limit. Interactive use prefers `llama-cli`, which may need loopback sockets. For offline and single-prompt runs, `llama-completion` takes priority.
+- `--runtime ollama` uses [Ollama's GGUF import](https://docs.ollama.com/import) and the local server on port 11434. This creates a reusable model tagged with the file digest prefix and context size in the Ollama library, which may consume additional disk space.
+- `--runtime lmstudio` uses [lms import](https://lmstudio.ai/docs/cli/local-models/import) to hard-link the verified file into a digest-specific folder. Keep the LM Studio library on the same volume as the cache. A recent `lms` with `load --local --exact` must be installed. This worked with llmster 0.1.6-1 on Apple Silicon. ModelSwarm loads the exact file with the chosen context, opens chat and unloads its instance after the session.
 
 ## Make, verify and pull
 
@@ -36,7 +106,7 @@ The example mirror must actually serve those files, including HTTP Range request
 
 Payload source URLs cannot contain a query delimiter (`?`) or query parameters: the pinned native web-seed transport does not support them. For files with torrent padding, the decoded URL basename must match the model filename. Unsupported URLs are rejected during manifest validation. A signed release's separate HTTPS manifest URL can still use query parameters.
 
-Each command prints one JSON result to stdout, except the terminal `pull` view described below; progress events go to stderr. Errors return status 1; an interrupted pull that saves its progress returns 130. `verify` checks all listed files by default, including flagged ones, without executing them. A missing file, changed size/hash/root or detected format mismatch makes verification fail.
+These manifest commands print one JSON result to stdout, except the terminal `pull` view described below; progress events go to stderr. Errors return status 1; an interrupted pull that saves its progress returns 130. `verify` checks all listed files by default, including flagged ones, without executing them. A missing file, changed size/hash/root or detected format mismatch makes verification fail.
 
 When stderr is a terminal, `pull` draws a live view instead of JSON events: the release header (with the publisher signature for `pkc://` pulls), a map of the current file's pieces, the latest verified pieces and their sources, a piece count per source, and the transfer rate. Bad pieces, sources dropped for sending one, refetched pieces and finished files stay in the scrollback. When stdout is a terminal too, the view replaces the JSON result and an error prints as one `error` line; redirected stdout still receives the JSON result. `--progress json` keeps JSON events and the JSON result on a terminal; `--progress human` forces the view and, without a terminal, prints only those lasting lines. `NO_COLOR` turns off colour. A peer is named by its address and an HTTP source by its manifest host, including after a redirect when the file has one HTTP source. libtorrent 2.1.1 reports which connection each block was requested from, not which one delivered it, so a piece is credited to the source asked for most of its blocks. In JSON mode, `file_started` includes `total_pieces` and `piece_size`, and a `source_banned` event names a source libtorrent dropped after a bad piece.
 
@@ -79,7 +149,7 @@ models--example--model/
   snapshots/<manifest-digest-prefix>/<relative-file-path>
 ```
 
-The revision is the first 40 hex characters of the manifest's SHA-256, not a Hugging Face Git commit. A full-digest marker detects revision-prefix conflicts. There are no `refs/main` updates. Snapshot files are relative symlinks to verified blobs; only a successfully validated selection becomes visible. A new snapshot is published atomically. Extending an existing safe subset adds complete files atomically after the selected set verifies, but the extension is not transactional as a group.
+The revision is the first 40 hex characters of the manifest's SHA-256. A full-digest marker detects revision-prefix conflicts. There are no `refs/main` updates. Snapshot files are relative symlinks to verified blobs. Windows uses hard links if it denies symlink creation. Only a successfully validated selection becomes visible. A new snapshot is published atomically. Extending an existing safe subset adds complete files atomically after the selected set verifies, but the extension is not transactional as a group.
 
 ```python
 from huggingface_hub import snapshot_download
