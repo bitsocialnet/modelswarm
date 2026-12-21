@@ -72,10 +72,12 @@ function bundleRuntime(native: string, llamaDir: string) {
       "\nimport sys\nfor key, value in build_time_vars.items():\n    if isinstance(value, str):\n        build_time_vars[key] = value.replace('@python@', sys.base_prefix)\n",
   );
   for (const name of ['libtorrent', 'libtorrent.dylibs']) cpSync(join(modules, name), join(native, name), { recursive: true, verbatimSymlinks: true });
-  for (const file of ['__init__', 'engine', 'formats', 'manifest', 'cache', 'packing', 'upstream'])
+  for (const file of ['__init__', 'engine', 'formats', 'manifest', 'cache', 'packing', 'upstream', 'completion'])
     cpSync(`../cli/src/modelswarm/${file}.py`, join(native, 'modelswarm', file + '.py'));
   cpSync('worker.py', join(native, 'worker.py'));
   cpSync('cache_seeding.py', join(native, 'cache_seeding.py'));
+  cpSync('delivery.py', join(native, 'delivery.py'));
+  cpSync('../cli/src/modelswarm/test-prompts.json', join(native, 'test-prompts.json'));
   cpSync('../src/data/openface.json', join(native, 'openface.json'));
   execFileSync(runtime, ['-IB', 'prepare_models.py', join(native, 'weights')]);
   cpSync('../public/demo/qwen-q4-k-m.json', join(native, 'qwen-q4-k-m.json'));
@@ -122,7 +124,7 @@ try {
   }
   const dir = join(app, 'app');
   mkdirSync(dir);
-  for (const file of ['main', 'preload', 'policy', 'runner']) cpSync(`build/app/${file}.js`, join(dir, file + '.js'));
+  for (const file of ['main', 'preload', 'policy', 'runner', 'target']) cpSync(`build/app/${file}.js`, join(dir, file + '.js'));
   cpSync(site, join(dir, 'site'), { recursive: true });
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'ModelSwarm', main: 'main.js', version, private: true }));
   const [output] = await packager({

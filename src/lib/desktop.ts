@@ -1,5 +1,6 @@
+import { sameTarget } from '../../desktop/target';
 import { useEffect, useSyncExternalStore } from 'react';
-import type { DesktopState, ModelSwarmDesktop } from '../../desktop/api';
+import type { DesktopState, ModelSwarmDesktop, HubTarget } from '../../desktop/api';
 
 declare global {
   interface Window {
@@ -33,13 +34,14 @@ export function useDesktopBusy() {
   return useSyncExternalStore(subscribe, busySnapshot);
 }
 
-export function useDesktopState(id: string) {
+export function useDesktopState(id: string, target?: HubTarget) {
   const current = useDesktopSnapshot();
   const { id: active, phase } = current;
+  const matches = active === id && sameTarget(current.target, target);
   useEffect(() => {
-    if (active !== id && (!active || !isBusyPhase(phase))) {
-      window.modelSwarmDesktop?.send({ action: 'select', id });
+    if (!matches && (!active || !isBusyPhase(phase))) {
+      window.modelSwarmDesktop?.send({ action: 'select', id, ...(target ? { target } : {}) });
     }
-  }, [id, active, phase]);
-  return current;
+  }, [id, active, phase, target, matches]);
+  return !matches && current.id === id ? { ...current, id: '' } : current;
 }

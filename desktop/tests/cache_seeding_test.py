@@ -100,6 +100,18 @@ class CacheSeeding(unittest.TestCase):
         (self.hf / "blob").write_bytes(b"after")
         self.assertEqual((staging / record(b"first")["sha256"]).read_bytes(), b"first")
 
+    def test_scan_stops_after_all_requested_snapshots_are_verified(self):
+        data = b"one verified file"
+        entry = record(data)
+        for folder in (self.hf, self.ollama):
+            (folder / "blob").write_bytes(data)
+        self.working.mkdir()
+        with patch.object(hashlib, "file_digest", wraps=hashlib.file_digest) as digest:
+            matches = cache.scan(self.home, {entry["sha256"]: entry}, self.working)
+        self.assertEqual([item["source"] for item in matches], ["Hugging Face"])
+        self.assertEqual((self.working / entry["sha256"]).read_bytes(), data)
+        self.assertEqual(digest.call_count, 1)
+
     def test_scan_skips_unreadable_root(self):
         entry = record(b"other")
         (self.lm / "model.gguf").write_bytes(b"other")

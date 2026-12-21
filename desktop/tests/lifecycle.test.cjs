@@ -17,6 +17,7 @@ const op=process.argv[4];
 const log=msg=>require('node:fs').appendFileSync('operations',msg+'\\n');
 log(op);
 const {existsSync, readFileSync}=require('node:fs');
+if(op==='status'||op==='pull') require('node:fs').writeFileSync(op+'.json',readFileSync(0));
 const match={id:'a'.repeat(64),name:'test.gguf',bytes:2**31,source:'Ollama',license:'mit',seeders:0,observedAt:'2026-12-12'};
 if(op==='status') console.log(JSON.stringify({event:'status',phase:existsSync('idle')?'idle':'ready'}));
 if(op==='swarm') setInterval(()=>{},50);
@@ -70,6 +71,25 @@ if(op==='seed'){
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+test('a Hub selection keeps its exact source even for a catalogue digest', () =>
+  withSeed(async ({ runner, dir, until, current }) => {
+    const id = 'b'.repeat(64);
+    mkdirSync(join(dir, 'weights'));
+    writeFileSync(join(dir, 'weights', id + '.json'), '{}');
+    writeFileSync(join(dir, 'idle'), '');
+    const target = { repo: 'mirror/copy', revision: 'a'.repeat(40), path: 'sub/renamed.gguf', bytes: 1234 };
+    const input = (op) => JSON.parse(readFileSync(join(dir, op + '.json'), 'utf8'));
+    for (const selection of [target, { ...target, revision: 'b'.repeat(40) }, undefined]) {
+      runner.dispatch({ action: 'select', id, target: selection });
+      await until(() => current().phase === 'idle');
+      assert.deepEqual(input('status').target, selection);
+      assert.deepEqual(current().target, selection);
+      runner.dispatch({ action: 'run', id, prompt: 'test', peers: false, download: true });
+      await until(() => current().phase === 'ready');
+      assert.deepEqual(input('pull').target, selection);
+    }
+  }));
 
 test('closing a seed waits for exit and never starts another worker', () =>
   withSeed(async ({ runner, dir }) => {

@@ -74,12 +74,15 @@ def cache_files(root):
         return
 
 
-def scan(home, records, staging=None, room=None, misses=None):
+def scan(home, records, staging=None, room=None, misses=None, *, include_cli=False):
     if not records:
         return []
     sizes = {entry["bytes"] for entry in records.values()}
     matches = {}
-    for source, root in roots(home):
+    locations = roots(home)
+    if include_cli:
+        locations += (("ModelSwarm CLI", home / ".cache/modelswarm/hub"),)
+    for source, root in locations:
         for _, _, names, directory in cache_files(root):
             for name in names:
                 if os.getppid() == 1:
@@ -119,6 +122,8 @@ def scan(home, records, staging=None, room=None, misses=None):
                         if room is not None:
                             room -= entry["bytes"]
                         matches[digest] = match_for(entry, source)
+                        if len(matches) == len(records):
+                            return list(matches.values())
                 except OSError:
                     # An inaccessible or disappearing cache entry is not a match.
                     continue

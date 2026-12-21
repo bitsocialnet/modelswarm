@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { DesktopState, ModelSwarmDesktop } from './api';
 
 const desktop: ModelSwarmDesktop = {
+  hardware: () => ipcRenderer.invoke('models:hardware'),
   send(action) {
     ipcRenderer.send('models:action', action);
   },
