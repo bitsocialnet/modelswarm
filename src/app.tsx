@@ -62,18 +62,19 @@ function PagePosition() {
   useEffect(() => {
     if (pathname !== '/model') document.title = (titles[pathname] ?? 'Page unavailable') + ' · ModelSwarm';
     if (moveToPage(hash) || !hash) return;
-    // The discussion heading arrives after its bundled snapshot.
-    const observer = new MutationObserver(() => {
-      if (moveToPage(hash)) observer.disconnect();
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
     // A publisher badge can require an explicit file selection before the section exists.
     const awaitsHub = pathname === '/hub' && ['#setup', '#run-reports', '#discussion-title', '#publish'].includes(hash);
-    const timeout = awaitsHub ? undefined : setTimeout(() => observer.disconnect(), 5000);
-    return () => {
+    const observer = new MutationObserver(() => {
+      if (moveToPage(hash)) stop();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    let timeout: number | undefined;
+    if (!awaitsHub) timeout = window.setTimeout(stop, 5000);
+    function stop() {
       observer.disconnect();
-      clearTimeout(timeout);
-    };
+      window.clearTimeout(timeout);
+    }
+    return stop;
   }, [pathname, hash, model]);
 
   useEffect(() => {
