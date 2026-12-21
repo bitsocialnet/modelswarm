@@ -547,11 +547,12 @@ class PublicHub:
         return blob, file
 
     def _fill_partial(self, path, file, url, deadline, resume, progress, free, receive):
+        prefix = None
         with _open_regular(path, single_link=True, writable=True) as output:
             needed = _remaining_storage(file, output)
             if free < needed:
                 raise ValueError(f"not enough free disk space for {file.path}: need {needed:,} bytes")
-            if receive is not None and os.fstat(output.fileno()).st_size == file.size:
+            if os.fstat(output.fileno()).st_size == file.size:
                 # A peer transfer may be sparse. Promote a complete file without
                 # contacting anyone, but let the swarm repair unverified pieces.
                 try:
@@ -559,24 +560,35 @@ class PublicHub:
                 except UpstreamError as error:
                     if error.code != "UpstreamVerificationError":
                         raise
+                    if receive is None and url is None:
+                        raise UpstreamError(404, f"file not complete offline: {file.path}", "CacheMiss") from error
+                    # A full length does not certify any contiguous prefix.
+                    prefix = 0
                 else:
                     os.fsync(output.fileno())
                     if progress:
                         progress(file.size, file.size)
                     return
         if receive is not None:
-            # The native writer needs the path closed. It may return a checked
-            # public URL for direct HTTP fallback or None for local verification.
-            url = receive(path, deadline)
+            # A stalled swarm can supply a verified prefix for HTTPS. Keep its
+            # other pieces on disk until actual replacement bytes arrive.
+            fallback = receive(path, deadline)
+            if fallback is None:
+                url, prefix = None, None
+            else:
+                url, contiguous = fallback
+                if contiguous is not None:
+                    prefix = contiguous
         with _open_regular(path, single_link=True, writable=True) as output:
             for attempt in range(3):
                 try:
-                    self._download(url, output, file, deadline, progress, offline=url is None)
+                    self._download(url, output, file, deadline, progress, offline=url is None, prefix=prefix)
                     break
                 except UpstreamError as error:
                     if (not resume or attempt == 2 or error.code != "UpstreamUnavailable"
                             or error.status < 500):
                         raise
+                    prefix = output.tell()
                     output.seek(0)
                     self.cancel.wait(min(0.25 * 2 ** attempt, self._remaining(deadline)))
                     self._remaining(deadline)
@@ -654,12 +666,14 @@ class PublicHub:
             yield temporary
             temporary.unlink()
 
-    def _download(self, url, output, file, deadline, progress, *, offline):
+    def _download(self, url, output, file, deadline, progress, *, offline, prefix=None):
         # A partial is untrusted after every restart. Rehash it and authenticate
         # the final whole file even when the server honors the requested offset.
         size = os.fstat(output.fileno()).st_size
-        # A crash can leave all bytes on disk just before promotion to a blob.
-        # Rehash under the partial's lock, without a request or an offline fallback.
+        if size > file.size:
+            raise UpstreamError(502, "partial file exceeds pinned size", "UpstreamVerificationError")
+        if prefix is not None:
+            size = min(size, prefix)
         if offline and size != file.size:
             raise UpstreamError(404, f"file not available offline: {file.path}", "CacheMiss")
         digest = _new_digest(file)
@@ -685,7 +699,6 @@ class PublicHub:
                     # The server ignored Range. Use its complete response from byte zero.
                     digest, size = _new_digest(file), 0
                     output.seek(0)
-                    output.truncate()
                 while True:
                     self._remaining(deadline)
                     block = response.read(min(_CHUNK, file.size + 1 - size))
@@ -701,5 +714,6 @@ class PublicHub:
         if size < file.size:
             raise UpstreamError(502, "incomplete upstream file", "UpstreamUnavailable")
         if digest.hexdigest() != file.digest:
-            output.truncate(0)
+            if not offline:
+                output.truncate(0)
             raise UpstreamError(502, "upstream file failed digest/size verification", "UpstreamVerificationError")

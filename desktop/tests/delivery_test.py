@@ -314,6 +314,11 @@ class Delivery(unittest.TestCase):
                     delivery.fetch_hub(target, dict(entry, size=1), self.out, self.target, self.cancel,
                                        lambda *_, **k: None, client=hub)
                 self.assertEqual(part.read_bytes(), invalid)
+                if len(invalid) == file.size:
+                    with patch.object(hub, "_response", side_effect=UpstreamError(404, "unavailable", "EntryNotFound")):
+                        with self.assertRaises(UpstreamError):
+                            delivery.fetch_hub(target, entry, self.out, self.target, self.cancel, lambda *_, **k: None, client=hub)
+                    self.assertEqual(part.read_bytes(), invalid)
                 response = io.BytesIO(self.data)
                 response.status = 200
                 response.getheader = lambda _: str(len(self.data))

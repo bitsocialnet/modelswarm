@@ -100,16 +100,8 @@ def receiver(hub, model, file, check_access, emit, progress):
                 continue
         if url is None:
             raise ValueError("Origin unavailable and no pinned swarm finished. Rerun with --swarm to resume.")
-        # Only the verified, contiguous prefix can become an HTTP Range offset.
-        with _open_regular(path, writable=True, single_link=True) as partial:
-            size = os.fstat(partial.fileno()).st_size
-            if prefix is not None and prefix < size:
-                partial.truncate(prefix)
-            elif prefix is None and size == file.size:
-                # This full-length file already failed SHA-256. Without piece
-                # metadata, there is no trustworthy nonzero offset to request.
-                partial.truncate(0)
+        # Keep sparse pieces in case direct HTTPS also fails.
         emit("hub_source", source="HTTPS fallback")
-        return url
+        return url, prefix
 
     return receive

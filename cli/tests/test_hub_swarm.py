@@ -88,6 +88,47 @@ class HubSwarmTests(unittest.TestCase):
         self.assertFalse(self.hub.partial_path(self.file).exists())
         self.assertFalse(list(self.cache.rglob("*.unused")))
 
+    def test_offline_checks_and_unavailable_origin_preserve_valid_interior_pieces(self):
+        part = self.hub.partial_path(self.file)
+        part.parent.mkdir(parents=True)
+        width = lt.torrent_info(self.raw).piece_length()
+        interrupted = bytes(width) + self.payload[width:]
+        part.write_bytes(interrupted)
+        self.command("pull", self.target, "--offline", expected=1)
+        self.assertEqual(self.state.requests, [])
+        self.assertEqual(hashlib.sha256(part.read_bytes()).digest(), hashlib.sha256(interrupted).digest())
+        self.state.metadata_status = 404
+        self.command("pull", self.target, expected=1)
+        self.assertEqual(hashlib.sha256(part.read_bytes()).digest(), hashlib.sha256(interrupted).digest())
+        self.receiver.assert_not_called()
+        self.state.metadata_status = 200
+        self.assert_download(self.command("pull", self.target, "--swarm"))
+        self.assertEqual([r["headers"]["Range"] for r in self.state.requests if "/resolve/" in r["path"]],
+                         [f"bytes=0-{width - 1}"])
+
+    def test_explicit_https_pull_can_replace_a_sparse_peer_file_without_discovery(self):
+        part = self.hub.partial_path(self.file)
+        part.parent.mkdir(parents=True)
+        part.write_bytes(bytes(256) + self.payload[256:])
+        self.assert_download(self.command("pull", self.target))
+        self.assertNotIn("Range", self.state.requests[-1]["headers"])
+        self.receiver.assert_not_called()
+
+    def test_stalled_peer_file_survives_an_unavailable_https_response(self):
+        part = self.hub.partial_path(self.file)
+        width = lt.torrent_info(self.raw).piece_length()
+        interrupted = self.payload[:width] + bytes(width) + self.payload[2 * width:]
+
+        def stall(entry, path, *args, **kwargs):
+            path.write_bytes(interrupted)
+            raise swarm.Stalled(width)
+
+        self.receiver.side_effect = stall
+        self.state.redirects[self.name] = self.url + "/unavailable"
+        self.command("pull", self.target, "--swarm", expected=1)
+        self.assertEqual(hashlib.sha256(part.read_bytes()).digest(), hashlib.sha256(interrupted).digest())
+        self.assertFalse(self.hub.blob_path(self.file).exists())
+
     def test_combined_pull_repairs_sparse_data_and_only_requests_missing_pieces(self):
         part = self.hub.partial_path(self.file)
         part.parent.mkdir(parents=True)

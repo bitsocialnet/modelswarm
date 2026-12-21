@@ -76,9 +76,9 @@ def _hub_prefix(hub, file, entry, path, *, recover, restart=False):
                 else:
                     os.replace(partial, path)
                     return size
-            # An offline selection can have stale metadata. Only a user-requested
-            # pull with independently verified Hub metadata can restart from zero.
-            if restart:
+            # Only reset an oversized prefix after checking the public metadata.
+            # A file of the expected length can contain useful sparse pieces.
+            if restart and size > file.size:
                 stream.truncate(0)
             return 0
 
