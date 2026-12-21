@@ -139,3 +139,50 @@ class HubRecoveryTests(unittest.TestCase):
         self.assertEqual(saved, original)
         self.assertEqual(len(self.state.requests), 1)
         self.assertTrue(self.state.requests[0]["path"].startswith("/api/"))
+
+    def test_installed_catalogue_allows_a_first_offline_fit_but_never_synthesizes_main(self):
+        repo = "unsloth/Qwen3.5-4B-GGUF"
+        commit = "e87f176479d0855a907a41277aca2f8ee7a09523"
+        with patch.object(PublicHub, "_connect", side_effect=AssertionError("network access")):
+            result = self.command("fit", repo.lower(), "--revision", commit, "--offline", "--memory", "gpu:8")
+            self.assertEqual(result["metadata"], "bundled-subset")
+            self.assertEqual(result["file"]["path"], "Qwen3.5-4B-Q8_0.gguf")
+            self.command("fit", repo, "--offline", "--memory", "gpu:8", expected=1)
+            self.command("fit", repo, "--revision", "0" * 40, "--offline", "--memory", "gpu:8", expected=1)
+            self.command("pull", repo, "--revision", commit, "--offline", expected=1)
+
+    def test_first_use_checks_local_bytes_against_package_pins_without_faking_a_listing(self):
+        self.openface.parent.mkdir(parents=True)
+        self.openface.write_bytes(b"x" * len(GGUF))
+        args = ("pull", self.state.repo, "--revision", self.state.commit)
+        pins = {(Q4, SUM): {"bytes": len(GGUF)}}
+        with (patch("modelswarm.fit.catalogue_files", return_value=pins),
+              patch.object(PublicHub, "_connect", side_effect=AssertionError("network access"))):
+            self.command("pull", self.pin, "--offline", expected=1)
+            self.openface.write_bytes(GGUF)
+            self.command("pull", self.pin, "--sha256", "0" * 64, expected=1)
+            result = self.command("pull", self.pin, "--sha256", SUM)
+            self.assertEqual(result["metadata"], "bundled-subset")
+            self.assertEqual((Path(result["snapshot"]) / Q4).read_bytes(), GGUF)
+            self.assertEqual(result, self.command(*args, "--offline", "--sha256", SUM))
+            self.assertEqual(self.command(*args, "--offline", "--list")["metadata"], "bundled-subset")
+            self.assertFalse((PublicHub(self.cache, self.url).cache / "models").exists())
+        full = self.command(*args, "--list")
+        self.assertNotIn("metadata", full)
+        self.assertEqual(len(full["available"]), 2)
+
+    def test_missing_catalogue_file_requires_fresh_access_and_matching_public_bytes(self):
+        pins = {(Q4, SUM): {"bytes": len(GGUF)}}
+        with patch("modelswarm.fit.catalogue_files", return_value=pins):
+            self.state.metadata_override = self.state.metadata() | {"gated": True}
+            self.command("pull", self.pin, expected=1)
+            self.state.metadata_override = None
+            self.state.files[Q4] += b"drift"
+            self.command("pull", self.pin, expected=1)
+            self.assertTrue(all(r["path"].startswith("/api/") for r in self.state.requests))
+            self.state.files[Q4] = GGUF
+            self.state.requests.clear()
+            result = self.command("pull", self.pin)
+            self.assertEqual(result["verified"][0]["sha256"], SUM)
+            self.assertEqual(sum("/resolve/" in r["path"] for r in self.state.requests), 1)
+            self.assertEqual(sum(r["path"].startswith("/api/") for r in self.state.requests), 1)

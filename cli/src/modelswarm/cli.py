@@ -367,8 +367,8 @@ def hub_options(command, *, metadata_only=False):
     command.add_argument("--revision", help="Hub branch, tag or full 40-hex commit")
     command.add_argument("--sha256", help="pin one model file by its 64-hex SHA-256")
     command.add_argument("--offline", action="store_true",
-                         help="estimate from cached Hub metadata" if metadata_only else
-                         "recheck local bytes against cached Hub metadata or a signed bundle without fetching")
+                         help="estimate using saved metadata or bundled file pins" if metadata_only else
+                         "recheck local bytes against saved metadata, bundled pins or a signed release without fetching")
 
 
 def parser():

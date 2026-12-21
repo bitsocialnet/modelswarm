@@ -99,7 +99,7 @@ def observe(pair):
     url = f"https://huggingface.co/{repo['name']}/resolve/{repo['revision']}/{file['path']}"
     handler = HubRedirect()
     handler.expected, handler.revision, handler.matched = file, repo['revision'], False
-    row = {'sha256': file['sha256'], 'url': url, 'available': False}
+    row = {'sha256': file['sha256'], 'bytes': file['bytes'], 'url': url, 'available': False}
     try:
         req = Request(url, headers={'Range': f'bytes=0-{LIMIT-1}', 'Accept-Encoding': 'identity'})
         with build_opener(handler).open(req, timeout=18) as stream:

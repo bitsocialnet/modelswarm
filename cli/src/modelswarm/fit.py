@@ -91,6 +91,13 @@ def memory(spec, *, cpu_only=False):
     return {"kind": match[1], "gib": int(match[2]), "source": "manual"}
 
 
+def catalogue_files(repo, commit):
+    records = json.loads(Path(__file__).with_name("delivery.json").read_text(encoding="utf-8"))
+    base = f"https://huggingface.co/{repo}/resolve/{commit}/"
+    return {(r["url"][len(base):], r["sha256"]): r for r in records
+            if r["url"][:len(base)].lower() == base.lower()}
+
+
 def recommend(model, files, capacity, context, cache_type, *, pinned=False, available=None):
     """Prefer keeping context, then the largest standard quantization that fits.
 
@@ -99,10 +106,7 @@ def recommend(model, files, capacity, context, cache_type, *, pinned=False, avai
     gib = capacity["gib"]
     reserve = max(0.5, 0.05 * gib) if capacity["kind"] == "gpu" else max(2, 0.2 * gib)
     budget = gib - reserve
-    records = json.loads(Path(__file__).with_name("delivery.json").read_text(encoding="utf-8"))
-    base = f"https://huggingface.co/{model.repo}/resolve/{model.commit}/"
-    probes = {(r["url"][len(base):], r["sha256"]): r for r in records
-              if r["url"][:len(base)].lower() == base.lower()}
+    probes = catalogue_files(model.repo, model.commit)
     ordered = sorted(files, key=lambda item: (bool(STANDARD.search(item.path)), item.size), reverse=True)
     missing = False
     for length in [context] + [c for c in reversed(CONTEXTS) if c < context]:

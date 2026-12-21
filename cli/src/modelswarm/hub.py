@@ -11,7 +11,7 @@ import time
 from .cache import _open_regular, cache_root, check_windows_paths, ensure_directory
 from .formats import data_filename, detect_format, is_flagged, standalone_path
 from .manifest import HEX256, MAX_TOTAL_BYTES, validate_relative_path
-from .upstream import PublicHub, UpstreamError, UpstreamFile, parse_model_ref
+from .upstream import PublicHub, UpstreamError, UpstreamFile, UpstreamModel, parse_model_ref
 
 
 _Q4 = re.compile(r"(?:^|[/._-])Q4_K_M\.gguf$", re.I)
@@ -133,14 +133,27 @@ def _local_candidate(hub, root, repo, file):
     return False
 
 
-def _listing(hub, repo, revision, offline):
+def _listing(hub, repo, revision, offline, requested, expected):
     # Only a full commit can reuse a saved listing implicitly. Re-parse it
     # through the same public metadata checks and fail closed on corruption.
-    if not offline and re.fullmatch(r"[0-9a-f]{40}", revision):
+    if re.fullmatch(r"[0-9a-f]{40}", revision):
         try:
             return hub.metadata(repo, revision, offline=True), True
         except UpstreamError as error:
             if error.code != "CacheMiss":
+                raise
+            if offline or requested or expected:
+                from .fit import catalogue_files
+                pins = catalogue_files(repo, revision)
+                files = {path: UpstreamFile(path, info["bytes"], digest, "sha256")
+                         for (path, digest), info in pins.items()}
+                # These are selected files, never a complete repository listing.
+                # For online use, only resolve an explicitly named file or hash.
+                named = requested and all(path in files for path in requested)
+                by_digest = not requested and any(f.digest == expected for f in files.values())
+                if files and (offline or named or by_digest):
+                    return UpstreamModel(repo, revision, files, bundled=True), True
+            if offline:
                 raise
     return hub.metadata(repo, revision, persist=True, offline=offline), offline
 
@@ -155,13 +168,15 @@ def pull(args, emit):
         raise ValueError("--sha256 must be 64 lowercase hexadecimal characters")
     capacity = _fit_memory(args) if getattr(args, "fit", None) is not None else None
     hub = PublicHub(args.cache_dir, timeout=args.timeout)
-    model, local_only = _listing(hub, repo, revision, args.offline)
+    requested = [file] if file else args.file
+    model, local_only = _listing(hub, repo, revision, args.offline, requested, args.sha256)
     result = {"command": "pull", "source": "huggingface", "signed": False,
               "name": repo, "revision": model.commit, "cache_dir": str(cache_root(args.cache_dir))}
+    if model.bundled:
+        result["metadata"] = "bundled-subset"
     if args.list:
         records = [_item(entry) for entry in model.files.values() if data_filename(entry.path)]
         return {**result, "available": records}
-    requested = [file] if file else args.file
     if capacity is not None:
         from .fit import recommend
         pinned = bool(requested) or args.sha256 is not None
@@ -177,6 +192,8 @@ def pull(args, emit):
         choice, plan = recommend(model, choices, capacity, args.context, args.cache_type or "f16",
                                  pinned=pinned, available=available)
         if args.command == "fit":
+            if model.bundled:
+                plan["metadata"] = "bundled-subset"
             return {"command": "fit", "name": repo, "revision": model.commit, "file": _item(choice), **plan}
         if args.fixed_context and plan["context"] != args.context:
             raise ValueError(f"no eligible GGUF fits at the requested {args.context} tokens. "
@@ -203,8 +220,12 @@ def pull(args, emit):
                 last = now
 
         try:
-            blob, _ = hub.obtain(repo, model.commit, entry.path, resume=True, progress=report,
-                                 offline=local_only, reuse=cache_candidates(args.cache_dir, repo, entry))
+            reuse = cache_candidates(args.cache_dir, repo, entry)
+            if model.bundled and local_only:
+                blob, _ = hub.obtain_local(entry, progress=report, reuse=reuse)
+            else:
+                blob, _ = hub.obtain(repo, model.commit, entry.path, resume=True, progress=report,
+                                     offline=local_only, reuse=reuse)
         except UpstreamError as error:
             if args.offline or not local_only or error.code != "CacheMiss":
                 raise
@@ -212,7 +233,11 @@ def pull(args, emit):
             # checks current public access once before the first network fetch,
             # without satisfying that check from its in-memory model cache.
             hub = PublicHub(args.cache_dir, timeout=args.timeout)
-            if hub.metadata(repo, model.commit) != model:
+            fresh = hub.metadata(repo, model.commit)
+            if model.bundled:
+                if any(fresh.files.get(item.path) != item for item in selected):
+                    raise ValueError("the selected catalogue file differs from the public metadata for this commit")
+            elif fresh != model:
                 raise ValueError("the saved listing differs from the public metadata for this commit")
             local_only = False
             blob, _ = hub.obtain(repo, model.commit, entry.path, resume=True, progress=report)

@@ -64,6 +64,7 @@ class UpstreamModel:
     repo: str
     commit: str
     files: Mapping[str, UpstreamFile]
+    bundled: bool = False
 
 
 def validate_repo(repo):
@@ -490,6 +491,19 @@ class PublicHub:
         file = model.files.get(path)
         if file is None:
             raise UpstreamError(404, "file is absent from the pinned upstream revision", "EntryNotFound")
+        url = f"{self.base_url}/{quote(repo, safe='/')}/resolve/{commit}/{quote(path, safe='/')}"
+        return self._obtain(file, None if offline else url, deadline, resume, progress, reuse)
+
+    def obtain_local(self, file, *, progress, reuse):
+        """Recheck a packaged SHA-256 pin. A missing file cannot trigger a network request."""
+        if (file.algorithm != "sha256" or not _SHA256.fullmatch(file.digest)
+                or not 0 < file.size <= MAX_FILE_BYTES):
+            raise ValueError("invalid local file pin")
+        validate_relative_path(file.path)
+        return self._obtain(file, None, time.monotonic() + self.timeout, True, progress, reuse)
+
+    def _obtain(self, file, url, deadline, resume, progress, reuse):
+        offline = url is None
         self._remaining(deadline)
         blob = self.blob_path(file)
         blobs = ensure_directory(blob.parent)
@@ -507,8 +521,7 @@ class PublicHub:
                 self.discard_partial(file)
             return blob, file
         if offline and not (resume and os.path.lexists(self.partial_path(file))):
-            raise UpstreamError(404, f"file not available offline: {path}", "CacheMiss")
-        url = f"{self.base_url}/{quote(repo, safe='/')}/resolve/{commit}/{quote(path, safe='/')}"
+            raise UpstreamError(404, f"file not available offline: {file.path}", "CacheMiss")
         with self._partial(blob, file, resume) as temporary:
             if temporary is None:
                 self._verify_cached(blob, file, deadline)

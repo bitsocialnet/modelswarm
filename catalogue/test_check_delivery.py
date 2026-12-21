@@ -56,11 +56,11 @@ class HeaderTests(unittest.TestCase):
         catalogue = json.loads((DATA / "openface.json").read_bytes())
         pairs = [(catalogue["demo"], catalogue["demo"])]
         pairs += [(repo, file) for repo in catalogue["entries"] for file in repo["files"]]
-        expected = {(f"https://huggingface.co/{repo['name']}/resolve/{repo['revision']}/{file['path']}", file["sha256"])
+        expected = {(f"https://huggingface.co/{repo['name']}/resolve/{repo['revision']}/{file['path']}", file["sha256"], file["bytes"])
                     for repo, file in pairs}
         rows = json.loads((Path(__file__).resolve().parents[1] / "cli/src/modelswarm/delivery.json").read_bytes())
         self.assertEqual(len(rows), len(expected))
-        self.assertEqual({(row["url"], row["sha256"]) for row in rows}, expected)
+        self.assertEqual({(row["url"], row["sha256"], row["bytes"]) for row in rows}, expected)
         for row in rows:
             self.assertIs(type(row["available"]), bool)
             self.assertRegex(row["checkedAt"], r"^\d{4}-\d\d-\d\dT")

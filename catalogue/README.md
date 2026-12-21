@@ -126,4 +126,6 @@ python3 -m unittest discover -s catalogue -p test_check_delivery.py
 
 The probe requests the first 16 KiB of each pinned GGUF over HTTPS. It checks the linked revision, digest, size, response range and GGUF magic. This shows that a particular source served a prefix at the stated time. A full transfer still requires verification. A failed probe leaves availability unconfirmed. It says nothing about peers or other mirrors.
 
+The packaged observations include every file’s exact byte length and SHA-256 from the catalogue. The CLI uses these pins to check first-use offline imports for full commit URLs. They never authorize a network transfer without checking the public repository.
+
 The reader only extracts scalar fields from that bounded prefix. For supported full-attention models the F16 key and value cache cost per token uses the layer count, key/value head count, key width and value width. For other architectures and incomplete headers the estimator uses a rough allowance and labels it accordingly.
