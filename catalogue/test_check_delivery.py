@@ -94,14 +94,25 @@ class HeaderTests(unittest.TestCase):
         expected = {(f"https://huggingface.co/{repo['name']}/resolve/{repo['revision']}/{file['path']}", file["sha256"], file["bytes"])
                     for repo, file in pairs}
         rows = json.loads((Path(__file__).resolve().parents[1] / "cli/src/modelswarm/delivery.json").read_bytes())
-        self.assertEqual(len(rows), len(expected))
-        self.assertEqual({(row["url"], row["sha256"], row["bytes"]) for row in rows}, expected)
+        self.assertEqual(len(rows), len({row["url"] for row in rows}))
+        self.assertLessEqual(expected, {(row["url"], row["sha256"], row["bytes"]) for row in rows})
         announcements = json.loads((DATA / "nostrface.json").read_bytes())["entries"]
         pins = swarm_pins(catalogue, announcements)
+        by_revision = {}
+        for repo, file in pairs:
+            base = f"https://huggingface.co/{repo['name']}/resolve/{repo['revision']}"
+            by_revision.setdefault(base, []).extend(pins[file["sha256"], file["bytes"], file["path"]]["swarms"])
         for row in rows:
-            key = (row["sha256"], row["bytes"], row["url"].rsplit("/", 1)[-1])
-            self.assertEqual(row["piecesRoot"], pins[key]["piecesRoot"])
-            self.assertEqual(row["swarms"], pins[key]["swarms"])
+            base, path = row["url"].rsplit("/", 1)
+            key = (row["sha256"], row["bytes"], path)
+            if key in pins:
+                self.assertEqual(row["piecesRoot"], pins[key]["piecesRoot"])
+                self.assertEqual(row["swarms"], pins[key]["swarms"])
+            for pin in row["swarms"]:
+                self.assertIn(pin, by_revision[base])
+            self.assertRegex(row["sha256"], r"^[a-f0-9]{64}$")
+            self.assertRegex(row["piecesRoot"], r"^[a-f0-9]{64}$")
+            self.assertGreaterEqual(row["bytes"], LIMIT)
             self.assertTrue(row["swarms"])
             self.assertIs(type(row["available"]), bool)
             self.assertRegex(row["checkedAt"], r"^\d{4}-\d\d-\d\dT")

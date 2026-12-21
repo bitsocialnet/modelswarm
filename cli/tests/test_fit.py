@@ -132,6 +132,20 @@ class FitTests(unittest.TestCase):
             self.command("fit", model.repo, "--memory", "gpu:2", expected=1)
         self.launch.assert_not_called()
 
+    def test_an_extra_variant_cannot_win_by_underestimating_the_cache(self):
+        model = self.metadata.return_value = qwen()
+        extra = UpstreamFile("Qwen3-14B-Q5_K_M.gguf", 10514569568,
+                             "e7c9aba1129ca2936be9eca01419d9f86af40e08caa01230d5574b34d08e3e31", "sha256")
+        model.files[extra.path] = extra
+        args = ["fit", model.repo, "--context", "32768"]
+        self.assertEqual(self.command(*args, "--memory", "gpu:16")["file"]["path"], "Qwen3-14B-Q4_K_M.gguf")
+        plan = self.command(*args, "--memory", "gpu:17", "--file", extra.path)
+        self.assertEqual(plan["kv_gib"], 5)
+        self.assertFalse(plan["rough"])
+        wrong_size = UpstreamFile(extra.path, extra.size + 1, extra.digest, extra.algorithm)
+        _, estimate = fit.recommend(model, [wrong_size], fit.memory("gpu:17"), 32768, "f16")
+        self.assertTrue(estimate["rough"])
+
     def test_common_formats_win_at_equal_precision_before_larger_specialized_variants(self):
         files = [UpstreamFile(f"demo-{q}.gguf", size, "a" * 64, "sha256") for q, size in [
             ("Q6_K", 3000), ("UD-Q8_K_XL", 5700), ("Q8_0", 4500), ("F16", 8100)]]

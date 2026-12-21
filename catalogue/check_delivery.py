@@ -209,6 +209,69 @@ def swarm_pins(catalogue, announcements):
     return pins
 
 
+def other_variants(repo, pins):
+    """Bind other standalone GGUFs to the same pinned Hub revision and hybrid archives."""
+    import libtorrent as lt
+    from modelswarm.formats import standalone_path
+    from modelswarm.peer_delivery import archive_url, checked_metadata
+    from openface import pinned_source, read_torrent
+
+    selected = repo.get('files', [repo])
+    primary = selected[0]
+    archives = pins[primary['sha256'], primary['bytes'], primary['path']]['swarms']
+    source = pinned_source(repo['name'], repo['revision'])
+    trees = []
+    for archive in archives:
+        raw = checked_metadata(read_torrent(archive_url(archive)), archive)
+        trees.append((archive, lt.bdecode(raw)[b'info'][b'file tree']))
+
+    names = {item['path'].casefold() for item in selected}
+    seen = set()
+    for row in source['siblings']:
+        path = row['rfilename']
+        if path.casefold() in seen:
+            raise ValueError(f'Duplicate file path in the Hub listing: {path}')
+        seen.add(path.casefold())
+        if (not re.fullmatch(r'[A-Za-z0-9_.-]+\.gguf', path) or not standalone_path(path)
+                or path.startswith(('dflash-', 'dspark-')) or path.casefold() in names):
+            continue
+        size = row.get('size')
+        lfs = row.get('lfs', {})
+        if (type(size) is not int or size < LIMIT or lfs.get('size') != size
+                or not re.fullmatch('[a-f0-9]{64}', lfs.get('sha256', ''))):
+            raise ValueError(f'Invalid weight metadata for {path}')
+        matches = []
+        roots = set()
+        for archive, tree in trees:
+            leaf = tree.get(path.encode(), {}).get(b'')
+            if leaf and leaf[b'length'] == size:
+                matches.append(archive)
+                roots.add(leaf[b'pieces root'].hex())
+        if not matches:
+            continue
+        if len(roots) != 1:
+            raise ValueError(f'Conflicting archive roots for {path}')
+        yield {'path': path, 'bytes': size, 'sha256': lfs['sha256'],
+               'piecesRoot': roots.pop(), 'swarms': matches}
+
+
+def delivery_files(catalogue, announcements):
+    pins = swarm_pins(catalogue, announcements)
+    repos = [catalogue['demo'], *catalogue['entries']]
+    for repo in repos:
+        for file in repo.get('files', [repo]):
+            pin = pins[file['sha256'], file['bytes'], file['path']]
+            yield repo, {**file, **pin}
+    for repo in repos:
+        for file in other_variants(repo, pins):
+            yield repo, file
+
+
+def check(pair):
+    _, file = pair
+    return {**observe(pair), 'piecesRoot': file['piecesRoot'], 'swarms': file['swarms']}
+
+
 def observe(pair):
     repo, file = pair
     if (not re.fullmatch(r'[\w.-]+/[\w.-]+', repo['name']) or not re.fullmatch(r'[0-9a-f]{40}', repo['revision'])
@@ -237,12 +300,9 @@ if __name__ == '__main__':
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     catalogue = json.loads((DATA / 'openface.json').read_text())
-    pairs = [(catalogue['demo'], catalogue['demo'])]
-    pairs += [(repo, file) for repo in catalogue['entries'] for file in repo['files']]
+    announcements = json.loads((DATA / 'nostrface.json').read_bytes())['entries']
+    pairs = list(delivery_files(catalogue, announcements))
     with ThreadPoolExecutor(max_workers=3) as pool:
-        rows = list(pool.map(observe, pairs))
+        rows = list(pool.map(check, pairs))
     print(f"{sum(row['available'] for row in rows)}/{len(rows)} range checks passed")
-    pins = swarm_pins(catalogue, json.loads((DATA / 'nostrface.json').read_bytes())['entries'])
-    for row in rows:
-        row.update(pins.get((row['sha256'], row['bytes'], row['url'].rsplit('/', 1)[-1]), {}))
     args.output.write_text(json.dumps(rows, indent=2) + '\n', encoding='utf-8')

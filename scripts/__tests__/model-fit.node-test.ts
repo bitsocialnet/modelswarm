@@ -22,6 +22,16 @@ test('16 GiB Qwen3-14B choice changes with context, memory type, cache precision
   assert.equal(estimate({ ...files[0], sha256: 'f'.repeat(64) }, defaults).rough, true);
 });
 
+test('a full Hub listing includes exact cache costs for variants outside the shortlist', () => {
+  const q5 = hubFile(repo.name, repo.revision, 'Qwen3-14B-Q5_K_M.gguf', 'e7c9aba1129ca2936be9eca01419d9f86af40e08caa01230d5574b34d08e3e31', 10514569568);
+  const long = { ...defaults, context: 32768 };
+  const choices = [...files, q5];
+  assert.equal(recommend(choices, gpu, long).file?.quantization, 'Q4_K_M');
+  assert.equal(estimate(q5, long).kv, 5);
+  assert.equal(estimate({ ...q5, bytes: q5.bytes + 1 }, long).rough, true);
+  assert.equal(estimate({ ...q5, https: q5.https.replace(repo.revision, '1'.repeat(40)) }, long).rough, true);
+});
+
 test('a repository alias keeps context limits while a different file or revision gets a rough estimate', () => {
   const file = repo.files[0];
   const lower = hubFile(repo.name.toLowerCase(), repo.revision, file.path, file.sha256, file.bytes);

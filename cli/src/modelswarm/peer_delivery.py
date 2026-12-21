@@ -13,7 +13,7 @@ from .manifest import MAX_MANIFEST_BYTES
 from .upstream import OriginUnavailable, UpstreamError
 
 
-def _checked(raw, pin):
+def checked_metadata(raw, pin):
     if len(raw) > MAX_MANIFEST_BYTES:
         raise ValueError("Oversized swarm metadata")
     try:
@@ -30,25 +30,28 @@ def _checked(raw, pin):
         raise ValueError("Invalid swarm metadata") from error
 
 
-def _archive(hub, pin, deadline):
+def archive_url(pin):
     if (not re.fullmatch("[a-f0-9]{40}", pin["v1"]) or not re.fullmatch("[a-f0-9]{64}", pin["v2"])
             or pin["source"] not in ("openface", "pirateface")):
         raise ValueError("Expected pinned hybrid identities")
+    if pin["source"] == "openface":
+        return f"https://openface.co/api/v1/torrents/{pin['v2']}.torrent"
+    return f"https://pirateface.co/api/torrents/{pin['v1']}.torrent"
+
+
+def _archive(hub, pin, deadline):
+    url = archive_url(pin)
     cache = ensure_directory(hub.cache / "torrents")
     path = cache / (pin["v2"] + ".torrent")
     try:
         with _open_regular(path, single_link=True) as source:
-            return _checked(source.read(MAX_MANIFEST_BYTES + 1), pin)
+            return checked_metadata(source.read(MAX_MANIFEST_BYTES + 1), pin)
     except FileNotFoundError:
         pass
-    if pin["source"] == "openface":
-        url = f"https://openface.co/api/v1/torrents/{pin['v2']}.torrent"
-    else:
-        url = f"https://pirateface.co/api/torrents/{pin['v1']}.torrent"
     with hub._response(url, min(deadline, time.monotonic() + 10)) as response:
         if (hub._content_length(response) or 0) > MAX_MANIFEST_BYTES:
             raise ValueError("Oversized swarm metadata")
-        clean = _checked(response.read(MAX_MANIFEST_BYTES + 1), pin)
+        clean = checked_metadata(response.read(MAX_MANIFEST_BYTES + 1), pin)
     with TemporaryDirectory(dir=cache) as directory:
         temp = Path(directory) / "verified.torrent"
         temp.write_bytes(clean)

@@ -117,16 +117,16 @@ The default export writes an ignored development preview in `src/data/curated-th
 
 ## Check pinned download availability
 
-From the repository root, run the following to refresh the dated observations used by the website and CLI.
+From the repository root, use the [CLI environment](../cli/README.md) to refresh the dated observations used by the website and CLI.
 
 ```sh
-python3 catalogue/check_delivery.py --output cli/src/modelswarm/delivery.json
-python3 -m unittest discover -s catalogue -p test_check_delivery.py
+cli/.venv/bin/python catalogue/check_delivery.py --output cli/src/modelswarm/delivery.json
+cli/.venv/bin/python -m unittest discover -s catalogue -p 'test_*.py'
 ```
 
 The probe requests the first 16 KiB of each pinned GGUF over HTTPS. It checks the linked revision, digest, size, response range and GGUF magic. This shows that a particular source served a prefix at the stated time. A full transfer still requires verification. A failed probe leaves availability unconfirmed. It says nothing about peers or other mirrors.
 
-The packaged observations include every file’s exact byte length, SHA-256 and BitTorrent pieces root from the catalogue. The same generator records both infohashes for matching hybrid archives from OpenFace, Pirate Face and the matched NostrFace listings. It makes no peer connections. A matching archive may have no reachable seeders. The CLI uses these pins to verify first-use offline imports for full commit URLs. On a cache miss, [opt-in swarm delivery](../cli/README.md#download-from-peers-and-https-together) checks the public repository before fetching any weights. A missing or unreachable origin permits a peer-only attempt for that exact pin. Access denials and metadata conflicts stop the transfer.
+The 54 curated files remain the starting choices. For a full listing, the generator also matches standalone GGUFs at the same 21 revisions against the original hybrid archives. It checks file paths and lengths against the pinned public metadata, takes SHA-256 from the Hub and requires agreement on the BitTorrent pieces root across matching archives. This gives 214 exact files for memory estimates, offline imports and opt-in CLI recovery. The same generator records both infohashes for matching hybrid archives from OpenFace, Pirate Face and the matched NostrFace listings. It makes no peer connections. A matching archive may have no reachable seeders. The CLI uses these pins to verify first-use offline imports for full commit URLs. On a cache miss, [opt-in swarm delivery](../cli/README.md#download-from-peers-and-https-together) checks the public repository before fetching any weights. A missing or unreachable origin permits a peer-only attempt for that exact pin. Access denials and metadata conflicts stop the transfer.
 
 The reader stops at the end of the prefix, after 128 fields or at an unsupported array. It accepts flat arrays with up to 512 entries, including per-layer head counts and attention patterns. F16 keys and values cost two bytes each. The estimates assume one text sequence and the defaults in the bundled llama.cpp b13171.
 

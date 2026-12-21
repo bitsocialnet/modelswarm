@@ -9,7 +9,11 @@ export type Memory = { kind: 'unified' | 'gpu' | 'cpu'; gib: number };
 function probeUrl(url: string) {
   return url.replace(/^https:\/\/huggingface\.co\/[^/]+(?:\/[^/]+)?(?=\/resolve\/[a-f0-9]{40}\/)/, (prefix) => prefix.toLowerCase());
 }
-export const deliveryFor = (file: HubFile) => probes.find((p) => p.sha256 === file.sha256 && probeUrl(p.url) === probeUrl(file.https));
+const byUrl = new Map(probes.map((p) => [probeUrl(p.url), p]));
+export function deliveryFor(file: HubFile) {
+  const probe = byUrl.get(probeUrl(file.https));
+  return probe?.sha256 === file.sha256 && probe.bytes === file.bytes ? probe : undefined;
+}
 
 // llama.cpp b13171 pads to 256 cells. For one sequence its default
 // micro-batch adds up to 512 cells to the local attention window.

@@ -220,13 +220,13 @@ class HubSwarmTests(unittest.TestCase):
         self.receiver.assert_not_called()
 
     def test_metadata_must_bind_both_hashes_and_excludes_transport_hints(self):
-        from modelswarm.peer_delivery import _checked
+        from modelswarm.peer_delivery import checked_metadata
         extra = {b"announce": b"http://localhost/ignore", b"url-list": b"https://example.invalid",
                  b"nodes": [[b"127.0.0.1", 1]], b"httpseeds": [b"http://localhost/"]}
-        self.assertEqual(_checked(lt.bencode({**lt.bdecode(self.raw), **extra}), self.pin), self.raw)
+        self.assertEqual(checked_metadata(lt.bencode({**lt.bdecode(self.raw), **extra}), self.pin), self.raw)
         for key in ("v1", "v2"):
             with self.assertRaises(ValueError):
-                _checked(self.raw, {**self.pin, key: "0" * len(self.pin[key])})
+                checked_metadata(self.raw, {**self.pin, key: "0" * len(self.pin[key])})
 
     def test_origin_loss_and_untrusted_archive_fail_without_joining(self):
         self.state.metadata_status = 404

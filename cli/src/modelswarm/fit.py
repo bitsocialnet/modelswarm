@@ -125,6 +125,8 @@ def recommend(model, files, capacity, context, cache_type, *, pinned=False, avai
     for length in [context] + [c for c in reversed(CONTEXTS) if c < context]:
         for file in ordered:
             probe = probes.get((file.path, file.digest), {})
+            if probe.get("bytes") != file.size:
+                probe = {}
             maximum = probe.get("maxContext")
             if maximum and length > maximum:
                 continue
