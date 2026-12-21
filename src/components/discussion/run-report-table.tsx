@@ -24,7 +24,16 @@ type TableProps = {
   children?: ReactNode;
 };
 
-const verdictLabels: Record<RunReportInput['verdict'], string> = { works: 'Works', slow: 'Slow', 'out-of-memory': 'Out of memory', crashes: 'Crashes' };
+const verdictLabels: Record<RunReportInput['verdict'], string> = {
+  works: 'Works',
+  slow: 'Slow',
+  'out-of-memory': 'Out of memory',
+  crashes: 'Crashes',
+  'context-limit': 'Prompt too long',
+  'timed-out': 'Timed out',
+  'no-output': 'No output',
+  'runtime-error': 'Runtime error',
+};
 const filters = [
   { value: 'all', label: 'All' },
   { value: 'works', label: 'Works' },

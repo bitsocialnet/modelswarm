@@ -117,3 +117,69 @@ test('each measured SmolLM2 result matches exactly one catalogue file and exclud
     assert.deepEqual(readLocalRun(run, run.file), run.report);
   }
 });
+
+test('v1 records only known settings, counters and sample checks, including execution failures', () => {
+  const input: RunReportInput = {
+    ...result,
+    context_tokens: 8192,
+    profile: {
+      workload: 'inventory-v1',
+      sample_match: false,
+      gpu_layers: 0,
+      cache_type: 'q8_0',
+      max_tokens: 128,
+      temperature: 0,
+      reasoning: 'off',
+      prompt_tokens: 2204,
+      generation_steps: 12,
+    },
+  };
+  const reply = encodeRunReport(input, file);
+  assert.equal(JSON.parse(reply).schema, 'modelswarm.run-report.v1');
+  assert.deepEqual(readRunReport(reply, file), input);
+  assert.equal(JSON.parse(encodeRunReport(result, file)).schema, 'modelswarm.run-report.v0');
+  const wrongSchema = { ...JSON.parse(reply), schema: 'modelswarm.run-report.v0' };
+  assert.equal(readRunReport(JSON.stringify(wrongSchema), file), null);
+  for (const change of [
+    { threads: 0 },
+    { offloaded_layers: -1 },
+    { effective_context: 0 },
+    { backend: 'user-supplied text' },
+    { gpu_layers: 999 },
+    { gpu_layers: true },
+    { cache_type: 'bad' },
+    { sample_match: 'yes' },
+    { workload: 'custom' },
+    { workload: undefined },
+    { prompt_tokens: 9000 },
+    { generation_steps: 129 },
+    { temperature: -1 },
+    { reasoning: 'on' },
+    { max_tokens: 0 },
+    { prompt: 'private' },
+    { answer: 'also private' },
+  ]) {
+    const value = JSON.parse(reply);
+    value.profile = { ...value.profile, ...change };
+    assert.equal(readRunReport(JSON.stringify(value), file), null, JSON.stringify(change));
+    assert.equal(readLocalRun({ file, report: { ...input, profile: value.profile } }, file), null);
+  }
+  const failed: RunReportInput = {
+    hardware: 'test',
+    runtime: 'test',
+    context_tokens: 512,
+    verdict: 'context-limit',
+    profile: {
+      gpu_layers: 'auto',
+      cache_type: 'f16',
+      temperature: 0,
+      reasoning: 'off',
+      prompt_tokens: 2204,
+      max_tokens: 128,
+    },
+  };
+  assert.deepEqual(readRunReport(encodeRunReport(failed, file), file), failed);
+  assert.doesNotMatch(encodeRunReport(failed, file), /tokens_per_second/);
+  const device = { ...input, profile: { ...input.profile!, backend: 'Metal' as const, effective_context: 8192, offloaded_layers: 33, threads: 12 } };
+  assert.deepEqual(readRunReport(encodeRunReport(device, file), file), device);
+});

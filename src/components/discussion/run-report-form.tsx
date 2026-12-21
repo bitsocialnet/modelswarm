@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react';
-import type { RunReportFile, RunReportInput } from '../../lib/run-report';
+import { describeProfile, type RunReportFile, type RunReportInput } from '../../lib/run-report';
 import styles from './discussion.module.css';
 
 export type RunReportDraft = {
@@ -11,6 +11,7 @@ export type RunReportDraft = {
   generation_tokens_per_second: string;
   peak_memory_gib: string;
   note: string;
+  profile?: RunReportInput['profile'];
 };
 
 export const runReportDraft = (report?: RunReportInput): RunReportDraft => ({
@@ -22,6 +23,7 @@ export const runReportDraft = (report?: RunReportInput): RunReportDraft => ({
   generation_tokens_per_second: String(report?.generation_tokens_per_second ?? ''),
   peak_memory_gib: String(report?.peak_memory_gib ?? ''),
   note: report?.note ?? '',
+  profile: report?.profile,
 });
 
 const measurements = [
@@ -130,6 +132,10 @@ export function RunReportForm({
             <option value='slow'>Slow</option>
             <option value='out-of-memory'>Out of memory</option>
             <option value='crashes'>Crashes</option>
+            <option value='context-limit'>Prompt too long</option>
+            <option value='timed-out'>Timed out</option>
+            <option value='no-output'>No output</option>
+            <option value='runtime-error'>Runtime error</option>
           </select>
         </div>
         <details
@@ -142,6 +148,14 @@ export function RunReportForm({
           <summary>Optional measurements</summary>
           <div className={styles.replyForm}>
             <p>Enter only measurements you took. Leave unknown values blank.</p>
+            {draft.profile && (
+              <div>
+                <p>{describeProfile(draft.profile)}</p>
+                <button type='button' className='button button-small' disabled={busy} onClick={() => onChange({ ...draft, profile: undefined })}>
+                  Remove run settings
+                </button>
+              </div>
+            )}
             {measurements.map((measurement) => (
               <div className={styles.field} key={measurement.key}>
                 <label htmlFor={`run-report-${measurement.id}`}>{measurement.label}</label>
@@ -150,6 +164,7 @@ export function RunReportForm({
                   name={measurement.key}
                   type='number'
                   min={measurement.min}
+                  readOnly={measurement.key === 'context_tokens' && !!draft.profile}
                   max={measurement.key === 'context_tokens' ? Number.MAX_SAFE_INTEGER : undefined}
                   step={measurement.step}
                   value={draft[measurement.key]}
