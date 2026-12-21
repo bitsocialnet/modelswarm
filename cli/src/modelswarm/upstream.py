@@ -6,7 +6,7 @@ owns response streaming and model-format policy.
 """
 
 from collections import OrderedDict
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 import errno
 import hashlib
@@ -38,6 +38,7 @@ _COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _REVISION = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}\Z")
 _CHUNK = 1024 * 1024
+_PARALLEL_MIN = 256 * _CHUNK
 
 
 class UpstreamError(Exception):
@@ -273,6 +274,7 @@ class PublicHub:
 
                 watcher = threading.Thread(target=interrupt_io, daemon=True)
                 watcher.start()
+                self._remaining(deadline)
                 target = parts.path or "/"
                 if parts.query:
                     target += "?" + parts.query
@@ -554,22 +556,25 @@ class PublicHub:
             if free < needed and (url is not None or receive is not None):
                 raise ValueError(f"not enough free disk space for {file.path}: need {needed:,} bytes")
             if os.fstat(output.fileno()).st_size == file.size:
-                # A peer transfer may be sparse. Promote a complete file without
-                # contacting anyone, but let the swarm repair unverified pieces.
-                try:
-                    self._verify_cached(path, file, deadline)
-                except UpstreamError as error:
-                    if error.code != "UpstreamVerificationError":
-                        raise
-                    if receive is None and url is None:
-                        raise UpstreamError(404, f"file not complete offline: {file.path}", "CacheMiss") from error
-                    # A full length does not certify any contiguous prefix.
-                    prefix = 0
-                else:
-                    os.fsync(output.fileno())
-                    if progress:
-                        progress(file.size, file.size)
-                    return
+                from .ranges import Ranges
+                # Fast path for a paused multi-range transfer. A full-sized
+                # file without a current checkpoint might be a completed file
+                # left behind by a crash, so always try to verify it first.
+                if not Ranges(path, output, file.size).known_gaps():
+                    try:
+                        self._verify_cached(path, file, deadline)
+                    except UpstreamError as error:
+                        if error.code != "UpstreamVerificationError":
+                            raise
+                    else:
+                        os.fsync(output.fileno())
+                        if progress:
+                            progress(file.size, file.size)
+                        return
+                if url is None and receive is None:
+                    raise UpstreamError(404, f"file not complete offline: {file.path}", "CacheMiss")
+                # The file may contain verified peer pieces but no usable prefix.
+                prefix = 0
         if receive is not None:
             # A stalled swarm can supply a verified prefix for HTTPS. Keep its
             # other pieces on disk until actual replacement bytes arrive.
@@ -581,15 +586,40 @@ class PublicHub:
                 if contiguous is not None:
                     prefix = contiguous
         with _open_regular(path, single_link=True, writable=True) as output:
+            ranges = None
+            if (resume and url is not None and file.algorithm == "sha256"
+                    and (receive is None or os.fstat(output.fileno()).st_size == file.size)
+                    and file.path.lower().endswith(".gguf") and file.size >= _PARALLEL_MIN):
+                from .ranges import Ranges
+                candidate = Ranges(path, output, file.size)
+                if candidate.restore():
+                    ranges = candidate
             for attempt in range(3):
                 try:
-                    self._download(url, output, file, deadline, progress, offline=url is None, prefix=prefix)
+                    if ranges is None:
+                        self._download(url, output, file, deadline, progress, offline=url is None, prefix=prefix)
+                    else:
+                        ranges.fetch(self, url, file, deadline, progress)
+                        if not ranges.whole:
+                            output.flush()
+                            try:
+                                self._verify_cached(path, file, deadline)
+                            except UpstreamError as error:
+                                if error.code == "UpstreamVerificationError":
+                                    output.truncate(0)
+                                raise
                     break
                 except UpstreamError as error:
                     if (not resume or attempt == 2 or error.code != "UpstreamUnavailable"
                             or error.status < 500):
                         raise
-                    prefix = output.tell()
+                    if ranges is None or ranges.whole:
+                        prefix = output.tell()
+                        ranges = None
+                    elif not ranges.received():
+                        # This origin may reject explicit ranges altogether.
+                        prefix = 0
+                        ranges = None
                     output.seek(0)
                     self.cancel.wait(min(0.25 * 2 ** attempt, self._remaining(deadline)))
                     self._remaining(deadline)
@@ -607,6 +637,7 @@ class PublicHub:
                     info = os.fstat(stream.fileno())
                 if info.st_size <= file.size and os.path.samestat(info, partial.lstat()):
                     partial.unlink()
+                    partial.with_suffix('.ranges').unlink(missing_ok=True)
         except (OSError, ValueError):
             # Keep a busy, changed or non-private entry intact.
             return
@@ -666,8 +697,9 @@ class PublicHub:
                 temporary.touch(mode=0o600, exist_ok=False)
             yield temporary
             temporary.unlink()
+            temporary.with_suffix('.ranges').unlink(missing_ok=True)
 
-    def _download(self, url, output, file, deadline, progress, *, offline, prefix=None):
+    def _download(self, url, output, file, deadline, progress, *, offline, prefix=None, whole=None):
         # A partial is untrusted after every restart. Rehash it and authenticate
         # the final whole file even when the server honors the requested offset.
         size = os.fstat(output.fileno()).st_size
@@ -687,7 +719,7 @@ class PublicHub:
         if progress:
             progress(size, file.size)
         if size < file.size:
-            with self._response(url, deadline, offset=size) as response:
+            with (nullcontext(whole) if whole is not None else self._response(url, deadline, offset=size)) as response:
                 if response.status == 206:
                     expected = f"bytes {size}-{file.size - 1}/{file.size}"
                     if response.getheader("Content-Range") != expected:

@@ -32,6 +32,8 @@ class FixtureState:
     headers_delay: float = 0
     ranges: str = "accept"
     truncate_once: int = 0
+    truncate_first_range: int = 0
+    deny_from: int | None = None
 
     def metadata(self):
         siblings = []
@@ -125,8 +127,19 @@ def public_hub_fixture(files=None, lfs_paths=()):
                 if requested and state.ranges != "ignore":
                     first, _, end = requested.removeprefix("bytes=").partition("-")
                     start, last = int(first), int(end) if end else len(payload) - 1
+                    if state.deny_from == start:
+                        self.reply(403, headers={"X-Error-Code": "GatedRepo"}, body=body)
+                        return
+                    if state.ranges == "first-only" and start > 0:
+                        self.reply(200, payload, headers, body)
+                        return
                     position = start + (state.ranges == "mismatch")
                     headers["Content-Range"] = f"bytes {position}-{last}/{len(payload)}"
+                    if start == 0 and state.truncate_first_range:
+                        end, state.truncate_first_range = state.truncate_first_range, 0
+                        self.reply(206, payload[start:last+1], headers, body=False)
+                        self.wfile.write(payload[:end])
+                        return
                     self.reply(206, payload[start:last+1], headers, body)
                     return
                 self.reply(200, payload, headers, body)
