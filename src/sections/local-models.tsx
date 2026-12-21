@@ -1,16 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ArrowRightIcon } from '../components/icons/icons';
 import { formatBytes } from '../data/catalogue';
-import { importedModelPage } from '../data/catalogue-links';
-import catalogue from '../data/openface.json';
+import { bundledModels } from '../lib/bundled-hub';
 import { useDesktopActivity } from '../lib/desktop';
 import { pinPage, readPins, pinKey } from '../lib/saved-models';
 import styles from './local-models.module.css';
 
-const choices = [
-  { ...catalogue.demo, page: '#/release' },
-  ...catalogue.entries.flatMap((model) => model.files.map((file) => ({ ...file, page: importedModelPage(model, file.sha256) }))),
-];
+const choices = bundledModels.flatMap(({ files }) => files);
 
 // Only the desktop app renders this section. Ask about the app's own
 // downloads and links the user chose to save, never other runtime caches.

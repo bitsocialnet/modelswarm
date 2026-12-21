@@ -54,6 +54,12 @@ export class Runner {
     type Weight = { sha256: string; path: string; bytes: number };
     const { demo, entries }: { demo: Weight; entries: { files: Weight[] }[] } = JSON.parse(await readFile(join(this.native, 'openface.json'), 'utf8'));
     const expected = new Map([demo, ...entries.flatMap(({ files }) => files)].map((file) => [file.sha256, file]));
+    // The worker stores Hub-only downloads under a fixed name. Never use
+    // filenames or local paths from the renderer to discover files.
+    const variants: Pick<Weight, 'sha256' | 'bytes'>[] = JSON.parse(await readFile(join(this.native, 'modelswarm/delivery.json'), 'utf8'));
+    for (const { sha256, bytes } of variants) {
+      if (!expected.has(sha256)) expected.set(sha256, { sha256, bytes, path: 'weights.gguf' });
+    }
     const present: Record<string, number> = {};
     try {
       if (!(await lstat(this.cache)).isDirectory() || (await realpath(this.cache)) !== this.cache) return present;

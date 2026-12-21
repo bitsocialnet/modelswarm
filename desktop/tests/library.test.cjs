@@ -13,6 +13,8 @@ test('list only catalogue or saved files in this app without trusting links, rea
     const demo = item('1');
     const files = ['2', '3', '4', '5', '6'].map(item);
     writeFileSync(join(base, 'openface.json'), JSON.stringify({ demo, entries: [{ files }] }));
+    mkdirSync(join(base, 'modelswarm'));
+    writeFileSync(join(base, 'modelswarm/delivery.json'), JSON.stringify([demo, item('7'), item('8'), item('9')]));
     function file(index, path = index + '.gguf') {
       const folder = join(cache, item(index).sha256, 'payload');
       mkdirSync(folder, { recursive: true });
@@ -28,10 +30,13 @@ test('list only catalogue or saved files in this app without trusting links, rea
     symlinkSync(base, join(cache, item('6').sha256), 'dir');
     mkdirSync(join(base, 'payload'));
     writeFileSync(join(base, 'payload', '6.gguf'), '1234');
+    writeFileSync(file('7', 'weights.gguf'), 'HUB1');
+    writeFileSync(file('8', 'weights.gguf'), 'wrong size');
+    writeFileSync(file('9'), 'name');
     writeFileSync(file('a', 'weights.gguf'), 'pinned file');
     writeFileSync(file('b', 'weights.gguf'), 'unlisted');
     const runner = new Runner(base, cache, () => assert.fail('unexpected worker activity'));
-    const stock = { [demo.sha256]: 4, [files[0].sha256]: 4 };
+    const stock = { [demo.sha256]: 4, [files[0].sha256]: 4, [item('7').sha256]: 4 };
     assert.deepEqual(await runner.available([]), stock);
     const alias = join(base, 'alias');
     symlinkSync(cache, alias, 'dir');

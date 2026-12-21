@@ -100,6 +100,7 @@ function bundleRuntime(native: string, llamaDir: string) {
   cpSync('worker.py', join(native, 'worker.py'));
   cpSync('cache_seeding.py', join(native, 'cache_seeding.py'));
   cpSync('delivery.py', join(native, 'delivery.py'));
+  cpSync('../cli/src/modelswarm/delivery.json', join(native, 'modelswarm/delivery.json'));
   cpSync('../src/data/openface.json', join(native, 'openface.json'));
   cpSync('../cli/src/modelswarm/test-prompts.json', join(native, 'test-prompts.json'));
   execFileSync(runtime, ['-IB', 'prepare_models.py', join(native, 'weights')]);
