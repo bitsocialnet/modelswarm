@@ -62,12 +62,16 @@ def hardware_label():
     return f"{machine} · {total / 2**30:.1f} GiB RAM"
 
 
+def quantization(name):
+    quant = re.search(r"(?:^|[._-])((?:UD-)?(?:I?Q\d[\w]*|BF16|FP?16|FP?32|MXFP4(?:_MOE)?|TQ\d[\w]*))\.gguf$",
+                      Path(name).name, re.I | re.ASCII)
+    return quant[1].upper() if quant and len(quant[1]) <= 64 else "GGUF"
+
+
 def _report_header(executable, path, file):
     name = file["path"]
     if len(name.encode("utf-16-le")) > 1024:
         raise ValueError("the model path is too long for a portable run report")
-    quant = re.search(r"(?:^|[._-])((?:UD-)?(?:I?Q\d[\w]*|BF16|FP?16|FP?32|MXFP4(?:_MOE)?|TQ\d[\w]*))\.gguf$",
-                      Path(name).name, re.I | re.ASCII)
     hardware, runtime = hardware_label(), runtime_label(executable)
     identity = {key: file[key] for key in ("path", "sha256")}
     if "pieces_root" in file:
@@ -77,7 +81,7 @@ def _report_header(executable, path, file):
         identity["pieces_root"] = str(torrent.layout().root(0))
     return {
         "schema": "modelswarm.run-report.v1", "files": [identity],
-        "quantization": quant[1].upper() if quant and len(quant[1]) <= 64 else "GGUF",
+        "quantization": quantization(name),
         "hardware": hardware, "runtime": runtime,
     }
 

@@ -10,15 +10,17 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "desktop"))
 import worker
 from modelswarm.engine import check_file, create_file_torrent
+from modelswarm.reports import quantization
 
 
 def identity(path):
-    snapshot = json.loads((ROOT / "src/data/openface.json").read_text())
-    files = [{**snapshot["demo"], "quantization": "Q4_K_M"}]
-    files.extend(f for entry in snapshot["entries"] for f in entry["files"])
-    matches = [f for f in files if f["bytes"] == path.stat().st_size]
-    for file in matches:
-        entry = {"path": file["path"], "sha256": file["sha256"], "size": file["bytes"], "format": "gguf"}
+    files = json.loads((ROOT / "cli/src/modelswarm/delivery.json").read_text())
+    size = path.stat().st_size
+    for file in files:
+        if size != file["bytes"]:
+            continue
+        name = file["url"].split("/resolve/", 1)[1].split("/", 1)[1]
+        entry = {"path": name, "sha256": file["sha256"], "size": size, "format": "gguf"}
         try:
             check_file(entry, path, check_root=False)
         except ValueError:
@@ -26,8 +28,8 @@ def identity(path):
         _, torrent = create_file_torrent(path)
         if str(torrent.layout().root(0)) != file["piecesRoot"]:
             raise ValueError("Pieces root mismatch")
-        return {"path": file["path"], "sha256": file["sha256"], "pieces_root": file["piecesRoot"],
-                "quantization": file["quantization"]}
+        return {"path": name, "sha256": file["sha256"], "pieces_root": file["piecesRoot"],
+                "quantization": quantization(name)}
     raise ValueError("Supply an exact GGUF from the catalogue")
 
 

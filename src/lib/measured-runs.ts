@@ -1,7 +1,6 @@
-import catalogue from '../data/openface.json' with { type: 'json' };
+import { bundledModels } from './bundled-hub.ts';
 import tested from '../data/benchmarks.json' with { type: 'json' };
 import external from '../data/external-results.json' with { type: 'json' };
-import { importedModelPage } from '../data/catalogue-links.ts';
 import { reportFileFor, readLocalRun, type RunReportFile, type RunReportInput } from './run-report.ts';
 
 type Measurement = {
@@ -13,12 +12,12 @@ type Measurement = {
   sourceUrl?: string;
 };
 
+const files = bundledModels.flatMap((repo) => repo.files);
+
 function importedResult(file: RunReportFile): Measurement[] {
   // The source did not publish a pieces root. Only join by SHA-256 and size to a known
   // catalogue file and keep the weaker evidence separate from signed, dual-hash replies.
-  const pinned = catalogue.entries
-    .flatMap((entry) => entry.files)
-    .find((f) => f.sha256 === file.sha256 && f.piecesRoot === file.pieces_root && f.quantization === file.quantization);
+  const pinned = files.find((f) => f.sha256 === file.sha256 && f.piecesRoot === file.pieces_root && f.quantization === file.quantization);
   if (!pinned) return [];
   return external
     .filter((entry) => entry.file.sha256 === file.sha256 && entry.file.bytes === pinned.bytes && entry.file.quantization === file.quantization)
@@ -69,17 +68,15 @@ export function measuredRuns(file: RunReportFile) {
 // content digest, size and quantization keeps same-name mirrors from joining.
 type InventoryResult = RunReportInput & { page: string; bytes: number; quantization: string };
 const inventory = new Map<string, InventoryResult[]>();
-for (const repo of catalogue.entries) {
-  for (const file of repo.files) {
-    if (!tested.runs.some((run) => run.file.sha256 === file.sha256)) continue;
-    const trials = measuredRuns(reportFileFor(file)).filter(({ origin, report }) => origin === 'project' && report.profile?.workload === 'inventory-v1');
-    // Only put a single comparable result per machine in the summary. Mixed trials
-    // and failures are available individually in the report table below it.
-    const rows = trials
-      .filter(({ report }) => report.context_tokens === 8192 && report.verdict === 'works' && trials.filter((t) => t.report.hardware === report.hardware).length === 1)
-      .map(({ report }) => ({ ...report, page: importedModelPage(repo, file.sha256), bytes: file.bytes, quantization: file.quantization }));
-    if (rows.length) inventory.set(file.sha256, rows);
-  }
+for (const file of files) {
+  if (!tested.runs.some((run) => run.file.sha256 === file.sha256)) continue;
+  const trials = measuredRuns(reportFileFor(file)).filter(({ origin, report }) => origin === 'project' && report.profile?.workload === 'inventory-v1');
+  // Only put a single comparable result per machine in the summary. Mixed trials
+  // and failures are available individually in the report table below it.
+  const rows = trials
+    .filter(({ report }) => report.context_tokens === 8192 && report.verdict === 'works' && trials.filter((t) => t.report.hardware === report.hardware).length === 1)
+    .map(({ report }) => ({ ...report, page: file.page, bytes: file.bytes, quantization: file.quantization }));
+  if (rows.length) inventory.set(file.sha256, rows);
 }
 
 export function inventoryResults(file: { sha256: string; bytes: number; quantization: string }) {

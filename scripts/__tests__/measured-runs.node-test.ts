@@ -4,9 +4,9 @@ import { inventoryResults, measuredRuns } from '../../src/lib/measured-runs.ts';
 import { readLocalRun, reportFileFor } from '../../src/lib/run-report.ts';
 import measured from '../../src/data/benchmarks.json' with { type: 'json' };
 import external from '../../src/data/external-results.json' with { type: 'json' };
-import snapshot from '../../src/data/openface.json' with { type: 'json' };
+import { bundledModels } from '../../src/lib/bundled-hub.ts';
 
-const files = [...snapshot.entries.flatMap((repo) => repo.files), { ...snapshot.demo, quantization: 'Q4_K_M' }];
+const files = bundledModels.flatMap((repo) => repo.files);
 
 test('published tests are attributable observations with exact file identity and no raw prompts or responses', () => {
   const keys = new Set<string>();
@@ -26,7 +26,7 @@ test('published tests are attributable observations with exact file identity and
     assert.equal(actual.length, 1);
     assert.equal(actual[0].report.generation_tokens_per_second, middle);
     assert.equal(actual[0].report.profile?.sample_match, run.trials[0].profile.sample_match);
-    if (run.trials[0].profile.workload === 'inventory-v1' && file.sha256 !== snapshot.demo.sha256) {
+    if (run.trials[0].profile.workload === 'inventory-v1') {
       assert.equal(inventoryResults(file).find((row) => row.hardware === machine)?.generation_tokens_per_second, middle);
       assert.deepEqual(inventoryResults({ ...file, bytes: file.bytes + 1 }), []);
     }

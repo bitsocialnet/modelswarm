@@ -31,7 +31,11 @@ test('measurements keep prompt, device, offload, result and both file pins toget
         assert.equal(sampleFromLink(params), test);
         if (row.file.page !== '#/release') {
           assert.equal(params.get('file'), row.file.sha256);
-          assert.match(params.get('hash')!, /^[a-f0-9]{40}$/);
+          if (row.file.curated) assert.match(params.get('hash')!, /^[a-f0-9]{40}$/);
+          else {
+            const pin = readHubSelection(params);
+            assert.ok(pin && bundledSnapshot(pin)?.files.includes(row.file));
+          }
         }
       }
       const small = compareTests(machine.key, test, 'size');
