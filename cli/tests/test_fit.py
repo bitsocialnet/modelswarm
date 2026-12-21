@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from modelswarm import fit, hub
+from modelswarm.cache import check_windows_paths
 from modelswarm.cli import main
 from modelswarm.upstream import PublicHub, UpstreamFile, UpstreamModel
 
@@ -220,14 +221,14 @@ class FitTests(unittest.TestCase):
         registry = MagicMock()
         with patch.object(sys, "platform", "win32"), patch.dict(sys.modules, {"winreg": registry}):
             registry.QueryValueEx.return_value = (0, 4)
-            hub._check_windows_paths(root, [self.files[Q4]])
-            hub._check_windows_paths(PureWindowsPath("\\\\?\\" + str(long)), [self.files[Q4]])
+            check_windows_paths([root / Q4])
+            check_windows_paths([PureWindowsPath("\\\\?\\" + str(long)) / Q4])
             with self.assertRaisesRegex(ValueError, "--cache-dir"):
-                hub._check_windows_paths(long, [self.files[Q4]])
+                check_windows_paths([long / Q4])
             registry.QueryValueEx.return_value = (1, 4)
-            hub._check_windows_paths(long, [self.files[Q4]])
+            check_windows_paths([long / Q4])
             registry.QueryValueEx.side_effect = PermissionError
-            hub._check_windows_paths(long, [self.files[Q4]])
+            check_windows_paths([long / Q4])
 
     def test_windows_path_failure_precedes_payload_request(self):
         registry = MagicMock()

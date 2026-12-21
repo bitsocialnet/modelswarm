@@ -14,7 +14,7 @@ import threading
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from . import __version__, hub
-from .cache import (cache_root, cached_files, cached_snapshot_file,
+from .cache import (cache_root, cached_files, cached_snapshot_file, check_windows_paths,
                     ensure_directory, materialize, release_lock, snapshot_revision)
 from .engine import InterruptedDownload, MIB, check_file, describe_file, download_file, peer_address, public_source_filter
 from .fit import DEFAULT_CONTEXT, KV_RATIOS
@@ -315,21 +315,25 @@ def pull_release(manifest, digest, entries, skipped, cache, *, peers, discovery,
     state = ensure_directory(root / ".modelswarm")
     with release_lock(state, digest):
         working = ensure_directory(state / digest / "files")
+        if sys.platform == "win32":
+            repository = root / ("models--" + manifest["name"].replace("/", "--"))
+            snapshot = repository / "snapshots" / snapshot_revision(digest)
+            check_windows_paths(path for entry in entries for path in
+                                (snapshot / entry["path"], repository / "blobs" / entry["sha256"]))
         cached = cached_files(root, manifest, digest)
         public = hub.PublicHub(root) if reuse_hub else None
         verified = {}
         for entry in entries:
             if cancel.is_set():
                 raise InterruptedDownload("interrupted; verified files and partial data retained")
-            file_id = hashlib.sha256(entry["path"].encode("utf-8")).hexdigest()
-            directory = ensure_directory(working / file_id)
             source = cached.get(entry["path"])
             if source is None and public is not None:
                 source = hub.cached_release_file(public, entry)
             if source is not None:
                 # Preserve suffix-sensitive inspection without another staged copy.
-                with tempfile.TemporaryDirectory(dir=directory) as private:
+                with tempfile.TemporaryDirectory(dir=working) as private:
                     payload = Path(private) / Path(entry["path"]).name
+                    check_windows_paths([payload])
                     os.link(source, payload, follow_symlinks=False)
                     check_file(entry, payload)
                 verified[entry["path"]] = source
@@ -337,6 +341,9 @@ def pull_release(manifest, digest, entries, skipped, cache, *, peers, discovery,
                 continue
             if offline:
                 raise ValueError(f"file not available offline: {entry['path']}")
+            directory = working / hashlib.sha256(entry["path"].encode("utf-8")).hexdigest()
+            check_windows_paths([directory / "payload" / Path(entry["path"]).name])
+            ensure_directory(directory)
             verified[entry["path"]] = download_file(entry, directory, peers=peers,
                 discovery=discovery, timeout=timeout, rate=rate,
                 checkpoint_interval=checkpoint_interval, cancel=cancel, emit=emit,

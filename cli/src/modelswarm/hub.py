@@ -8,7 +8,7 @@ import stat
 import sys
 import time
 
-from .cache import _open_regular, cache_root, ensure_directory
+from .cache import _open_regular, cache_root, check_windows_paths, ensure_directory
 from .formats import data_filename, detect_format, is_flagged, standalone_path
 from .manifest import HEX256, MAX_TOTAL_BYTES, validate_relative_path
 from .upstream import PublicHub, UpstreamFile, parse_model_ref
@@ -99,22 +99,6 @@ def _item(file):
     return {"path": file.path, "bytes": file.size, file.algorithm: file.digest}
 
 
-def _check_windows_paths(snapshot, selected):
-    if sys.platform != "win32" or str(snapshot).startswith("\\\\?\\"):
-        return
-    # MAX_PATH includes the terminating NUL and counts UTF-16 code units.
-    if not any(len(str(snapshot / file.path).encode("utf-16-le")) >= 2 * 260 for file in selected):
-        return
-    try:
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
-            enabled, _ = winreg.QueryValueEx(key, "LongPathsEnabled")
-    except (ImportError, OSError):
-        return  # An unknown policy is not evidence that the OS will reject it.
-    if enabled == 0:
-        raise ValueError(r"Windows long paths are disabled. Choose a shorter --cache-dir, e.g. C:\ms")
-
-
 def _fit_memory(args):
     from .fit import memory
     if not 512 <= args.context <= 131072:
@@ -186,7 +170,7 @@ def pull(args, emit):
     else:
         selected = select_files(model, requested, args.sha256, run=args.command == "run")
     snapshot = hub.cache / ("models--" + repo.replace("/", "--")) / "snapshots" / model.commit
-    _check_windows_paths(snapshot, selected)
+    check_windows_paths(snapshot / entry.path for entry in selected)
     if len(selected) > 1 and not args.offline:
         hub.check_space(selected)
     verified = []

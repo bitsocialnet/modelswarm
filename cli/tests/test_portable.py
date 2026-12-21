@@ -8,15 +8,16 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from modelswarm.cli import main
 from modelswarm.manifest import load_manifest
 from modelswarm.portable import MAX_BUNDLE_BYTES, read_bundle
 from modelswarm.releases import BRIDGE, bridge, read_key
-from modelswarm.upstream import PublicHub
+from modelswarm.upstream import PublicHub, UpstreamFile, UpstreamModel
 from test_cli import gguf, peers
 from test_upstream import public_hub_fixture
 
@@ -32,6 +33,38 @@ def command(*args, expected=0):
 
 
 class BundleInputTests(unittest.TestCase):
+    def test_windows_rejects_long_signed_paths_before_transfer(self):
+        registry = MagicMock()
+        registry.QueryValueEx.return_value = (0, 4)
+        with (tempfile.TemporaryDirectory() as temp, patch.object(sys, "platform", "win32"),
+              patch.dict(sys.modules, {"winreg": registry}), patch("modelswarm.hub.PublicHub"),
+              patch("modelswarm.hub.cached_release_file", return_value=None),
+              patch("modelswarm.portable.read_bundle") as bundle,
+              patch("modelswarm.cli.download_file", side_effect=AssertionError("payload transfer"))):
+            for path in ("nested/" * 26 + "tiny.gguf", "x" * 100 + ".gguf"):
+                entry = {"path": path, "format": "gguf", "size": 123, "sha256": "a" * 64}
+                manifest = {"name": "owner/repo", "version": "v1", "files": [entry]}
+                bundle.return_value = manifest, "b" * 64, {"signed": True}
+                error = command("pull", "release.modelswarm", "--publisher", "fixture",
+                                "--cache-dir", temp, "--no-discovery", expected=1)
+                self.assertIn("--cache-dir", error["error"])
+
+    def test_windows_rejects_long_hub_signing_alias_before_download(self):
+        registry = MagicMock()
+        registry.QueryValueEx.return_value = (0, 4)
+        with (tempfile.TemporaryDirectory() as temp, patch.object(sys, "platform", "win32"),
+              patch.dict(sys.modules, {"winreg": registry}), patch("modelswarm.portable.read_key"),
+              patch("modelswarm.portable.PublicHub") as factory):
+            root, commit = Path(temp).resolve(), "a" * 40
+            file = UpstreamFile("x" * 180 + ".gguf", 123, "0" * 64, "sha256")
+            client = factory.return_value
+            client.cache = root / ("cache" * 16)
+            client.metadata.return_value = UpstreamModel("owner/repo", commit, {file.path: file})
+            client.obtain.side_effect = AssertionError("payload transfer")
+            error = command("sign", "--hub", "owner/repo", "--revision", commit, "--file", file.path,
+                            "--key", "test.key", "--license", "MIT", "-o", root / "out", expected=1)
+            self.assertIn("--cache-dir", error["error"])
+
     def test_literal_tilde_keeps_owner_keys_in_the_user_home(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()

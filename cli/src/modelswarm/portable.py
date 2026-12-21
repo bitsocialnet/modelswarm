@@ -13,6 +13,7 @@ import sys
 import tempfile
 from urllib.parse import quote, urlencode
 
+from .cache import check_windows_paths, ensure_directory
 from .engine import describe_file
 from .formats import standalone_path, validate_file_format
 from .manifest import (HEX256, MAX_MANIFEST_BYTES, SCHEMA, encode_manifest,
@@ -49,11 +50,12 @@ def _hub_payload(hub, repo, revision, path, local_file):
             raise ValueError("--local-file must be a regular file with the pinned GGUF basename")
         yield local_file
         return
-    blob, _ = hub.obtain(repo, revision, path, resume=True)
     # The cache names a blob by digest. The v2 torrent must name it by
     # basename, without making another full-size copy of the weights.
-    with tempfile.TemporaryDirectory(dir=blob.parent, prefix=".sign-") as scratch:
+    with tempfile.TemporaryDirectory(dir=ensure_directory(hub.cache / "blobs"), prefix=".sign-") as scratch:
         payload = Path(scratch) / Path(path).name
+        check_windows_paths([payload])
+        blob, _ = hub.obtain(repo, revision, path, resume=True)
         os.link(blob, payload, follow_symlinks=False)
         yield payload
 

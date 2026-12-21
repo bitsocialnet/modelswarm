@@ -47,3 +47,32 @@ jobs:
           modelswarm verify test-manifest.json fixture
       - name: Check file format policy
         run: python -m unittest discover -s cli/tests -p test_formats.py -v
+      - name: Check portable release paths and input validation
+        run: python -m unittest discover -s cli/tests -p test_portable.py -k BundleInputTests -v
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.24.0'
+          package-manager-cache: false
+      - name: Install the wheel's optional signing bridge
+        run: modelswarm setup-bridge
+      - name: Sign and verify a local fixture with a disposable key
+        shell: python
+        run: |
+          import json, os, subprocess, tempfile
+          from pathlib import Path
+
+          manifest = Path('test-manifest.json').resolve()
+          with tempfile.TemporaryDirectory() as temp:
+              home = Path(temp).resolve()
+              env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), MODELSWARM_RPC='disabled')
+              def cli(*args):
+                  return json.loads(subprocess.check_output(['modelswarm', *args], cwd=home, env=env))
+
+              key = '~/.config/modelswarm/test.key'
+              owner = cli('keygen', '-o', key)
+              assert Path(owner['key_file']) == home / '.config/modelswarm/test.key'
+              (home / 'card.md').write_text('Résumé · こんにちは', encoding='utf-8')
+              signed = cli('sign', manifest, '--key', key, '--card', 'card.md', '-o', 'tiny.modelswarm')
+              checked = cli('inspect', 'tiny.modelswarm', '--publisher', owner['publisher'], '--manifest-out', 'copy.json')
+              assert signed['published'] is False and signed['record_cid'] == checked['record_cid']
+              assert (home / 'copy.json').read_bytes() == manifest.read_bytes()

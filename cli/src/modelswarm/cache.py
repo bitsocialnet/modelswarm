@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import stat
+import sys
 import tempfile
 
 
@@ -63,6 +64,24 @@ def cache_root(value=None):
     path = Path(selected).expanduser().absolute()
     parent = path.parent.resolve()
     return parent.parent if path.name == ".." else parent / path.name
+
+
+def check_windows_paths(paths):
+    """Fail before a large transfer if a known Windows limit blocks its destination."""
+    if sys.platform != "win32":
+        return
+    # MAX_PATH includes the terminating NUL and counts UTF-16 code units.
+    if not any(not str(path).startswith("\\\\?\\") and len(str(path).encode("utf-16-le")) >= 2 * 260
+               for path in paths):
+        return
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+            enabled, _ = winreg.QueryValueEx(key, "LongPathsEnabled")
+    except (ImportError, OSError):
+        return  # An unknown policy is not evidence that the OS will reject it.
+    if enabled == 0:
+        raise ValueError(r"Windows long paths are disabled. Choose a shorter --cache-dir, e.g. C:\ms")
 
 
 def snapshot_revision(digest):
@@ -332,7 +351,8 @@ def materialize(cache, manifest, digest, verified):
     _manifest_marker(metadata, revision, digest)
     additions = sorted(set(verified) - existing)
     if not os.path.lexists(snapshot):
-        temporary = Path(tempfile.mkdtemp(prefix=f".{revision}-", dir=snapshots))
+        # Keep staging paths shorter than the final 40-character revision.
+        temporary = Path(tempfile.mkdtemp(prefix=".incoming-", dir=snapshots))
         try:
             for relative in additions:
                 link = temporary / relative
