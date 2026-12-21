@@ -1,9 +1,9 @@
 import type { RunSettings, HubTarget } from '../../../desktop/api';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import promptsForTests from '../../../cli/src/modelswarm/test-prompts.json';
 import { sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
 import { useRef, useState } from 'react';
-import { isBusyPhase, useDesktopState } from '../../lib/desktop';
+import { isBusyPhase, useDesktopState, followRun, useDesktopActivity, type RunOrigin } from '../../lib/desktop';
 import { demoModel } from '../../data/demo-model';
 import type { WeightDownload } from '../../lib/model-sources';
 import { reportFileFor } from '../../lib/run-report';
@@ -27,6 +27,7 @@ export function DesktopRun({
   page = '#/release',
   settings,
   target,
+  hub,
   onSample,
 }: {
   onSample: (name?: keyof typeof promptsForTests) => void;
@@ -34,16 +35,23 @@ export function DesktopRun({
   page?: string;
   settings?: RunSettings;
   target?: HubTarget;
+  hub?: RunOrigin['hub'];
 }) {
   const file = selected ? reportFileFor(selected) : demoFile;
   const id = selected && (target || selected.sha256 !== demoFile.sha256) ? selected.sha256 : 'demo';
-  const { id: active, phase, completed, total, seed, uploaded, error, result, unit, source } = useDesktopState(id, target);
+  const { id: active, phase, completed, total, seed, uploaded, error, result: live, unit, source: transfer } = useDesktopState(id, target);
+  const activity = useDesktopActivity();
+  const { hash } = useLocation();
+  const returned = hash === '#last-run' && activity?.page === page && activity.id === id ? activity.finished : undefined;
+  const result = returned?.result ?? live;
+  const source = returned?.result ? returned.source : transfer;
   const [params] = useSearchParams();
   const sample = sampleFromLink(params);
   const incoming = settingsFromLink(params);
   const reportPage = incoming ? settingsPage(page, incoming, sample) : page;
   const [draft, setDraft] = useState<{ sample?: string; prompt: string }>();
   const prompt = draft && draft.sample === sample ? draft.prompt : promptsForTests[sample ?? 'planet-v1'];
+  const workload = (Object.keys(promptsForTests) as (keyof typeof promptsForTests)[]).find((key) => promptsForTests[key] === prompt);
   function setPrompt(value: string) {
     onSample((Object.keys(promptsForTests) as (keyof typeof promptsForTests)[]).find((key) => promptsForTests[key] === value));
     setPreviousRun(undefined);
@@ -77,7 +85,7 @@ export function DesktopRun({
   }
 
   return (
-    <div className={styles.runner}>
+    <div className={styles.runner} id={returned?.result ? undefined : 'last-run'}>
       {selected && <p>{selected.path}</p>}
       {phase === 'unavailable' ? (
         <div className={styles.actions}>
@@ -90,7 +98,8 @@ export function DesktopRun({
           onSubmit={(event) => {
             event.preventDefault();
             if (busy || !prompt.trim()) return;
-            setPreviousRun({ number: result?.run ?? 0, sample });
+            setPreviousRun({ number: live?.run ?? 0, sample });
+            followRun({ id, target, page, path: file.path, link: settings ? settingsPage(page, settings, workload) : page, hub });
             showNewAnswer.current = true;
             send?.({
               action: 'run',
@@ -112,7 +121,7 @@ export function DesktopRun({
               <select
                 aria-label='Test prompt'
                 disabled={busy}
-                value={Object.entries(promptsForTests).find(([, text]) => text === prompt)?.[0] ?? ''}
+                value={workload ?? ''}
                 onChange={(event) => setPrompt(promptsForTests[event.target.value as keyof typeof promptsForTests] ?? '')}
               >
                 <option value=''>Your own</option>
@@ -163,14 +172,15 @@ export function DesktopRun({
           'Your prompt stays on this Mac.'
         )}
       </div>
-      {error && (
+      {(error || returned?.error) && (
         <p role='alert' className={styles.error}>
-          {error}
+          {error ?? returned?.error}
         </p>
       )}
-      {previousRun && previousRun.sample === sample && result && result.run > previousRun.number && (
+      {result && (returned?.result || (previousRun && previousRun.sample === sample && result.run > previousRun.number)) && (
         <div
           className={styles.output}
+          id={returned?.result ? 'last-run' : undefined}
           aria-live='polite'
           ref={(element) => {
             if (element && showNewAnswer.current) {
@@ -179,6 +189,16 @@ export function DesktopRun({
             }
           }}
         >
+          {returned?.result && (
+            <strong>
+              Last run ·{' '}
+              {result.metrics.profile.workload === 'inventory-v1'
+                ? 'Inventory lookup'
+                : result.metrics.profile.workload === 'planet-v1'
+                  ? 'Short question'
+                  : 'Custom prompt'}
+            </strong>
+          )}
           {result.answer ? (
             <p className={styles.answer}>{result.answer}</p>
           ) : (

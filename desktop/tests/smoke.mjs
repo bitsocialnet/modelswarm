@@ -103,10 +103,24 @@ try {
   assert.equal(await page.evaluate(() => location.hash), '#/release#run-reports');
   await page.locator('#desktop-prompt').fill('This is a different question.');
   assert.equal(await page.getByRole('link', { name: 'Review run report before sharing' }).count(), 0);
-  // Save an answer in the native process and verify it is not attached to a new prompt after navigation.
+  // Browse a different model while the first worker finishes. Only an
+  // explicit return may display the old answer alongside another prompt.
   await page.locator('#desktop-prompt').fill('Which is the largest planet?');
   await page.getByRole('button', { name: 'Run on this Mac' }).click();
+  await page.evaluate((row) => {
+    location.hash = '#/model?m=' + encodeURIComponent(row.name) + '&hash=' + row.infohash;
+  }, smol);
+  const viewResult = page.getByRole('link', { name: 'View result' });
+  await viewResult.waitFor();
+  await page.locator('#desktop-prompt:enabled').waitFor();
+  assert.equal(await page.getByRole('link', { name: /^Review run report/ }).count(), 0);
+  assert.ok(!(await page.evaluate(() => JSON.stringify([sessionStorage, localStorage, history.state, location.href]).includes('Which is the largest planet?'))));
+  await viewResult.click();
+  await page.getByText('Last run · Custom prompt').waitFor();
+  assert.match(await page.locator('#last-run').innerText(), /Jupiter/i);
   await page.getByRole('link', { name: 'Review run report before sharing' }).waitFor();
+  await page.getByRole('button', { name: 'Hide', exact: true }).click();
+  assert.equal(await viewResult.count(), 0);
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Run on this Mac' }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Review run report before sharing' }).count(), 0);
@@ -262,6 +276,11 @@ try {
   const optIn = page.getByRole('checkbox', { name: /Use BitTorrent/ });
   if (await optIn.count()) assert.equal(await optIn.isChecked(), false);
   await page.getByRole('button', { name: /^Download & run/ }).click();
+  if (process.env.RELEASE_BUNDLE) {
+    await page.getByRole('banner').getByRole('link', { name: 'ModelSwarm home' }).click();
+    await page.getByRole('link', { name: 'View result' }).click();
+    await page.getByText(/Signature checked/).waitFor();
+  }
   await page.getByText(/Ollama cache · File verified/).waitFor();
   await page.getByText(/Answer contains the expected text/).waitFor();
   const original = statSync(join(blobs, 'sha256-' + weights.sha256));

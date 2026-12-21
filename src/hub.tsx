@@ -10,7 +10,7 @@ import { importedModelPage } from './data/catalogue-links';
 import { formatBytes } from './data/catalogue';
 import { doc } from './data/content';
 import pinned from './data/openface.json';
-import { isDesktop, useDesktopSnapshot } from './lib/desktop';
+import { isDesktop, useDesktopSnapshot, useDesktopActivity } from './lib/desktop';
 import { isSharedGatewayPath } from './lib/discussion-origin';
 import { threadLink } from './lib/discussion-links';
 import { hubFile, hubPage, hubQuery, inspectHub, readHubSelection, type HubSelection, type HubSnapshot } from './lib/hub';
@@ -130,7 +130,7 @@ function Signature({ bundle }: { bundle: VerifiedBundle }) {
   );
 }
 
-type Library = { pins: ModelPin[]; save?: (pins: ModelPin[]) => void };
+type Library = { resume?: ReturnType<typeof useDesktopActivity>; pins: ModelPin[]; save?: (pins: ModelPin[]) => void };
 
 function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnapshot; selection: HubSelection; bundle?: VerifiedBundle; library: Library }) {
   const { files, repo, revision } = snapshot;
@@ -166,7 +166,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
   const sharePage = discussion?.origin === page ? discussion.page : page;
   const match = catalogueMatch(repo, revision, file.sha256);
   const signedRoot = bundle?.files.find((f) => f.path === file.path && f.sha256 === file.sha256)?.piecesRoot;
-  const workerRoot = state.id === file.sha256 ? state.piecesRoot : undefined;
+  const workerRoot = (state.id === file.sha256 ? state.piecesRoot : undefined) ?? (library.resume?.page === page ? library.resume.finished?.piecesRoot : undefined);
   const expected = signedRoot ?? match?.root;
   const local = checked?.sha256 === file.sha256 && checked.bytes === file.bytes ? checked.root : undefined;
   const root = expected ?? workerRoot ?? local;
@@ -206,6 +206,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
                 page={page}
                 selected={{ ...file, piecesRoot: root ?? '' }}
                 settings={config}
+                hub={{ snapshot, bundle }}
                 target={{ repo, revision, path: file.path, bytes: file.bytes }}
               />
             ) : (
@@ -283,7 +284,7 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
       ? checked.snapshot
       : saved
         ? { repo, revision, files: [saved.file], observedAt: saved.observedAt, count: 1 }
-        : undefined;
+        : library.resume?.hub?.snapshot;
   useEffect(
     () => () => {
       pending.current?.abort();
@@ -355,7 +356,19 @@ function Signed({ selection, bundle, library }: { selection: HubSelection; bundl
 export default function Hub() {
   const [params] = useSearchParams();
   const selection = readHubSelection(params);
-  const [bundle, setBundle] = useState<VerifiedBundle>();
+  const [opened, setBundle] = useState<VerifiedBundle>();
+  const activity = useDesktopActivity();
+  // Reuse the listing only for the exact pinned revision and release the
+  // user already opened in this window. A moving branch needs a new check.
+  const resume =
+    selection &&
+    activity?.hub &&
+    selection.repo === activity.hub.snapshot.repo &&
+    selection.revision === activity.hub.snapshot.revision &&
+    selection.release === activity.hub.bundle?.cid
+      ? activity
+      : undefined;
+  const bundle = resume?.hub?.bundle ?? opened;
   const remember = !isSharedGatewayPath(window.location.pathname);
   const [pins, setPins] = useState(() => {
     if (remember)
@@ -380,7 +393,7 @@ export default function Hub() {
       setMessage('Couldn’t update saved links. Check local storage.');
     }
   }
-  const library = { pins, save: remember ? save : undefined };
+  const library = { resume, pins, save: remember ? save : undefined };
   const matching = selection?.release && bundle?.cid === selection.release;
   return (
     <>
