@@ -15,7 +15,7 @@ GIB = 2**30
 CONTEXTS = (512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072)
 DEFAULT_CONTEXT = 2048
 KV_RATIOS = {"f16": 1, "q8_0": 34 / 64, "q4_0": 18 / 64}
-STANDARD = re.compile(r"(?:^|[/._-])(?:UD[-_])?I?Q[4568](?:_[a-z0-9]+)+\.gguf$", re.I)
+STANDARD = re.compile(r"(?:^|[/._-])(?:UD[-_])?(I?Q([4568])(?:_[a-z0-9]+)+)\.gguf$", re.I)
 
 
 def _windows_ram():
@@ -98,13 +98,21 @@ def catalogue_files(repo, commit):
             if r["url"][:len(base)].lower() == base.lower()}
 
 
+def _rank(file):
+    variant = STANDARD.search(file.path)
+    if not variant:
+        return 0, False, file.size
+    common = variant[1].upper() in ("Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0")
+    return int(variant[2]), common, file.size
+
+
 def _cells(length):
     # llama.cpp b13171 uses 256-cell padding for one text sequence.
     return (length + 255) // 256 * 256
 
 
 def recommend(model, files, capacity, context, cache_type, *, pinned=False, available=None):
-    """Prefer keeping context, then the largest standard quantization that fits.
+    """Prefer keeping context, then higher precision and common quantizations.
 
     Mirrors src/lib/model-fit.ts. Only the repository id is case-insensitive.
     """
@@ -112,7 +120,7 @@ def recommend(model, files, capacity, context, cache_type, *, pinned=False, avai
     reserve = max(0.5, 0.05 * gib) if capacity["kind"] == "gpu" else max(2, 0.2 * gib)
     budget = gib - reserve
     probes = catalogue_files(model.repo, model.commit)
-    ordered = sorted(files, key=lambda item: (bool(STANDARD.search(item.path)), item.size), reverse=True)
+    ordered = sorted(files, key=_rank, reverse=True)
     missing = False
     for length in [context] + [c for c in reversed(CONTEXTS) if c < context]:
         for file in ordered:
@@ -137,7 +145,7 @@ def recommend(model, files, capacity, context, cache_type, *, pinned=False, avai
             if recurrent:
                 detail += f" and {recurrent * 1024:.2f} MiB of fixed recurrent state"
             change = f" Reduced from {context} tokens to fit." if length != context else ""
-            reason = "largest eligible 4-8 bit variant" if STANDARD.search(file.path) else "largest eligible alternative"
+            reason = "highest fitting 4-8 bit precision, common formats first" if STANDARD.search(file.path) else "largest eligible alternative"
             if pinned:
                 reason = "explicit selection"
             if available is not None:

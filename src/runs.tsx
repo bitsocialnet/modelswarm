@@ -232,8 +232,8 @@ function Fit() {
             apps can reduce what’s available.
           </p>
           <p>
-            We prefer the largest 4–8 bit file that fits at your limit. If none fit, we show a shorter context when possible. Choose “All files” to keep the original
-            limit on every row.
+            We prefer higher bit depths from 4 to 8 and favor common formats at the same bit depth. If none fit, we show a shorter context when possible. Choose “All
+            files” to keep the original limit on every row.
           </p>
         </details>
       </div>

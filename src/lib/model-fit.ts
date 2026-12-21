@@ -41,12 +41,16 @@ export function recommend(files: HubFile[], memory: Memory, settings: RunSetting
     const { required, maxContext } = estimate(f, { ...settings, context });
     return required <= budget && (!maxContext || context <= maxContext);
   };
-  // Prefer common, compact quantizations over full precision when both fit.
-  // Keep in sync with cli/src/modelswarm/fit.py.
-  const compact = (file: HubFile) => Number(/(?:^|[/._-])(?:UD[-_])?I?Q[4568](?:_[a-z0-9]+)+\.gguf$/i.test(file.path));
-  const largestFirst = [...files].sort((a, b) => compact(b) - compact(a) || b.bytes - a.bytes);
+  // Match cli/src/modelswarm/fit.py. A larger custom variant of the same
+  // precision need not displace a common format such as Q8_0.
+  const ranked = files.map((file) => {
+    const variant = /(?:^|[/._-])(?:UD[-_])?(I?Q([4568])(?:_[a-z0-9]+)+)\.gguf$/i.exec(file.path);
+    const common = !!variant && ['Q4_K_M', 'Q5_K_M', 'Q6_K', 'Q8_0'].includes(variant[1].toUpperCase());
+    return { file, bits: Number(variant?.[2] ?? 0), common };
+  });
+  ranked.sort((a, b) => b.bits - a.bits || Number(b.common) - Number(a.common) || b.file.bytes - a.file.bytes);
   for (const context of [settings.context, ...contexts.filter((c) => c < settings.context).reverse()]) {
-    const file = largestFirst.find((f) => fit(f, context));
+    const file = ranked.find((item) => fit(item.file, context))?.file;
     if (file) return { file, context, budget };
   }
   return { budget };

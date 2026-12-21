@@ -132,6 +132,13 @@ class FitTests(unittest.TestCase):
             self.command("fit", model.repo, "--memory", "gpu:2", expected=1)
         self.launch.assert_not_called()
 
+    def test_common_formats_win_at_equal_precision_before_larger_specialized_variants(self):
+        files = [UpstreamFile(f"demo-{q}.gguf", size, "a" * 64, "sha256") for q, size in [
+            ("Q6_K", 3000), ("UD-Q8_K_XL", 5700), ("Q8_0", 4500), ("F16", 8100)]]
+        choose = lambda options: fit.recommend(self.metadata.return_value, options, fit.memory("gpu:16"), 2048, "f16")[0]
+        self.assertEqual(choose(files), files[2])
+        self.assertEqual(choose(files[:2]), files[1])
+
     def test_standard_variants_first_and_header_requires_an_exact_pin(self):
         self.assertEqual(self.command("fit", REPO, "--memory", "gpu:16")["file"]["path"], Q8)
         for name in (Q4, "model.UD-IQ4_XS.gguf", "folder/q5_k_s.GGUF", "file-Q6_K.gguf"):

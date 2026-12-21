@@ -157,8 +157,8 @@ export function RunSetup({ repo, revision, files, file, page, choose, children }
             <details>
               <summary>Estimate and llama.cpp settings</summary>
               <p>
-                We keep your context when possible and prefer the largest 4–8 bit quantization that fits. We budget for all weights, {estimateForFile.kv.toFixed(2)} GiB
-                of context memory {estimateForFile.rough ? 'using a rough allowance' : 'based on the GGUF header'}
+                We preserve your context when possible, then prefer higher bit depths from 4 to 8. At the same bit depth we favor common formats. We budget for all
+                weights, {estimateForFile.kv.toFixed(2)} GiB of context memory {estimateForFile.rough ? 'using a rough allowance' : 'based on the GGUF header'}
                 {estimateForFile.recurrent > 0 && ', ' + (estimateForFile.recurrent * 1024).toFixed(2) + ' MiB of fixed recurrent state'} and runtime overhead.{' '}
                 {match ? 'After reserving headroom, the budget is ' + match.budget.toFixed(1) + ' GiB. ' : ''}Other apps, partial GPU offload and model architecture can
                 change the result. Speed and quality vary.

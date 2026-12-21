@@ -35,6 +35,10 @@ test('a small model defaults to a fitting quantization over a larger full precis
   const full = hubFile(repo.name, repo.revision, 'model-F16.gguf', 'b'.repeat(64), 725553760);
   assert.equal(recommend([full, q8], gpu, defaults).file?.path, q8.path);
   assert.equal(recommend([full], gpu, defaults).file?.path, full.path);
+  const xl = hubFile(repo.name, repo.revision, 'model-UD-Q8_K_XL.gguf', 'c'.repeat(64), 470000000);
+  const q6 = hubFile(repo.name, repo.revision, 'model-Q6_K.gguf', 'd'.repeat(64), 310000000);
+  assert.equal(recommend([xl, q8, q6], gpu, defaults).file, q8);
+  assert.equal(recommend([xl, q6], gpu, defaults).file, xl);
 });
 
 test('settings links accept only bounded structured values and the two sample prompts', () => {
