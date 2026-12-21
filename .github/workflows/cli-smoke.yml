@@ -1,0 +1,49 @@
+name: CLI wheel
+
+on:
+  pull_request:
+    paths:
+      - 'cli/**'
+      - 'src/data/openface.json'
+      - '.github/workflows/cli-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Build wheel with the native transfer dependency
+        run: python -m pip wheel --only-binary libtorrent --wheel-dir cli/dist ./cli
+      - name: Install from wheels
+        run: python -m pip install --no-index --find-links cli/dist modelswarm-cli
+      - name: Check the installed executable
+        run: modelswarm run --help
+      - name: Test public and offline model commands with loopback fixtures
+        run: python -m unittest discover -s cli/tests -p test_hub.py -v
+      - name: Check the public Hub client
+        run: python -m unittest discover -s cli/tests -p test_upstream.py -v
+      - name: Exercise local hardware estimates
+        run: python -m unittest discover -s cli/tests -p test_fit.py -v
+      - name: Check report privacy and measurements
+        run: python -m unittest discover -s cli/tests -p test_reports.py -v
+      - name: Check a non-aligned GGUF in a locally generated manifest
+        run: |
+          python -c "import pathlib, struct; p = pathlib.Path('fixture'); p.mkdir(); (p / 'tiny.gguf').write_bytes(b'GGUF' + struct.pack('<IQQ', 3, 0, 0) + bytes(65537))"
+          modelswarm make fixture --name fixture/model --license MIT -o test-manifest.json
+          modelswarm verify test-manifest.json fixture
+      - name: Check file format policy
+        run: python -m unittest discover -s cli/tests -p test_formats.py -v
