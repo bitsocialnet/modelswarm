@@ -147,7 +147,7 @@ export function encodeRunReport(input: RunReportInput, file: RunReportFile): str
 
 // A normal comment or an unrecognised report stays readable as the author's original text.
 // Both digests identify the weights even if another mirror gives the same file a different name.
-export function readRunReport(text: string, expected: RunReportFile): RunReportInput | null {
+export function parseRunReport(text: string) {
   if (typeof text !== 'string' || text.length > 4096 || !text.trimStart().startsWith('{') || byteLength(text) > 4096) return null;
   try {
     const value: unknown = JSON.parse(text);
@@ -155,7 +155,7 @@ export function readRunReport(text: string, expected: RunReportFile): RunReportI
       !isObject(value) ||
       value.schema !== (value.profile !== undefined || failures.has(value.verdict) ? profiledSchema : schema) ||
       Object.keys(value).some((key) => !fields.has(key) && key !== 'profile') ||
-      value.quantization !== requiredText(expected.quantization, 'the quantization', 64) ||
+      value.quantization !== requiredText(value.quantization, 'the quantization', 64) ||
       !Array.isArray(value.files) ||
       value.files.length !== 1
     )
@@ -164,17 +164,28 @@ export function readRunReport(text: string, expected: RunReportFile): RunReportI
     if (
       !isObject(file) ||
       Object.keys(file).length !== 3 ||
-      !digest.test(expected.sha256) ||
-      !digest.test(expected.pieces_root) ||
-      file.sha256 !== expected.sha256 ||
-      file.pieces_root !== expected.pieces_root
+      typeof file.sha256 !== 'string' ||
+      typeof file.pieces_root !== 'string' ||
+      !digest.test(file.sha256) ||
+      !digest.test(file.pieces_root)
     )
       return null;
-    requiredText(file.path, 'a file path', 512);
-    return readMeasurements(value);
+    const path = requiredText(file.path, 'a file path', 512);
+    return { file: { path, sha256: file.sha256, pieces_root: file.pieces_root, quantization: value.quantization }, report: readMeasurements(value) };
   } catch {
     return null;
   }
+}
+
+export function readRunReport(text: string, expected: RunReportFile): RunReportInput | null {
+  const run = parseRunReport(text);
+  if (!run || typeof expected.quantization !== 'string') return null;
+  const { sha256, pieces_root, quantization } = run.file;
+  return sha256 === expected.sha256 && pieces_root === expected.pieces_root && quantization === expected.quantization.trim() ? run.report : null;
+}
+
+export function reportStorageKey(sha256: string) {
+  return 'modelswarm.run.v0.' + sha256;
 }
 
 // Local runners send measurements only after the user asks to review them. Treat an event as untrusted input and

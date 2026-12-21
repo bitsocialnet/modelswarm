@@ -32,7 +32,7 @@ Publishers sign releases with their own Bitsocial keys. Anyone can host a catalo
 
 [![Qwen Q4_K_M run reports with filters for hardware, app, peak memory and outcome. Both tests show “same file”.](docs/readme/run-reports.png)](https://modelswarm.org/#/release#run-reports)
 
-Save your own result privately or review it before posting to a verified Bitsocial thread. The [Qwen reports](https://modelswarm.org/#/release#run-reports) include results from llama.cpp and a browser. **Ask author** prepares a public reply. Review it before sending. Choosing **Check live replies** connects to peers and network services that can see your IP address.
+Use **Your runs** to compare saved results and CLI reports across catalogue files. Save your own result privately or review it before posting to a verified Bitsocial thread. The [Qwen reports](https://modelswarm.org/#/release#run-reports) include results from llama.cpp and a browser. **Ask author** prepares a public reply. Review it before sending. Choosing **Check live replies** connects to peers and network services that can see your IP address.
 
 <details>
 <summary>What does “same file” mean?</summary>

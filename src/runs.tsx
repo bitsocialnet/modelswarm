@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import prompts from '../cli/src/modelswarm/test-prompts.json';
 import { MemoryControls, useDeviceMemory } from './components/run-setup/memory-controls';
@@ -8,11 +8,13 @@ import { formatBytes } from './data/catalogue';
 import { compareFit, compareTests, machines, tests, workloadFor } from './lib/compare-models';
 import { isDesktop, useDesktopBusy } from './lib/desktop';
 import { contexts, memoryBudget } from './lib/model-fit';
+import { groupRuns, importRuns, savedRuns, type PrivateRun } from './lib/private-runs';
 import { verdictLabels } from './lib/run-report';
 import controls from './components/run-setup/run-setup.module.css';
 import styles from './runs.module.css';
 
-type Row = Pick<ReturnType<typeof compareFit>[number], 'name' | 'file' | 'setup'>;
+type Row = Pick<PrivateRun, 'name' | 'file' | 'setup'> & { origin?: PrivateRun['origin'] };
+type Trial = Row & Pick<PrivateRun, 'key' | 'report'>;
 
 function Model({ row }: { row: Row }) {
   const [owner, title = owner] = row.name.split('/');
@@ -23,6 +25,7 @@ function Model({ row }: { row: Row }) {
       </a>
       <span>
         {owner} · {row.file.quantization}
+        {row.origin && (row.origin === 'saved' ? ' · Saved here' : ' · Imported')}
       </span>
     </th>
   );
@@ -31,7 +34,9 @@ function Model({ row }: { row: Row }) {
 function Setup({ row, busy, label }: { row: Row; busy: boolean; label: string }) {
   return (
     <td className={styles.action}>
-      {busy ? (
+      {!row.setup ? (
+        'No settings'
+      ) : busy ? (
         'Run in progress'
       ) : (
         <a className='button button-small' aria-label={label + ' for ' + row.name + ' ' + row.file.quantization} href={row.setup}>
@@ -52,17 +57,67 @@ function useFilters() {
   return { params, change };
 }
 
+function TrialTable({ rows, label }: { rows: Trial[]; label: string }) {
+  const busy = useDesktopBusy();
+  const fastest = Math.max(1, ...rows.map((row) => row.report.generation_tokens_per_second ?? 0));
+  return (
+    <table className={styles.table} aria-label={label}>
+      <thead>
+        <tr>
+          <th scope='col'>Model and file</th>
+          <th scope='col'>Answer</th>
+          <th scope='col'>Generation</th>
+          <th scope='col'>Prompt tokens</th>
+          <th scope='col'>Peak RAM</th>
+          <th scope='col'>Download</th>
+          <th scope='col'>
+            <span className='visually-hidden'>Replay</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => {
+          const { key, report, file } = row;
+          const matched = report.profile?.sample_match;
+          const speed = report.generation_tokens_per_second;
+          return (
+            <tr key={key}>
+              <Model row={row} />
+              <td data-label='Answer' className={matched ? undefined : styles.miss}>
+                {matched === undefined ? verdictLabels[report.verdict] : matched ? 'Matched' : 'Missed'}
+                {matched !== undefined && report.verdict === 'slow' && ' · Slow'}
+              </td>
+              <td data-label='Generation' className={styles.speed}>
+                {speed === undefined ? (
+                  '—'
+                ) : (
+                  <>
+                    {speed.toFixed(1)} tok/s
+                    {report.profile?.workload && <span style={{ width: (speed / fastest) * 100 + '%' }} />}
+                  </>
+                )}
+              </td>
+              <td data-label='Prompt tokens'>{report.profile?.prompt_tokens?.toLocaleString('en') ?? '—'}</td>
+              <td data-label='Peak RAM'>{report.peak_memory_gib === undefined ? '—' : report.peak_memory_gib.toFixed(2) + ' GiB'}</td>
+              <td data-label='Download'>{formatBytes(file.bytes)}</td>
+              <Setup row={row} busy={busy} label='Use settings' />
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 function Measured() {
   const { params, change } = useFilters();
   const sample = params.get('test') === 'planet-v1' ? 'planet-v1' : 'inventory-v1';
   const machine = machines[Number(params.get('machine'))] ?? machines[0];
   const order = params.get('sort');
   const sort = order === 'size' || order === 'peak' ? order : 'answer';
-  const busy = useDesktopBusy();
   const test = tests[sample];
   const rows = compareTests(machine.key, sample, sort);
   const matches = rows.filter((row) => row.matched).length;
-  const fastest = Math.max(1, ...rows.map((row) => row.report.generation_tokens_per_second ?? 0));
   return (
     <>
       <div className={controls.controls}>
@@ -118,50 +173,146 @@ function Measured() {
       <p>
         {machine.hardware} · {machine.runtime}
       </p>
-      <table className={styles.table} aria-label={'Run reports on ' + machine.hardware}>
-        <thead>
-          <tr>
-            <th scope='col'>Model and file</th>
-            <th scope='col'>Answer</th>
-            <th scope='col'>Generation</th>
-            <th scope='col'>Prompt tokens</th>
-            <th scope='col'>Peak RAM</th>
-            <th scope='col'>Download</th>
-            <th scope='col'>
-              <span className='visually-hidden'>Replay</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const { key, report, file, matched } = row;
-            const speed = report.generation_tokens_per_second;
-            return (
-              <tr key={key}>
-                <Model row={row} />
-                <td data-label='Answer' className={matched ? undefined : styles.miss}>
-                  {matched ? 'Matched' : report.profile?.sample_match === false ? 'Missed' : verdictLabels[report.verdict]}
-                </td>
-                <td data-label='Generation' className={styles.speed}>
-                  {speed === undefined ? (
-                    '—'
-                  ) : (
-                    <>
-                      {speed.toFixed(1)} tok/s
-                      <span style={{ width: (100 * speed) / fastest + '%' }} />
-                    </>
-                  )}
-                </td>
-                <td data-label='Prompt tokens'>{report.profile?.prompt_tokens?.toLocaleString('en') ?? '—'}</td>
-                <td data-label='Peak RAM'>{report.peak_memory_gib === undefined ? '—' : report.peak_memory_gib.toFixed(2) + ' GiB'}</td>
-                <td data-label='Download'>{formatBytes(file.bytes)}</td>
-                <Setup row={row} busy={busy} label='Use settings' />
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <TrialTable rows={rows} label={'Run reports on ' + machine.hardware} />
       <p>These are ModelSwarm tests on the machine shown. Open a model to see its individual reports, compare other sources or add your own run.</p>
+    </>
+  );
+}
+
+function groupTitle({ report }: PrivateRun) {
+  const { profile, context_tokens: context } = report;
+  return [
+    profile?.workload ? tests[profile.workload].name : 'Other prompts',
+    context ? context.toLocaleString('en') + ' tokens' : 'Unknown context',
+    report.hardware,
+    report.runtime,
+    profile?.backend,
+    profile && profile.cache_type.toUpperCase() + ' cache',
+    profile && 'GPU layers ' + profile.gpu_layers,
+    profile?.threads && profile.threads + ' threads',
+    profile?.effective_context && profile.effective_context !== context && profile.effective_context.toLocaleString('en') + ' allocated',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function YourRuns() {
+  const picker = useRef<HTMLInputElement>(null);
+  const [saved] = useState(() => savedRuns(window.location.pathname, (key) => localStorage.getItem(key)));
+  const [rows, setRows] = useState(saved.rows);
+  const [selected, setSelected] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState('');
+  const groups = groupRuns(rows);
+  const group = groups[selected] ?? groups[0];
+  const workload = group?.[0]?.report.profile?.workload;
+  const imported = rows.length - saved.rows.length;
+
+  async function compare(files: File[]) {
+    setPending(true);
+    try {
+      const result = await importRuns(rows, files);
+      setRows(result.rows);
+      if (result.added) {
+        const first = result.rows[rows.length];
+        setSelected(groupRuns(result.rows).findIndex((runs) => runs.includes(first)));
+      }
+      setMessage(
+        [
+          result.added + ' added.',
+          result.duplicates && result.duplicates + ' already here.',
+          result.rejected && result.rejected + ' skipped. Check the report format, size and file identity.',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not open these reports.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <p>Compare saved runs and CLI reports for catalogue files. Unsigned imports disappear when you leave this view. {saved.notice}</p>
+      <div className={controls.tools}>
+        <button type='button' className='button button-small' disabled={pending} onClick={() => picker.current?.click()}>
+          Open report files
+        </button>
+        <span hidden>
+          <input
+            ref={picker}
+            aria-label='Open report files'
+            type='file'
+            multiple
+            accept='.json,application/json'
+            disabled={pending}
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              event.target.value = '';
+              if (files.length) void compare(files);
+            }}
+          />
+        </span>
+        {imported > 0 && (
+          <button
+            className='button button-small'
+            disabled={pending}
+            onClick={() => {
+              setRows(saved.rows);
+              setSelected(0);
+              setMessage('Cleared imported reports.');
+            }}
+          >
+            Clear imports ({imported})
+          </button>
+        )}
+        <span role='status'>{pending ? 'Checking reports…' : message || 'Up to 32 JSON files, 4,096 bytes each.'}</span>
+      </div>
+      {group ? (
+        <>
+          {groups.length > 1 && (
+            <label className={styles.group}>
+              Test group
+              <select value={selected} onChange={(event) => setSelected(Number(event.target.value))}>
+                {groups.map((runs, index) => (
+                  <option key={runs[0].key} value={index}>
+                    {runs.length} {runs.length === 1 ? 'run' : 'runs'} · {groupTitle(runs[0])}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className={styles.summary}>
+            {workload ? (
+              <strong>
+                {group.filter(({ report }) => report.profile?.sample_match).length} of {group.length} reported “{tests[workload].answer}”.
+              </strong>
+            ) : (
+              <strong>Prompts may differ.</strong>
+            )}
+            {groups.length > 1 ? (
+              <details>
+                <summary>Test settings</summary>
+                <p>{groupTitle(group[0])}</p>
+              </details>
+            ) : (
+              <span>{groupTitle(group[0])}</span>
+            )}
+          </div>
+          <TrialTable rows={group} label='Your run reports' />
+          <p>
+            {workload
+              ? 'The sample checks for expected words. An answer can include them and still be wrong.'
+              : 'These reports have no shared sample. If you use their settings, choose your own prompt.'}
+          </p>
+        </>
+      ) : (
+        <p className={styles.empty}>
+          No matching runs yet. <a href='#/runs'>Try a measured sample</a> and save your result, or use <code>--report run.json</code> with <code>modelswarm run</code>.
+        </p>
+      )}
     </>
   );
 }
@@ -310,7 +461,9 @@ function Fit() {
 
 export default function Runs() {
   const [params] = useSearchParams();
-  const fit = params.get('view') === 'fit';
+  const view = params.get('view');
+  const fit = view === 'fit';
+  const personal = view === 'mine';
   return (
     <>
       <Topbar current='runs' />
@@ -318,15 +471,18 @@ export default function Runs() {
         <h1>Run reports</h1>
         <p className={styles.lede}>Compare the same prompt across models or choose a GGUF for your hardware.</p>
         <nav className={styles.tabs} aria-label='Compare models'>
-          <a href='#/runs' aria-current={!fit ? 'page' : undefined}>
+          <a href='#/runs' aria-current={!fit && !personal ? 'page' : undefined}>
             Measured runs
           </a>
           <a href='#/runs?view=fit' aria-current={fit ? 'page' : undefined}>
             Find a fit
           </a>
+          <a href='#/runs?view=mine' aria-current={personal ? 'page' : undefined}>
+            Your runs
+          </a>
         </nav>
-        <section className={controls.setup + ' ' + styles.results} aria-label={fit ? 'Find a fit' : 'Measured runs'}>
-          {fit ? <Fit /> : <Measured />}
+        <section className={controls.setup + ' ' + styles.results} aria-label={fit ? 'Find a fit' : personal ? 'Your runs' : 'Measured runs'}>
+          {fit ? <Fit /> : personal ? <YourRuns /> : <Measured />}
         </section>
       </main>
       <Footer />

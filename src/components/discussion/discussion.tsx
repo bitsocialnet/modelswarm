@@ -7,6 +7,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { loadCuratedDiscussions, loadReleaseDiscussions } from '../../data/catalogue';
 import type { ReleaseDiscussionSnapshot } from '../../data/catalogue';
 import type { DiscussionClient, DiscussionTarget } from '../../lib/discussion-client';
+import { bundledByHash } from '../../lib/bundled-hub';
 import { isSharedGatewayPath } from '../../lib/discussion-origin';
 import { prependPublishedReply, type DiscussionSnapshot } from '../../lib/discussion-snapshot';
 import { DiscussionReplies, splitThread } from './discussion-thread';
@@ -15,7 +16,7 @@ import { DiscussionConnection } from './discussion-connection';
 import type { DiscussionPhase } from './discussion-connection';
 import { DiscussionComposer } from './discussion-composer';
 import type { ComposerMode, DiscussionChallengeForm } from './discussion-composer';
-import { encodeRunReport, readLocalRun, readRunReport } from '../../lib/run-report';
+import { encodeRunReport, readLocalRun, readRunReport, reportStorageKey } from '../../lib/run-report';
 import type { RunReportFile, RunReportInput } from '../../lib/run-report';
 import { runReportDraft } from './run-report-form';
 import { Bones } from '../bones/bones';
@@ -127,7 +128,8 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
   const setText = (value: string) => setDrafts((previous) => ({ ...previous, [draftKey]: value }));
   const [mode, setMode] = useState<ComposerMode>(null);
   const sharedGateway = isSharedGatewayPath(window.location.pathname);
-  const storageKey = `modelswarm.run.v0.${reportFile.sha256}`;
+  const storageKey = reportStorageKey(reportFile.sha256);
+  const listed = bundledByHash.get(reportFile.sha256)?.file;
   const [saved, setSaved] = useState(() => {
     if (sharedGateway) return null;
     try {
@@ -588,6 +590,12 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
           <p>
             {variants ? null : `${quantization} · `}
             {snapshots !== null && !linked ? 'Save a private run for this file. No signed discussion is linked yet.' : 'Hardware and performance are self-reported.'}
+            {saved && !sharedGateway && listed?.piecesRoot === reportFile.pieces_root && listed.quantization === quantization && (
+              <>
+                {' '}
+                <a href='#/runs?view=mine'>Compare saved runs</a>
+              </>
+            )}
           </p>
           {variants && (
             <nav className={styles.variants} aria-label='Filter run reports by quantization'>

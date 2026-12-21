@@ -24,6 +24,8 @@ export const bundledModels = repositories.map((model) => {
   return { repo, revision, files, observedAt, count: files.length, bundled: true };
 });
 
+export const bundledByHash = new Map(bundledModels.flatMap(({ repo: name, files }) => files.map((file) => [file.sha256, { name, file }] as const)));
+
 export function bundledSnapshot({ repo, revision, path, file, release, thread }: HubSelection) {
   if (release || thread) return;
   return bundledModels.find(

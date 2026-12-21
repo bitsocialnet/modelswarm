@@ -152,7 +152,15 @@ try {
     .getByRole('cell', { name: /Prompt too long/ })
     .first()
     .waitFor();
-  console.log('Recorded a real prompt-too-long failure without invented speed.');
+  await page.getByRole('link', { name: 'Compare saved runs' }).click();
+  const mine = page.getByRole('table', { name: 'Your run reports' });
+  await mine.getByText('Prompt too long', { exact: true }).waitFor();
+  assert.equal(await mine.locator('tbody tr').count(), 1);
+  await mine.getByRole('link', { name: /^Use settings/ }).click();
+  await page.locator('#setup').getByRole('combobox', { name: 'Context limit' }).waitFor();
+  assert.equal(await page.locator('#setup').getByRole('combobox', { name: 'Context limit' }).inputValue(), '512');
+  assert.equal(await page.getByLabel('Test prompt', { exact: true }).inputValue(), 'inventory-v1');
+  console.log('Reopened the saved context failure with the exact settings and no invented speed.');
   const open = async (entry) =>
     page.evaluate((row) => {
       location.hash = '#/model?m=' + encodeURIComponent(row.name) + '&hash=' + row.infohash;
