@@ -66,7 +66,7 @@ def _report_header(executable, path, file):
     name = file["path"]
     if len(name.encode("utf-16-le")) > 1024:
         raise ValueError("the model path is too long for a portable run report")
-    quant = re.search(r"(?:^|[._-])((?:UD-)?(?:I?Q\d[\w]*|BF16|F16|F32|MXFP4|TQ\d[\w]*))\.gguf$",
+    quant = re.search(r"(?:^|[._-])((?:UD-)?(?:I?Q\d[\w]*|BF16|FP?16|FP?32|MXFP4(?:_MOE)?|TQ\d[\w]*))\.gguf$",
                       Path(name).name, re.I | re.ASCII)
     hardware, runtime = hardware_label(), runtime_label(executable)
     identity = {key: file[key] for key in ("path", "sha256")}
@@ -127,4 +127,9 @@ def measure(args, executable, path, file):
             "no-output": "No final answer was produced within the limit.",
         }.get(verdict, "Check the runtime installation.")
         raise RuntimeError(f"llama-completion failed ({verdict}). {hint}")
-    print(answer)
+    # Windows pipes can default to a legacy code page. Keep redirected
+    # output UTF-8 just like the unmeasured runtime's own byte stream.
+    if not sys.stdout.isatty() and hasattr(sys.stdout, "buffer"):
+        sys.stdout.buffer.write((answer + "\n").encode("utf-8"))
+    else:
+        print(answer)

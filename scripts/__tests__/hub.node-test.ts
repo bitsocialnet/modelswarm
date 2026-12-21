@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hubPage, hubQuery, hubSnapshot, readHubSelection, runCommand, runnablePath, inspectHub } from '../../src/lib/hub.ts';
+import { hubFile, hubPage, hubQuery, hubSnapshot, readHubSelection, runCommand, runnablePath, inspectHub } from '../../src/lib/hub.ts';
 import { readPins, pinPage } from '../../src/lib/saved-models.ts';
 
 const repo = 'example/Model-GGUF';
@@ -9,6 +9,13 @@ const sha256 = 'a'.repeat(64);
 const path = 'small/test-Q4_K_M.gguf';
 const observed = '2026-12-20T21:00:00.000Z';
 const selected = { repo, revision, path };
+
+test('report labels identify full precision and mixed-precision filenames from the pinned revisions', () => {
+  for (const format of ['fp16', 'MXFP4_MOE', 'MXFP4', 'BF16', 'UD-IQ4_XS']) {
+    assert.equal(hubFile(repo, revision, 'model-' + format + '.gguf', sha256, 2048).quantization, format.toUpperCase());
+  }
+});
+
 const sibling = { rfilename: path, size: 2048, lfs: { sha256, size: 2048 } };
 const metadata = { id: repo, sha: revision, siblings: [sibling] };
 const snapshot = hubSnapshot(metadata, selected, observed);

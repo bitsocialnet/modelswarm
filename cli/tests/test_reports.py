@@ -80,6 +80,19 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn("Saved a private report", err.getvalue())
         self.assertEqual(list(self.root.iterdir()), [self.path])
 
+    def test_redirected_answers_are_utf8_even_with_a_legacy_system_encoding(self):
+        self.result.stdout = "Jupiter 🪐 [end of text]"
+        with io.TextIOWrapper(io.BytesIO(), encoding="cp1252") as pipe, redirect_stdout(pipe), redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["run", "some/model", "--sample", "planet-v1"]), 0)
+            pipe.flush()
+            self.assertEqual(pipe.buffer.getvalue().decode("utf-8"), "Jupiter 🪐\n")
+
+    def test_report_quantization_matches_the_file_label_in_the_picker(self):
+        from modelswarm.reports import _report_header
+        for name in ["fp16", "MXFP4_MOE"]:
+            file = {**self.file, "path": f"model-{name}.gguf"}
+            self.assertEqual(_report_header("llama-completion", self.path, file)["quantization"], name.upper())
+
     def test_custom_token_limit_still_reaches_the_runtime(self):
         with patch("modelswarm.runtime._invoke") as invoke, redirect_stderr(io.StringIO()):
             self.assertEqual(main(["run", "some/model", "--sample", "planet-v1", "--max-tokens", "27"]), 0)

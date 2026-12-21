@@ -73,7 +73,7 @@ export function hubQuery(text: string) {
 
 export function hubFile(repo: string, revision: string, path: string, sha256: string, bytes: number): HubFile {
   const name = path.split('/').at(-1)!.slice(0, -5);
-  const quantization = name.match(/(?:^|[._-])((?:UD-)?(?:I?Q\d[\w]*|BF16|F16|F32|MXFP4|TQ\d[\w]*))$/i)?.[1]?.toUpperCase() ?? 'GGUF';
+  const quantization = name.match(/(?:^|[._-])((?:UD-)?(?:I?Q\d[\w]*|BF16|FP?16|FP?32|MXFP4(?:_MOE)?|TQ\d[\w]*))$/i)?.[1]?.toUpperCase() ?? 'GGUF';
   return {
     path,
     sha256,
