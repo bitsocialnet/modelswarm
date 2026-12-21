@@ -120,6 +120,16 @@
   margin-block: 0.75rem;
   width: fit-content;
 }
+.tools .swarm {
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0.5rem;
+  max-width: var(--measure);
+  cursor: pointer;
+}
+.swarm input {
+  accent-color: var(--accent);
+}
 .tools code {
   display: block;
   color: var(--text);

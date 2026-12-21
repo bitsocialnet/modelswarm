@@ -43,6 +43,23 @@ export function Copy({ text, children }: { text: string; children: ReactNode }) 
   );
 }
 
+function TerminalCommand({ command, peers }: { command: string; peers: boolean }) {
+  const [swarm, setSwarm] = useState(false);
+  const text = peers && swarm ? command + ' --swarm' : command;
+  return (
+    <>
+      {peers && (
+        <label className={styles.swarm}>
+          <input type='checkbox' checked={swarm} onChange={(event) => setSwarm(event.target.checked)} />
+          <span>Use BitTorrent in this command. Peers can see your IP address and receive pieces during download.</span>
+        </label>
+      )}
+      <code>{text}</code>
+      <Copy text={text}>Copy run command</Copy>
+    </>
+  );
+}
+
 type Workload = keyof typeof prompts;
 type Props = {
   repo: string;
@@ -255,12 +272,7 @@ export function RunSetup({ repo, revision, files, file, page, curated, choose, c
                   <option value='lmstudio'>LM Studio</option>
                 </select>
               </label>
-              {command && (
-                <>
-                  <code>{command}</code>
-                  <Copy text={command}>Copy run command</Copy>
-                </>
-              )}
+              {command && <TerminalCommand key={file.https + file.sha256} command={command} peers={!!probe?.swarms?.length} />}
               <p>
                 <a href={doc('cli/README.md')}>Install the CLI</a> and your runtime first. {runtime !== 'llama.cpp' && 'This app manages its own GPU and cache settings.'}
               </p>
