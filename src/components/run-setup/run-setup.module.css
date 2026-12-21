@@ -88,6 +88,10 @@
 }
 .advice {
   max-width: var(--measure);
+  overflow-wrap: anywhere;
+}
+.advice .warning {
+  color: var(--fault);
 }
 .pick {
   border: 0;

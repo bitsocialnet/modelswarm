@@ -82,6 +82,8 @@ export function RunSetup({ repo, revision, files, file, page, choose, children }
   const busy = useDesktopBusy();
   const match = device.memory ? recommend(files, device.memory, settings) : undefined;
   const estimateForFile = estimate(file, settings);
+  const overBudget = match && estimateForFile.required > match.budget;
+  const overContext = estimateForFile.maxContext !== undefined && settings.context > estimateForFile.maxContext;
   const probe = deliveryFor(file);
   const suggestion = match?.file;
   const selected = suggestion?.sha256 === file.sha256 && suggestion.path === file.path && match?.context === settings.context;
@@ -127,7 +129,7 @@ export function RunSetup({ repo, revision, files, file, page, choose, children }
               ) : !match ? (
                 'Enter your memory to compare sizes locally. '
               ) : !suggestion ? (
-                'Even the smallest file may exceed this budget. Try a smaller model. '
+                'No estimated match. Try a smaller model. '
               ) : selected ? (
                 <strong>
                   {label} is our pick at {settings.context.toLocaleString('en')} tokens.{' '}
@@ -149,19 +151,25 @@ export function RunSetup({ repo, revision, files, file, page, choose, children }
                 </>
               )}
               <span>
-                Selected file{estimateForFile.rough ? ' roughly needs ' : ' needs an estimated '}
+                {overBudget && <strong className={styles.warning}>Over budget. </strong>}
+                {selected ? 'It' : label}
+                {estimateForFile.rough ? ' roughly needs ' : ' needs an estimated '}
                 {estimateForFile.required.toFixed(1)} GiB.
+                {match && <> Your model budget is {match.budget.toFixed(1)} GiB.</>}
               </span>
-              {estimateForFile.maxContext && estimateForFile.maxContext < settings.context && <strong> This exceeds the file’s stated context limit.</strong>}
+              {overContext && (
+                <strong className={styles.warning}>
+                  This file lists a limit of {estimateForFile.maxContext?.toLocaleString('en')} tokens. Choose a shorter context.
+                </strong>
+              )}
             </div>
             <details>
               <summary>Estimate and llama.cpp settings</summary>
               <p>
                 We preserve your context when possible, then prefer higher bit depths from 4 to 8. At the same bit depth we favor common formats. We budget for all
                 weights, {estimateForFile.kv.toFixed(2)} GiB of context memory {estimateForFile.rough ? 'using a rough allowance' : 'based on the GGUF header'}
-                {estimateForFile.recurrent > 0 && ', ' + (estimateForFile.recurrent * 1024).toFixed(2) + ' MiB of fixed recurrent state'} and runtime overhead.{' '}
-                {match ? 'After reserving headroom, the budget is ' + match.budget.toFixed(1) + ' GiB. ' : ''}Other apps, partial GPU offload and model architecture can
-                change the result. Speed and quality vary.
+                {estimateForFile.recurrent > 0 && ', ' + (estimateForFile.recurrent * 1024).toFixed(2) + ' MiB of fixed recurrent state'} and runtime overhead. We reserve
+                space for the system or GPU driver. Other apps, partial GPU offload and model architecture can change the result. Speed and quality vary.
               </p>
               <div className={styles.controls}>
                 <label>
