@@ -53,3 +53,19 @@ test('legacy links preserve exact model, query and deep section on a nested stat
   assert.equal(legacyRoute(new URL('https://example.org/#faq')), '#/how#faq');
   assert.equal(legacyRoute(new URL('https://example.org/constructor')), null);
 });
+test('restore only encoded section delimiters after structured setup and badge links', () => {
+  const file = 'a'.repeat(64);
+  const hub = '#/hub?repo=o%2Fm&revision=' + 'b'.repeat(40) + '&file=' + file + '&path=folder%2Fx.gguf';
+  const signed = hub + '&release=Qm' + 'c'.repeat(44);
+  const badge = signed + '&community=12D3KooW' + 'd'.repeat(44) + '&post=Qm' + 'e'.repeat(44);
+  for (const base of [hub, signed, badge]) {
+    const url = new URL('https://test.example/' + base + '%23run-reports');
+    assert.equal(legacyRoute(url), base + '#run-reports');
+    assert.equal(legacyRoute(new URL('https://test.example/' + base + '%23filename.gguf')), null);
+  }
+  for (const page of ['#/release', hub, signed, badge, '#/model?m=o%2Fm&file=' + file]) {
+    const preset = page + (page.includes('?') ? '&' : '?') + 'sample=inventory-v1&ctx=8192&gpu=0&kv=q8_0';
+    assert.equal(legacyRoute(new URL('https://test.example/' + preset + '%23setup')), preset + '#setup');
+  }
+  assert.equal(legacyRoute(new URL('https://test.example/#/hub?repo=o%2Fm&path=other%23run-reports')), null);
+});

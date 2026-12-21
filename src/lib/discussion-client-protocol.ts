@@ -176,6 +176,26 @@ async function verifyPublication(raw: string, cid: string, community: string, de
   return { comment, author: peerIdFromPublicKey(publicKeyFromRaw(publicKey)).toString() };
 }
 
+// Portable releases are signed locally before publication. No hub or gateway
+// supplies community metadata, parent fields or user-facing author labels.
+export async function verifyPublisherRecord(raw: string, cid: string, publisher: string) {
+  validateIdentity(publisher);
+  const fields = ['communityPublicKey', 'timestamp', 'protocolVersion', 'content', 'title'];
+  const { comment, author } = await verifyPublication(raw, cid, publisher, 0, fields);
+  // PKC crossposts identify the original by its compact, key-sorted JSON.
+  const keys = [...fields, 'depth', 'signature', 'publicKey', 'signedPropertyNames', 'type'].sort();
+  if (
+    author !== publisher ||
+    Object.keys(comment).length !== fields.length + 2 ||
+    JSON.stringify(comment, keys) !== raw ||
+    typeof comment.content !== 'string' ||
+    typeof comment.title !== 'string'
+  ) {
+    return invalid('Expected a signed release from this publisher.');
+  }
+  return { title: comment.title, content: comment.content };
+}
+
 export async function verifyDiscussionThread(raw: string, target: DiscussionTarget): Promise<void> {
   const { comment } = await verifyPublication(raw, target.postCid, target.community, 0, ['communityPublicKey', 'timestamp', 'protocolVersion', 'crosspost']);
   object(comment.crosspost);
