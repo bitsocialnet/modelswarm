@@ -26,6 +26,8 @@ def roots(home):
         ("LM Studio", home / ".cache/lm-studio/models"),
         ("Ollama", home / ".ollama/models/blobs"),
         ("OpenAgents", home / ".openagents/models"),
+        ("OpenFace", home / ".openface/models"),
+        ("ModelSwarm CLI", home / ".cache/modelswarm/hub"),
     )
 
 
@@ -74,14 +76,16 @@ def cache_files(root):
         return
 
 
-def scan(home, records, staging=None, room=None, misses=None, *, include_cli=False):
+def scan(home, records, staging=None, room=None, misses=None, downloads=None):
     if not records:
         return []
     sizes = {entry["bytes"] for entry in records.values()}
     matches = {}
     locations = roots(home)
-    if include_cli:
-        locations += (("ModelSwarm CLI", home / ".cache/modelswarm/hub"),)
+    if downloads is not None:
+        # A scan must never adopt temporary preservation or sharing clones.
+        locations += tuple(("ModelSwarm", downloads / key / "payload") for key in records
+                           if re.fullmatch(r"[a-f0-9]{64}", key))
     for source, root in locations:
         for _, _, names, directory in cache_files(root):
             for name in names:
@@ -316,7 +320,7 @@ class Sharing:
             self.report(scanning=True)
             candidates = {key: entry for key, entry in self.records.items()
                           if key not in self.active and entry["bytes"] <= self.room}
-            self.adopt(scan(Path.home(), candidates, self.staging, self.room, self.misses))
+            self.adopt(scan(Path.home(), candidates, self.staging, self.room, self.misses, self.staging.parent))
             self.next_scan = time.monotonic() + 60
         self.report()
 
@@ -362,7 +366,7 @@ class Sharing:
 def share(native, root, demo, request, emit):
     records = catalogue(native, demo)
     if request is None:
-        emit("matches", matches=scan(Path.home(), records))
+        emit("matches", matches=scan(Path.home(), records, downloads=root))
         return
     if not isinstance(request, dict) or request.keys() - {"ids", "uploadMiB", "storageGiB", "auto", "preserve"}:
         raise ValueError("Unexpected cache sharing options")
@@ -385,7 +389,7 @@ def share(native, root, demo, request, emit):
                 if rescue:
                     sharing.rescue()
             else:
-                matches = scan(Path.home(), chosen, sharing.staging, budget)
+                matches = scan(Path.home(), chosen, sharing.staging, budget, downloads=root)
                 if len(matches) != len(chosen):
                     raise ValueError("Selected files missing or unavailable")
                 sharing.adopt(matches)

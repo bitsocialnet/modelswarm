@@ -156,7 +156,8 @@ try {
   const cached = panel.getByRole('checkbox', { name: /Ollama/ });
   await cached.waitFor();
   assert.equal(await cached.isChecked(), false);
-  assert.equal(await panel.getByRole('checkbox').count(), 1);
+  assert.equal(await panel.getByRole('checkbox').count(), process.env.SMOLLM_FILE ? 2 : 1);
+  if (process.env.SMOLLM_FILE) assert.equal(await panel.getByRole('checkbox', { name: /ModelSwarm/ }).isChecked(), false);
   const start = panel.getByRole('button', { name: 'Start sharing' });
   assert.equal(await start.isEnabled(), false);
   await cached.check();
@@ -189,6 +190,7 @@ try {
   // verified matches can start a peer session, so this stays entirely offline.
   await preserve.uncheck();
   renameSync(blobs, join(profile, 'offline-fixture'));
+  renameSync(join(profile, 'models'), join(profile, 'offline-downloads'));
   await panel.getByRole('button', { name: 'Scan again' }).click();
   await panel.getByText(/No matching files found/).waitFor();
   await automatic.check();
@@ -199,6 +201,7 @@ try {
   await panel.getByText(/Sharing stopped/).waitFor();
   assert.ok(await panel.getByRole('radio', { name: 'Choose files' }).isChecked());
   console.log('Passed preservation preview, separate opt-in, automatic worker start and stop.');
+  renameSync(join(profile, 'offline-downloads', weights.sha256), join(profile, 'models', weights.sha256));
   await page.evaluate(() => {
     location.hash = '#/release';
   });

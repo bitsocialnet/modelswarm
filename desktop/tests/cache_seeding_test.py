@@ -68,7 +68,7 @@ class CacheSeeding(unittest.TestCase):
         self.root = Path(folder.name).resolve()
         self.home = self.root / "home"
         self.working = self.root / "private"
-        self.hf, self.lm, _, self.ollama, self.openagents = [path for _, path in cache.roots(self.home)]
+        self.hf, self.lm, _, self.ollama, self.openagents, *_ = [path for _, path in cache.roots(self.home)]
         for path in (self.hf, self.lm, self.ollama, self.openagents):
             path.mkdir(parents=True)
         self.hf = self.hf / "models--studio--test/blobs"
@@ -130,6 +130,38 @@ class CacheSeeding(unittest.TestCase):
                 self.assertEqual(matches, [cache.match_for(entry, "LM Studio")])
                 network.assert_not_called()
                 hub.assert_not_called()
+
+    def test_discover_verified_app_cli_and_openface_downloads_without_staging_files(self):
+        demo, _, selected, payload, _ = archive_fixture(self.root)
+        digest = selected["sha256"]
+        matches = []
+
+        def discover():
+            cache.share(self.root, self.working, demo, None,
+                        lambda _, **data: matches.append([item["source"] for item in data["matches"]]))
+
+        hidden = self.working / "share-old" / digest
+        hidden.parent.mkdir(parents=True)
+        hidden.write_bytes(payload)
+        with patch.object(lt, "session") as network, patch.object(cache, "PublicHub") as hub:
+            discover()
+            self.assertEqual(matches[-1], [])
+            for source, directory in [
+                ("ModelSwarm", self.working / digest / "payload"),
+                ("OpenFace", self.home / ".openface/models/owner--model"),
+                ("ModelSwarm CLI", self.home / ".cache/modelswarm/hub/models--owner--model/blobs"),
+            ]:
+                directory.mkdir(parents=True)
+                candidate = directory / selected["path"]
+                candidate.write_bytes(payload)
+                discover()
+                self.assertEqual(matches[-1], [source])
+                candidate.write_bytes(b"x" * len(payload))
+                discover()
+                self.assertEqual(matches[-1], [])
+                candidate.unlink()
+            network.assert_not_called()
+            hub.assert_not_called()
 
     def test_recheck_before_network(self):
         demo, _, selected, payload, _ = archive_fixture(self.root)

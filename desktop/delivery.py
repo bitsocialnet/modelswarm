@@ -42,7 +42,7 @@ def reuse(entry, path, home):
     digest = entry["sha256"]
     record = {digest: {"sha256": digest, "bytes": entry["size"], "path": entry["path"], "license": ""}}
     with tempfile.TemporaryDirectory(dir=path.parent) as temp:
-        matched = scan(home, record, Path(temp), include_cli=True)
+        matched = scan(home, record, Path(temp))
         if not matched:
             return None
         copy = Path(temp) / digest

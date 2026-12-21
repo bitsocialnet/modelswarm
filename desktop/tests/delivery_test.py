@@ -182,16 +182,23 @@ class Delivery(unittest.TestCase):
         src.write_bytes(b"changed")
         self.assertEqual(self.target.read_bytes(), self.data)
 
-    def test_cli_cache_reuse_is_explicit_and_distinct_from_upload_scan(self):
-        from cache_seeding import scan
+    def test_cli_and_openface_reuse_never_start_a_sharing_session(self):
         home = self.root / "home"
         digest = self.entry["sha256"]
         src = home / ".cache/modelswarm/hub/.modelswarm-upstream/fixture/blobs" / ("sha256-" + digest)
         src.parent.mkdir(parents=True)
         src.write_bytes(self.data)
-        self.assertEqual(scan(home,{digest:self.file}),[])
-        self.assertEqual(delivery.reuse(self.entry,self.target,home), "ModelSwarm CLI")
-        self.assertFalse(src.samefile(self.target))
+        with patch.object(lt, "session") as peers, patch.object(delivery, "PublicHub") as hub:
+            self.assertEqual(delivery.reuse(self.entry, self.target, home), "ModelSwarm CLI")
+            self.assertFalse(src.samefile(self.target))
+            other = home / ".openface/models/owner--repo" / self.entry["path"]
+            other.parent.mkdir(parents=True)
+            src.rename(other)
+            self.assertEqual(delivery.reuse(self.entry, self.target, home), "OpenFace")
+            self.assertFalse(other.samefile(self.target))
+            self.assertEqual(self.target.read_bytes(), self.data)
+            peers.assert_not_called()
+            hub.assert_not_called()
 
     def test_restart_detects_saved_prefix_and_recovers_promoted_blob_without_network(self):
         target = {"repo":"a/b","revision":"a"*40,"path":"sub/model.gguf","bytes":len(self.data)}
