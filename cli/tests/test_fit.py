@@ -214,6 +214,21 @@ class FitTests(unittest.TestCase):
                 self.command("run", model.repo, "--fit", "gpu:16", *flags, expected=1)
         self.launch.assert_not_called()
 
+    def test_long_sample_selects_a_useful_context_and_respects_an_explicit_limit(self):
+        self.cache(Q4)
+        args = ["run", REPO, "--offline", "--sample", "inventory-v1"]
+        for flags, expected in [([], 8192), (["--fit", "cpu:8"], 8192), (["--fit", "gpu:2"], 4096),
+                                (["--fit", "cpu:8", "--context", "1024"], 1024)]:
+            self.command(*args, *flags)
+            self.assertEqual(self.launch.call_args.args[0].context, expected)
+
+    def test_auto_fit_rejects_a_context_known_to_be_too_short_for_the_inventory(self):
+        file = UpstreamFile(Q4, fit.GIB // 4, self.files[Q4].digest, "sha256")
+        self.metadata.return_value = UpstreamModel(REPO, COMMIT, {Q4: file})
+        with patch.object(self.client, "obtain", side_effect=AssertionError("unexpected weight transfer")):
+            self.assertIn("inventory-v1", self.command("run", REPO, "--fit", "cpu:3", "--sample", "inventory-v1", expected=1))
+        self.launch.assert_not_called()
+
     def test_offline_run_prefers_present_blobs_and_rechecks_every_byte(self):
         blob = self.cache(Q4)
         message = self.command("run", REPO, "--fit", "cpu:16", "--offline")

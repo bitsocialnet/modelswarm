@@ -305,7 +305,10 @@ def run(args):
         raise ValueError("--fit applies only to public Hub models. Choose a signed release file explicitly")
     args.fixed_context = args.context is not None
     if not args.fixed_context:
-        args.context = DEFAULT_CONTEXT if args.fit is not None else 4096
+        if args.sample == "inventory-v1":
+            args.context = 8192
+        else:
+            args.context = DEFAULT_CONTEXT if args.fit is not None else 4096
     command = runtime.executable(args)
     result = pull(args)
     runtime.launch(args, command, result)
@@ -466,7 +469,7 @@ def parser():
     command.add_argument("--timeout", type=float, default=3600, help="transfer deadline in seconds (default: 3600)")
     command.add_argument("--runtime", default="llama.cpp", choices=("llama.cpp", "ollama", "lmstudio"))
     command.add_argument("--fit", metavar="auto|KIND:GiB", help="fit a public GGUF to local or manual memory, e.g. auto or gpu:16")
-    command.add_argument("--context", type=int, help="fixed context length in tokens (default: 4096, up to 2048 with --fit)")
+    command.add_argument("--context", type=int, help="fixed context length (8192 for inventory-v1, otherwise 4096 or up to 2048 with --fit)")
     command.add_argument("--prompt", help="send a single prompt instead of chatting; use - to read stdin")
     command.add_argument("--report", type=Path, help="write hardware and llama-completion measurements to a new local JSON file")
     command.add_argument("--sample", choices=("planet-v1", "inventory-v1"), help="run a bundled test prompt")

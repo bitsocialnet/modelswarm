@@ -209,6 +209,10 @@ def pull(args, emit):
             if model.bundled:
                 plan["metadata"] = "bundled-subset"
             return {"command": "fit", "name": repo, "revision": model.commit, "file": _item(choice), **plan}
+        # The inventory prompt alone exceeds 2,048 tokens on the tested
+        # tokenizers. Preserve intentional short runs for failure reports.
+        if not args.fixed_context and args.sample == "inventory-v1" and plan["context"] < 4096:
+            raise ValueError("inventory-v1 needs a larger context. Try a smaller model or the planet-v1 sample")
         if args.fixed_context and plan["context"] != args.context:
             raise ValueError(f"no eligible GGUF fits at the requested {args.context} tokens. "
                              f"Try --context {plan['context']} for {choice.path}")
