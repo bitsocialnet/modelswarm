@@ -84,6 +84,23 @@ Omit `--prompt` to chat. Use `--prompt -` to read a single prompt from stdin wit
 - `--runtime ollama` uses [Ollama's GGUF import](https://docs.ollama.com/import) and the local server on port 11434. This creates a reusable model tagged with the file digest prefix and context size in the Ollama library, which may consume additional disk space.
 - `--runtime lmstudio` uses [lms import](https://lmstudio.ai/docs/cli/local-models/import) to hard-link the verified file into a digest-specific folder. Keep the LM Studio library on the same volume as the cache. A recent `lms` with `load --local --exact` must be installed. This worked with llmster 0.1.6-1 on Apple Silicon. ModelSwarm loads the exact file with the chosen context, opens chat and unloads its instance after the session.
 
+## Compare a local measurement
+
+Run a standard prompt through `llama-completion` and choose a new file for the report.
+
+```sh
+modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF \
+  --file SmolLM2-360M-Instruct-Q4_K_M.gguf \
+  --revision 391ed11137586e383b1be0fab9acf01d282c2e11 \
+  --context 2048 --sample planet-v1 --report ./planet.json
+```
+
+Use `--sample inventory-v1 --context 8192` for a longer lookup, or `--prompt -` for private text from stdin. Reports use temperature zero, reasoning off and 128 output tokens. Use a build that prints its build number with `llama-completion --version`. This flow was tested with b13171.
+
+The report contains the GGUF name, SHA-256, BitTorrent v2 pieces root, quantization, runtime, hardware label, settings and available timings. It records actual prompt length, generation steps, allocated context, backend and layers when the runtime reports them. Peak process memory is recorded on macOS and Linux when it is measurable. Your prompt and answer stay out of the report. A public sample includes only its identifier and whether the expected words appeared. A runtime failure still saves a report and exits with an error. Invalid input, failed verification and missing prerequisites stop before measurement.
+
+Open **Run reports → Compare reports from another device** for the same file in ModelSwarm and select the JSON. Imported measurements are unsigned. Review the hardware label and notes before saving or signing your own result. Nobody else receives a copy automatically.
+
 ## Make, verify and pull
 
 Put model files, configuration, tokenizer files and documentation in one directory. Nested paths are supported. The output manifest must be outside that directory and must not already exist.

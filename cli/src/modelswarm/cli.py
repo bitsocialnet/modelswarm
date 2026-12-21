@@ -453,6 +453,8 @@ def parser():
     command.add_argument("--fit", metavar="auto|KIND:GiB", help="fit a public GGUF to local or manual memory, e.g. auto or gpu:16")
     command.add_argument("--context", type=int, help="fixed context length in tokens (default: 4096, up to 2048 with --fit)")
     command.add_argument("--prompt", help="send a single prompt instead of chatting; use - to read stdin")
+    command.add_argument("--report", type=Path, help="write hardware and llama-completion measurements to a new local JSON file")
+    command.add_argument("--sample", choices=("planet-v1", "inventory-v1"), help="run a bundled test prompt")
     command.add_argument("--gpu-layers", type=int, help="number of layers to offload to the GPU in llama.cpp")
     command.add_argument("--cache-type", choices=KV_RATIOS, help="llama.cpp key and value cache type")
     command.add_argument("--max-tokens", type=int, help="maximum generated tokens in llama.cpp (default: 128 for --prompt)")

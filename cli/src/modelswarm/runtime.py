@@ -11,10 +11,12 @@ import sys
 import tempfile
 
 from .cache import _open_regular
+from . import reports
 from .completion import completion_options
 
 
 def executable(args):
+    reports.validate_options(args)
     if not 1 <= args.context <= 1048576:
         raise ValueError("--context must be between 1 and 1048576 tokens")
     if args.gpu_layers is not None and not 0 <= args.gpu_layers <= 999:
@@ -34,6 +36,8 @@ def executable(args):
         choices = ["llama-completion", "llama-cli"] if args.prompt or args.offline else ["llama-cli", "llama-completion"]
     else:
         choices = ["ollama" if args.runtime == "ollama" else "lms"]
+    if args.report:
+        choices = ["llama-completion"]
     for name in choices:
         command = shutil.which(name)
         if command:
@@ -117,7 +121,9 @@ def _lmstudio(args, executable, path, digest):
 def launch(args, command, result):
     file, = result["verified"]
     path = Path(result["snapshot"]) / file["path"]
-    if args.runtime == "llama.cpp":
+    if args.report:
+        reports.measure(args, command, path, file)
+    elif args.runtime == "llama.cpp":
         _llama(args, command, path)
     elif args.runtime == "ollama":
         _ollama(args, command, path.resolve(strict=True), file["sha256"])

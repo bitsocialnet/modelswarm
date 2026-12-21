@@ -1,0 +1,129 @@
+"""Portable reports from the same single-turn runner used on the Mac."""
+from contextlib import redirect_stderr, redirect_stdout
+import hashlib
+import io
+import json
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from modelswarm.cli import main
+from modelswarm.engine import create_file_torrent
+from modelswarm.reports import samples
+
+
+class ReportTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.path = self.root / "tiny-Q4_K_M.gguf"
+        self.path.write_bytes(b"GGUF" + struct.pack("<IQQ", 3, 0, 0))
+        self.file = {"path": self.path.name, "sha256": hashlib.sha256(self.path.read_bytes()).hexdigest()}
+        self.output = self.root / "result.json"
+        self.pull = self.enterContext(patch("modelswarm.cli.pull",
+                                            return_value={"verified": [self.file], "snapshot": str(self.root)}))
+        self.enterContext(patch("modelswarm.runtime.shutil.which", side_effect=lambda name: name))
+        self.enterContext(patch("modelswarm.reports.hardware_label", return_value="Test machine"))
+        self.enterContext(patch("modelswarm.completion._peak", side_effect=[0.1, 2.5]))
+        self.version = "version: 1.1.1-dev (build 13171, commit 88405c1af)"
+        self.result = subprocess.CompletedProcess([], 0, "Jupiter [end of text]", (
+            "I llama_context: n_ctx_seq = 8192\n"
+            "I cmn init: llama threadpool init, n_threads = 12\n"
+            "common_perf_print: prompt eval time = 50 ms / 33 tokens (1 ms per token, 740.0 tokens per second)\n"
+            "common_perf_print:        eval time = 25 ms / 12 runs (2 ms per token, 47.5 tokens per second)\n"
+        ))
+        self.enterContext(patch("modelswarm.completion.subprocess.run", side_effect=self.invoke))
+
+    def invoke(self, command, **options):
+        if "--version" in command:
+            return subprocess.CompletedProcess(command, 0, "", self.version)
+        self.prompt_file = Path(command[command.index("-f") + 1])
+        self.prompt = self.prompt_file.read_text(encoding="utf-8")
+        self.assertNotIn(self.prompt, str(command))
+        self.assertIn("--offline", command)
+        self.assertEqual(command[command.index("--temp") + 1], "0")
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+    def execute(self, *extra, expected=0):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main(["run", "some/model", "--context", "8192", "--report", str(self.output), *extra])
+        self.assertEqual(code, expected, err.getvalue())
+        return out.getvalue()
+
+    def test_measured_sample_has_exact_identity_settings_and_no_response_text(self):
+        self.assertEqual(self.execute("--sample", "planet-v1", "--gpu-layers", "0", "--cache-type", "q8_0"), "Jupiter\n")
+        self.assertEqual(self.prompt, samples()["planet-v1"])
+        self.assertFalse(self.prompt_file.exists())
+        text = self.output.read_text(encoding="utf-8")
+        report = json.loads(text)
+        self.assertNotIn("Jupiter", text)
+        self.assertNotIn(self.prompt, text)
+        self.assertNotIn(str(self.root), text)
+        self.assertEqual(report["schema"], "modelswarm.run-report.v1")
+        self.assertEqual(report["files"], [{**self.file, "pieces_root": str(create_file_torrent(self.path)[1].layout().root(0))}])
+        self.assertEqual(report["quantization"], "Q4_K_M")
+        self.assertEqual(report["peak_memory_gib"], 2.5)
+        self.assertEqual(report["context_tokens"], 8192)
+        self.assertEqual(report["prompt_tokens_per_second"], 740.0)
+        self.assertEqual(report["generation_tokens_per_second"], 47.5)
+        self.assertEqual(report["profile"], {"workload": "planet-v1", "sample_match": True, "gpu_layers": 0,
+                         "backend": "CPU", "effective_context": 8192, "threads": 12,
+                         "cache_type": "q8_0", "max_tokens": 128, "temperature": 0, "reasoning": "off",
+                         "prompt_tokens": 33, "generation_steps": 12})
+        self.assertIn("llama.cpp b13171", report["runtime"])
+
+    def test_custom_prompt_does_not_leave_the_process_or_its_private_file(self):
+        self.execute("--prompt", "my private question")
+        self.assertFalse(self.prompt_file.exists())
+        text = self.output.read_text(encoding="utf-8")
+        for secret in ("my private", "Jupiter", "workload", "sample_match"):
+            self.assertNotIn(secret, text)
+
+    def test_runtime_setup_failure_is_distinct_from_a_signal_crash(self):
+        self.result = subprocess.CompletedProcess([], 1, "", "no backends are loaded")
+        self.execute("--sample", "planet-v1", expected=1)
+        report = json.loads(self.output.read_bytes())
+        self.assertEqual(report["verdict"], "runtime-error")
+        self.assertNotIn("sample_match", report["profile"])
+
+    def test_actual_offload_fields_exclude_private_device_descriptions(self):
+        self.result.stderr += ("llama_prepare_model_devices: using device MTL0 (private-name)\n"
+                               "load_tensors: offloaded 33/33 layers to GPU\n")
+        self.execute("--sample", "planet-v1")
+        report = json.loads(self.output.read_bytes())
+        self.assertEqual(report["profile"]["gpu_layers"], "auto")
+        self.assertEqual(report["profile"]["offloaded_layers"], 33)
+        self.assertEqual(report["profile"]["backend"], "Metal")
+        self.assertNotIn("private-name", str(report))
+
+    def test_real_failure_saves_without_inventing_performance(self):
+        self.result = subprocess.CompletedProcess([], 1, "", "prompt is too long (9216 tokens, max 8188)")
+        self.assertEqual(self.execute("--prompt", "my private question", expected=1), "")
+        report = json.loads(self.output.read_bytes())
+        self.assertEqual(report["verdict"], "context-limit")
+        self.assertEqual(report["profile"]["prompt_tokens"], 9216)
+        self.assertNotIn("generation_tokens_per_second", report)
+        self.assertNotIn("prompt_tokens_per_second", report)
+
+    def test_timed_out_model_saves_no_unfinished_text(self):
+        self.result = subprocess.TimeoutExpired([], 180, output="private")
+        self.execute("--sample", "inventory-v1", expected=1)
+        text = self.output.read_text(encoding="utf-8")
+        self.assertEqual(json.loads(text)["verdict"], "timed-out")
+        self.assertNotIn("sample_match", text)
+        self.assertNotIn("private", text)
+
+    def test_reject_incompatible_options_or_overwrite_before_downloading(self):
+        for extra in ([], ["--sample", "planet-v1", "--prompt", "custom"],
+                      ["--prompt", "x", "--max-tokens", "72"], ["--prompt", "x", "--runtime", "ollama"]):
+            self.execute(*extra, expected=1)
+        self.assertFalse(self.output.exists())
+        self.output.write_bytes(b"keep")
+        self.execute("--sample", "planet-v1", expected=1)
+        self.assertEqual(self.output.read_bytes(), b"keep")
+        self.pull.assert_not_called()
