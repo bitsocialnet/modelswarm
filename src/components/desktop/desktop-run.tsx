@@ -1,3 +1,7 @@
+import type { RunSettings, HubTarget } from '../../../desktop/api';
+import { useSearchParams } from 'react-router-dom';
+import promptsForTests from '../../../cli/src/modelswarm/test-prompts.json';
+import { sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
 import { useRef, useState } from 'react';
 import { isBusyPhase, useDesktopState } from '../../lib/desktop';
 import { demoModel } from '../../data/demo-model';
@@ -18,13 +22,36 @@ const prompts = {
   running: 'Generating…',
 };
 
-export function DesktopRun({ selected, page = '#/release' }: { selected?: WeightDownload; page?: string }) {
+export function DesktopRun({
+  selected,
+  page = '#/release',
+  settings,
+  target,
+  onSample,
+}: {
+  onSample: (name?: keyof typeof promptsForTests) => void;
+  selected?: WeightDownload;
+  page?: string;
+  settings?: RunSettings;
+  target?: HubTarget;
+}) {
   const file = selected ? reportFileFor(selected) : demoFile;
-  const id = selected?.sha256 ?? 'demo';
-  const { id: active, phase, completed, total, seed, uploaded, error, result } = useDesktopState(id);
-  const [prompt, setPrompt] = useState('Which planet is the largest in our solar system? Answer in one sentence.');
+  const id = selected && (target || selected.sha256 !== demoFile.sha256) ? selected.sha256 : 'demo';
+  const { id: active, phase, completed, total, seed, uploaded, error, result, unit, source } = useDesktopState(id, target);
+  const [params] = useSearchParams();
+  const sample = sampleFromLink(params);
+  const incoming = settingsFromLink(params);
+  const reportPage = incoming ? settingsPage(page, incoming, sample) : page;
+  const [draft, setDraft] = useState<{ sample?: string; prompt: string }>();
+  const prompt = draft && draft.sample === sample ? draft.prompt : promptsForTests[sample ?? 'planet-v1'];
+  function setPrompt(value: string) {
+    onSample((Object.keys(promptsForTests) as (keyof typeof promptsForTests)[]).find((key) => promptsForTests[key] === value));
+    setPreviousRun(undefined);
+    setDraft({ sample, prompt: value });
+  }
   const [peers, setPeers] = useState(false);
-  const [previousRun, setPreviousRun] = useState<number>();
+  const [reuse, setReuse] = useState(false);
+  const [previousRun, setPreviousRun] = useState<{ number: number; sample?: string }>();
   const showNewAnswer = useRef(false);
   const busy = isBusyPhase(phase);
   const cached = phase === 'ready' || phase === 'running';
@@ -54,46 +81,50 @@ export function DesktopRun({ selected, page = '#/release' }: { selected?: Weight
       {selected && <p>{selected.path}</p>}
       {phase === 'unavailable' ? (
         <div className={styles.actions}>
-          <button type='button' className='button' onClick={() => send?.({ action: 'select', id })}>
+          <button type='button' className='button' onClick={() => send?.({ action: 'select', id, ...(target && id !== 'demo' ? { target } : {}) })}>
             Check again
           </button>
         </div>
-      ) : selected && !cached ? (
-        <>
-          <div className={styles.actions}>
-            <button className='button button-primary' type='button' disabled={busy} onClick={() => send?.({ action: 'download', id })}>
-              {busy ? prompts[phase] : (phase === 'paused' ? 'Resume ' : 'Download ') + size}
-            </button>
-            {pause}
-          </div>
-          <p>Downloads only this file from Hugging Face and checks it against the catalogue’s SHA-256. You choose when to run it.</p>
-        </>
       ) : (
         <form
           onSubmit={(event) => {
             event.preventDefault();
             if (busy || !prompt.trim()) return;
-            setPreviousRun(result?.run ?? 0);
+            setPreviousRun({ number: result?.run ?? 0, sample });
             showNewAnswer.current = true;
-            send?.({ action: 'run', id, prompt: prompt.trim(), peers });
+            send?.({
+              action: 'run',
+              id,
+              prompt: prompt.trim(),
+              peers: !cached && !target && peers,
+              reuse: !cached && reuse,
+              download: !cached,
+              ...(file.pieces_root ? { expectedRoot: file.pieces_root } : {}),
+              ...(settings ? { settings } : {}),
+            });
           }}
         >
           <label htmlFor='desktop-prompt'>{selected ? 'Try a text prompt on this Mac' : 'Ask Qwen on this Mac'}</label>
-          <textarea
-            id='desktop-prompt'
-            value={prompt}
-            disabled={busy}
-            onChange={(event) => {
-              setPreviousRun(undefined);
-              setPrompt(event.target.value);
-            }}
-            rows={2}
-            maxLength={500}
-            required
-          />
+          <textarea id='desktop-prompt' value={prompt} disabled={busy} onChange={(event) => setPrompt(event.target.value)} rows={2} maxLength={16384} required />
+          <div className={styles.actions}>
+            <label>
+              Test prompt{' '}
+              <select
+                aria-label='Test prompt'
+                disabled={busy}
+                value={Object.entries(promptsForTests).find(([, text]) => text === prompt)?.[0] ?? ''}
+                onChange={(event) => setPrompt(promptsForTests[event.target.value as keyof typeof promptsForTests] ?? '')}
+              >
+                <option value=''>Your own</option>
+                <option value='planet-v1'>Short question</option>
+                <option value='inventory-v1'>Inventory lookup · try 8K context</option>
+              </select>
+            </label>
+          </div>
           <div className={styles.actions}>
             <button className='button button-primary' type='submit' disabled={busy || !prompt.trim()}>
               {prompts[phase]}
+              {!cached && !busy && selected ? ' · ' + size : ''}
             </button>
             {pause}
             {phase === 'ready' && (
@@ -105,7 +136,13 @@ export function DesktopRun({ selected, page = '#/release' }: { selected?: Weight
           </div>
         </form>
       )}
-      {!selected && !cached && phase !== 'checking' && phase !== 'unavailable' && (
+      {!cached && phase !== 'checking' && phase !== 'unavailable' && (
+        <label className={styles.check}>
+          <input type='checkbox' checked={reuse} disabled={busy} onChange={(e) => setReuse(e.target.checked)} />
+          <span>Check local ModelSwarm CLI, Hugging Face, OpenFace, Ollama, LM Studio and OpenAgents caches first. Matching files are reused without uploading.</span>
+        </label>
+      )}
+      {!target && !cached && phase !== 'checking' && phase !== 'unavailable' && (
         <label className={styles.check}>
           <input type='checkbox' checked={peers} disabled={busy} onChange={(event) => setPeers(event.target.checked)} />
           <span>Use BitTorrent alongside HTTPS. Peers can see your IP address and download pieces from you during the transfer.</span>
@@ -114,8 +151,9 @@ export function DesktopRun({ selected, page = '#/release' }: { selected?: Weight
       <div role='status'>
         {phase === 'downloading' || phase === 'pausing' ? (
           <>
-            <progress aria-label='Verified pieces' value={total ? completed : undefined} max={total || 1} />
-            {total ? `${completed} of ${total} pieces verified` : 'Preparing download…'}
+            {source && <span>{source}</span>}
+            <progress aria-label={unit === 'bytes' ? 'Downloaded bytes' : 'Verified pieces'} value={total ? completed : undefined} max={total || 1} />
+            {total ? (unit === 'bytes' ? formatBytes(completed) + ' of ' + formatBytes(total) : `${completed} of ${total} pieces verified`) : 'Preparing download…'}
           </>
         ) : phase === 'paused' ? (
           'Resume to recheck saved pieces and finish.'
@@ -130,7 +168,7 @@ export function DesktopRun({ selected, page = '#/release' }: { selected?: Weight
           {error}
         </p>
       )}
-      {previousRun !== undefined && result && result.run > previousRun && (
+      {previousRun && previousRun.sample === sample && result && result.run > previousRun.number && (
         <div
           className={styles.output}
           aria-live='polite'
@@ -141,23 +179,52 @@ export function DesktopRun({ selected, page = '#/release' }: { selected?: Weight
             }
           }}
         >
-          <p className={styles.answer}>{result.answer}</p>
+          {result.answer ? (
+            <p className={styles.answer}>{result.answer}</p>
+          ) : (
+            <p className={styles.error} role='alert'>
+              {result.verdict === 'out-of-memory'
+                ? 'Out of memory. Try a smaller context or file.'
+                : result.verdict === 'context-limit'
+                  ? 'The prompt is too long. Increase the context limit or shorten the prompt.'
+                  : result.verdict === 'runtime-error'
+                    ? 'The runtime could not load this model or configuration. Check model support and cache settings.'
+                    : result.verdict === 'timed-out'
+                      ? 'The run stopped after three minutes. Try a smaller model.'
+                      : result.verdict === 'crashes'
+                        ? 'The runtime crashed before it could answer. Try another file or different settings.'
+                        : 'No answer. Check runtime support and try another file or different settings.'}
+            </p>
+          )}
+          {result.metrics.profile?.sample_match !== undefined && (
+            <p>
+              {result.metrics.profile.sample_match ? 'Answer contains' : 'Answer is missing'} the expected text “
+              {result.metrics.profile.workload === 'inventory-v1' ? '34 copper rings' : 'Jupiter'}”.
+            </p>
+          )}
+          {source && <p>{source} · File verified</p>}
           <p>
             {result.metrics.hardware} · {result.metrics.runtime}
           </p>
           <p>
             {result.metrics.generation_tokens_per_second !== undefined && <>{result.metrics.generation_tokens_per_second} tokens/s · </>}
-            {result.metrics.peak_memory_gib} GiB peak memory · {result.metrics.context_tokens} context
+            {result.metrics.peak_memory_gib !== undefined && <>{result.metrics.peak_memory_gib} GiB peak memory · </>}
+            {result.metrics.context_tokens} context
           </p>
           <a
-            href={`${page}#run-reports`}
+            href={`${reportPage}#run-reports`}
             onClick={() => {
-              window.dispatchEvent(new CustomEvent('modelswarm:review-report', { detail: { file, report: { ...result.metrics, verdict: 'works' } } }));
+              window.dispatchEvent(new CustomEvent('modelswarm:review-report', { detail: { file, report: { ...result.metrics, verdict: result.verdict ?? 'works' } } }));
             }}
           >
             {selected ? 'Review run report' : 'Review run report before sharing'}
           </a>
         </div>
+      )}
+      {selected && !target && phase === 'ready' && (
+        <p>
+          <a href='#/models#cache'>Share this file from your Mac</a> by scanning for verified downloads and selecting it.
+        </p>
       )}
       {((!selected && cached) || seed !== 'off') && (
         <label className={styles.check}>

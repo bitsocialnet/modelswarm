@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { matchesRunReport, type RunReportFile, type RunReportInput } from '../../lib/run-report';
+import { ReportExchange } from './report-exchange';
+import { useDesktopBusy } from '../../lib/desktop';
+import { settingsPage } from '../../lib/model-fit';
+import { describeProfile, matchesRunReport, type RunReportFile, type RunReportInput } from '../../lib/run-report';
 import styles from './run-report-table.module.css';
 
 export type ReportRow = {
@@ -7,7 +10,8 @@ export type ReportRow = {
   report: RunReportInput;
   /** Where the row comes from: a signed or saved report, or the project's own test. */
   source: string;
-  origin?: 'project' | 'private';
+  origin?: 'project' | 'private' | 'external' | 'imported';
+  sourceUrl?: string;
   author?: string;
   cid?: string;
   date?: string;
@@ -15,6 +19,7 @@ export type ReportRow = {
 
 type TableProps = {
   rows: ReportRow[];
+  page: string;
   file: RunReportFile;
   addLabel: string;
   addExpanded: boolean;
@@ -53,18 +58,39 @@ function rate(value: number | undefined) {
   return value === undefined ? '—' : `${number.format(value)} tok/s`;
 }
 
-export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled, onAdd, children }: TableProps) {
+export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpanded, addDisabled, onAdd, children }: TableProps) {
+  const desktopBusy = useDesktopBusy();
   const [query, setQuery] = useState('');
   const [maxPeak, setMaxPeak] = useState('');
+  const [context, setContext] = useState('');
+  const [sample, setSample] = useState('');
+  const [imported, setImported] = useState<RunReportInput[]>([]);
+  const rows: ReportRow[] = [
+    ...sourceRows,
+    ...imported.map((report, index) => ({ report, key: 'imported-' + index, source: 'Imported JSON · unsigned', origin: 'imported' as const })),
+  ];
+  const limits = [...new Set(rows.flatMap((r) => (r.report.context_tokens ? [r.report.context_tokens] : [])))].sort((a, b) => a - b);
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const matching = rows.filter(({ report }) => matchesRunReport(report, query, maxPeak));
+  const matching = rows.filter(
+    ({ report }) =>
+      matchesRunReport(report, query, maxPeak) && (!context || report.context_tokens === Number(context)) && (!sample || report.profile?.workload === sample),
+  );
+  const passed = (report: RunReportInput) => report.verdict === 'works' && report.profile?.sample_match !== false;
   // Fastest first; reports without a speed go last in their original order.
   const sorted = matching.sort((a, b) => (b.report.generation_tokens_per_second ?? -1) - (a.report.generation_tokens_per_second ?? -1));
-  const shown = sorted.filter(({ report }) => filter === 'all' || (filter === 'works' ? report.verdict === 'works' : report.verdict !== 'works'));
+  const shown = sorted.filter(({ report }) => filter === 'all' || (filter === 'works' ? passed(report) : !passed(report)));
   const fastest = Math.max(0, ...shown.map(({ report }) => report.generation_tokens_per_second ?? 0));
-  const works = matching.filter(({ report }) => report.verdict === 'works').length;
+  const works = matching.filter(({ report }) => passed(report)).length;
   const counts: Record<Filter, number> = { all: matching.length, works, problems: matching.length - works };
+
+  function clearFilters() {
+    setQuery('');
+    setMaxPeak('');
+    setContext('');
+    setSample('');
+    setFilter('all');
+  }
 
   function toggle(key: string) {
     setOpen((previous) => {
@@ -93,6 +119,23 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
                 </option>
               ))}
             </select>
+            {limits.length > 1 && (
+              <select aria-label='Context limit' value={context} onChange={(event) => setContext(event.target.value)}>
+                <option value=''>Any context</option>
+                {limits.map((n) => (
+                  <option key={n} value={n}>
+                    {number.format(n)} tokens
+                  </option>
+                ))}
+              </select>
+            )}
+            {rows.some((r) => r.report.profile?.workload) && (
+              <select aria-label='Test prompt filter' value={sample} onChange={(event) => setSample(event.target.value)}>
+                <option value=''>Any prompt</option>
+                <option value='planet-v1'>Planet question</option>
+                <option value='inventory-v1'>Inventory lookup</option>
+              </select>
+            )}
             <div className={styles.segments} role='group' aria-label='Show reports'>
               {filters.map(({ value, label }) => (
                 <button key={value} type='button' aria-pressed={filter === value} onClick={() => setFilter(value)}>
@@ -137,15 +180,30 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
               </tr>
             </thead>
             <tbody>
-              {shown.map(({ key, report, origin, source, author, cid, date }) => {
+              {shown.map(({ key, report, origin, source, sourceUrl, author, cid, date }) => {
                 const expanded = open.has(key);
+                const profile = report.profile;
+                const setup =
+                  profile && report.context_tokens
+                    ? settingsPage(page, { context: report.context_tokens, gpuLayers: profile.gpu_layers, cacheType: profile.cache_type }, profile.workload) + '#setup'
+                    : undefined;
                 const speed = report.generation_tokens_per_second;
                 const detailsId = `report-details-${key}`;
                 return [
                   <tr key={key} className={styles.row} data-open={expanded || undefined}>
                     <th scope='row' className={styles.hardware}>
                       {report.hardware}
-                      {origin && <small className={styles.origin}>{origin === 'project' ? 'ModelSwarm test' : 'Your private run'}</small>}
+                      {origin && (
+                        <small className={styles.origin}>
+                          {origin === 'project'
+                            ? 'ModelSwarm test'
+                            : origin === 'external'
+                              ? 'External benchmark'
+                              : origin === 'imported'
+                                ? 'Imported · unsigned'
+                                : 'Your private run'}
+                        </small>
+                      )}
                     </th>
                     <td className={styles.app}>{report.runtime}</td>
                     <td className={styles.metric} data-label='Speed'>
@@ -166,12 +224,13 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
                     </td>
                     <td className={styles.metric} data-label='Context'>
                       {report.context_tokens === undefined ? '—' : number.format(report.context_tokens)}
+                      {profile?.prompt_tokens !== undefined && <small className={styles.origin}>{number.format(profile.prompt_tokens)} in</small>}
                     </td>
                     <td className={styles.result}>
-                      <span className={report.verdict === 'out-of-memory' || report.verdict === 'crashes' ? styles.fault : undefined}>
-                        {verdictLabels[report.verdict]}
+                      <span className={!passed(report) ? styles.fault : undefined}>
+                        {profile?.sample_match === false ? 'Sample missed' : verdictLabels[report.verdict]}
                       </span>
-                      <span className={styles.same}>✓ same file</span>
+                      <span className={styles.same}>{origin === 'external' ? 'SHA-256 + size' : '✓ same file'}</span>
                     </td>
                     <td className={styles.toggle}>
                       <button
@@ -190,14 +249,56 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
                       <td colSpan={8}>
                         <div className={styles.details}>
                           <p>{report.note ?? 'No notes.'}</p>
+                          {profile && <p>{describeProfile(profile)}</p>}
+                          {setup &&
+                            (desktopBusy ? (
+                              <p>Finish the current run to use these settings.</p>
+                            ) : (
+                              <p>
+                                <a
+                                  className='button button-small'
+                                  href={setup}
+                                  onClick={(event) => {
+                                    if (!event.defaultPrevented && event.button === 0 && !event.altKey && !event.shiftKey && !event.metaKey && !event.ctrlKey)
+                                      window.dispatchEvent(new Event('modelswarm:apply-settings'));
+                                  }}
+                                >
+                                  Use these settings
+                                </a>
+                              </p>
+                            ))}
+                          {origin === 'imported' && (
+                            <p>
+                              <button
+                                type='button'
+                                className='button button-small'
+                                disabled={addDisabled}
+                                onClick={() => {
+                                  window.dispatchEvent(new CustomEvent('modelswarm:review-report', { detail: { file, report } }));
+                                  requestAnimationFrame(() => document.getElementById('run-report-hardware')?.focus());
+                                }}
+                              >
+                                Review as my run
+                              </button>{' '}
+                              Use only for your own measurements.
+                            </p>
+                          )}
                           <dl>
                             <div>
                               <dt>Source</dt>
-                              <dd>{source}</dd>
+                              <dd>
+                                {sourceUrl ? (
+                                  <>
+                                    <a href={sourceUrl}>{source}</a> · <a href='https://creativecommons.org/licenses/by/4.0/'>CC BY 4.0</a> · <code>{key}</code>
+                                  </>
+                                ) : (
+                                  source
+                                )}
+                              </dd>
                             </div>
                             {date && (
                               <div>
-                                <dt>Posted</dt>
+                                <dt>{cid ? 'Posted' : 'Measured'}</dt>
                                 <dd>{date}</dd>
                               </div>
                             )}
@@ -228,15 +329,7 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
                 <tr className={styles.empty}>
                   <td colSpan={8}>
                     No reports match.{' '}
-                    <button
-                      type='button'
-                      className='button button-small'
-                      onClick={() => {
-                        setQuery('');
-                        setMaxPeak('');
-                        setFilter('all');
-                      }}
-                    >
+                    <button type='button' className='button button-small' onClick={clearFilters}>
                       Show all
                     </button>
                   </td>
@@ -263,8 +356,18 @@ export function RunReportTable({ rows, file, addLabel, addExpanded, addDisabled,
         </div>
         {children}
       </div>
+      <ReportExchange
+        file={file}
+        saved={sourceRows.find((r) => r.origin === 'private')?.report}
+        count={imported.length}
+        onCompare={(extra) => {
+          clearFilters();
+          setImported(extra.length ? [...imported, ...extra] : []);
+          setOpen(new Set());
+        }}
+      />
       <details className={styles.identity}>
-        <summary>“Same file” means the report names this file’s SHA-256, pieces root and quantization. Speed depends on settings and prompt length.</summary>
+        <summary>“Same file” matches SHA-256, pieces root and quantization. Context is the limit. Speed depends on the actual prompt and settings.</summary>
         <dl>
           <div>
             <dt>File</dt>

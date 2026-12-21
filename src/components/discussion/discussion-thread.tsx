@@ -4,6 +4,7 @@ import smol from '../../data/smollm2-runs.json';
 import { demoModel } from '../../data/demo-model';
 import type { DiscussionReply, DiscussionSnapshot } from '../../lib/discussion-client';
 import { readLocalRun, readRunReport, type RunReportFile } from '../../lib/run-report';
+import { measuredRuns } from '../../lib/measured-runs';
 import type { ReportRow } from './run-report-table';
 import styles from './discussion.module.css';
 
@@ -16,10 +17,10 @@ function timestamp(value: number) {
 }
 
 // Replies that parse as run reports for this exact file become table rows; everything else is conversation.
-// With no reports yet, the project's own offline test of the same file is the one row.
+// Match project trials and signed replies to the same file before comparing them.
 export function splitThread(live: DiscussionSnapshot | null, snapshot: ReleaseDiscussionSnapshot | undefined, releaseCid: string | undefined, reportFile: RunReportFile) {
   const replies = live?.replies ?? snapshot?.replies ?? [];
-  const rows: ReportRow[] = [];
+  const rows: ReportRow[] = measuredRuns(reportFile);
   const comments: DiscussionReply[] = [];
   for (const reply of replies) {
     const report = readRunReport(reply.text, reportFile);

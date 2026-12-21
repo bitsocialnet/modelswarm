@@ -225,10 +225,12 @@
 }
 
 .details dt {
+  flex-shrink: 0;
   color: var(--dim);
 }
 
 .details dd {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -378,4 +380,39 @@
     grid-column: 1 / -1;
     text-align: left !important;
   }
+}
+
+.exchange,
+.exchange label {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.exchange {
+  margin-block-start: 0.8rem;
+  width: min(100%, 42rem);
+  font-size: 0.875rem;
+}
+
+.exchange > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.exchange textarea,
+.exchange input {
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+}
+
+.exchange textarea {
+  background: var(--console);
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  padding: 0.6rem;
+  resize: vertical;
 }

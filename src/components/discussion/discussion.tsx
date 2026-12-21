@@ -1,3 +1,6 @@
+import type { SharedThread } from '../../lib/hub';
+import { initialThread } from '../../lib/discussion-links';
+import { Copy } from '../run-setup/run-setup';
 import { SectionLink } from '../section-head/section-head';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -19,9 +22,13 @@ import { Bones } from '../bones/bones';
 import releaseReports from '../../bones/release-reports.bones.json';
 import styles from './discussion.module.css';
 
-type ReleaseIdentity = (Pick<DiscussionTarget, 'publisher' | 'releaseCid'> & { page?: never }) | { publisher?: never; releaseCid?: never; page: string };
+type ReleaseIdentity =
+  | (Pick<DiscussionTarget, 'publisher' | 'releaseCid'> & { page?: string; thread?: SharedThread })
+  | { publisher?: never; releaseCid?: never; page: string; thread?: never };
 type ReleaseLayout = ReleaseIdentity & {
   reportFile: RunReportFile;
+  reportPage?: string | null;
+  onThreadChange?: (target?: Pick<DiscussionTarget, 'community' | 'postCid'>) => void;
   variants?: { page: string; label: string }[];
   /** Rendered between the run reports and the conversation, such as the in-browser run. */
   between?: ReactNode;
@@ -35,6 +42,7 @@ function ReportLink({ page }: { page: string }) {
   const { protocol, origin, pathname } = window.location;
   const site = protocol === 'https:' || protocol === 'http:' ? origin + pathname : 'https://modelswarm.org/';
   const url = `${site}${page}#run-reports`;
+  const badge = `[![ModelSwarm hardware results](https://modelswarm.org/hardware-results.svg)](https://modelswarm.org/${page}#run-reports)`;
 
   async function copy() {
     try {
@@ -50,6 +58,7 @@ function ReportLink({ page }: { page: string }) {
       <button className='button button-small' type='button' onClick={() => void copy()}>
         Copy report link
       </button>
+      <Copy text={badge}>Copy Markdown badge</Copy>
       <span role='status'>{status === 'copied' ? 'Link copied.' : status === 'manual' ? 'Select and copy the link.' : ''}</span>
       {status === 'manual' && <input aria-label='Link to run reports' readOnly value={url} onFocus={(event) => event.target.select()} />}
     </div>
@@ -64,20 +73,31 @@ function refreshedStatus({ truncated }: DiscussionSnapshot) {
 // connection, identity and drafts that both the report form and the reply form use.
 export function ReleaseDiscussion(props: ReleaseLayout) {
   const { sha256, pieces_root, quantization } = props.reportFile;
-  return <DiscussionWorkspace key={`${props.publisher}:${props.releaseCid}:${sha256}:${pieces_root}:${quantization}`} {...props} />;
+  return (
+    <DiscussionWorkspace
+      key={`${props.publisher}:${props.releaseCid}:${props.thread?.community}:${props.thread?.post}:${sha256}:${pieces_root}:${quantization}`}
+      {...props}
+    />
+  );
 }
 
-function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants, between, beside }: ReleaseLayout) {
+function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPage, thread, onThreadChange, variants, between, beside }: ReleaseLayout) {
   const { sha256, pieces_root, quantization } = reportFile;
   const [snapshots, setSnapshots] = useState<ReleaseDiscussionSnapshot[] | null>(null);
   const [snapshotError, setSnapshotError] = useState(false);
+  const [sourceChoice, setSource] = useState<string | null>(null);
+  const source = sourceChoice ?? initialThread(snapshots, thread);
+  const openSnapshots = useEffectEvent((threads: ReleaseDiscussionSnapshot[]) => {
+    setSnapshots(threads);
+    if (!thread && sourceChoice === null) onThreadChange?.(threads[0]);
+  });
 
   useEffect(() => {
     let active = true;
     const load = publisher === undefined ? loadCuratedDiscussions({ sha256, pieces_root, quantization }) : loadReleaseDiscussions(publisher, releaseCid);
     void load.then(
       (result) => {
-        if (active) setSnapshots(result);
+        if (active) openSnapshots(result);
       },
       () => {
         if (active) {
@@ -91,11 +111,8 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants
     };
   }, [publisher, releaseCid, sha256, pieces_root, quantization]);
 
-  // Until the saved threads load, default to the first one; with none saved, to a custom hub.
-  const [sourceChoice, setSource] = useState<string | null>(null);
-  const source = sourceChoice ?? (snapshots?.length === 0 ? 'custom' : '0');
-  const [community, setCommunity] = useState('');
-  const [postCid, setPostCid] = useState('');
+  const [community, setCommunity] = useState(thread?.community ?? '');
+  const [postCid, setPostCid] = useState(thread?.post ?? '');
   const [endpoint, setEndpoint] = useState('');
   const [connected, setConnected] = useState(false);
   const [live, setLive] = useState<DiscussionSnapshot | null>(null);
@@ -262,6 +279,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants
       const result = await next.load({ signal });
       if (generation.current !== current) return;
       setLive(result);
+      onThreadChange?.(target);
       setStatus(refreshedStatus(result));
     } catch (cause) {
       if (generation.current !== current) return;
@@ -277,6 +295,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants
           const result = await readPublicGateway(target, AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]));
           if (generation.current !== current) return;
           setLive(result);
+          onThreadChange?.(target);
           setStatus(refreshedStatus(result));
           return;
         } catch {
@@ -416,6 +435,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants
         generation_tokens_per_second: reportDraft.generation_tokens_per_second === '' ? undefined : Number(reportDraft.generation_tokens_per_second),
         peak_memory_gib: reportDraft.peak_memory_gib === '' ? undefined : Number(reportDraft.peak_memory_gib),
         note: reportDraft.note.trim() || undefined,
+        profile: reportDraft.profile,
       };
       content = encodeRunReport(input, reportFile);
     } catch (cause) {
@@ -557,7 +577,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants
                 Run reports
               </SectionLink>
             </h2>
-            <ReportLink page={page ?? '#/release'} />
+            {reportPage !== null && <ReportLink key={reportPage} page={reportPage ?? page ?? '#/release'} />}
           </div>
           <p>
             {variants ? null : `${quantization} · `}
@@ -580,6 +600,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants
         ) : null}
         <Bones name='release-reports' bones={releaseReports} loading={snapshots === null} label='Loading reports…'>
           <RunReportTable
+            page={page ?? '#/release'}
             rows={rows}
             file={reportFile}
             addLabel={mode === 'report' ? 'Close' : saved ? 'Review saved run' : 'Add your run'}
@@ -623,6 +644,8 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants
                 You’re reading a saved copy{selected.observedAt ? ` from ${selected.observedAt.slice(0, 10)}` : ''}.{' '}
                 {allowPublic ? 'Live replies may have changed.' : 'Choose a node in discussion settings to read new replies.'}
               </p>
+            ) : thread && community === thread.community && postCid === thread.post ? (
+              <p>Open discussion settings to verify the linked hub post and read its replies.</p>
             ) : (
               <p>No discussion is linked to this copy. Save a private run here or connect to a hub in discussion settings.</p>
             )}
@@ -649,12 +672,21 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, variants
               phase={phase}
               onSourceChange={(value) => {
                 setSource(value);
+                onThreadChange?.(value === 'custom' ? undefined : snapshots?.[Number(value)]);
                 setLive(null);
                 setStatus('');
                 setError('');
               }}
-              onCommunityChange={setCommunity}
-              onPostCidChange={setPostCid}
+              onCommunityChange={(value) => {
+                setSource('custom');
+                setCommunity(value);
+                onThreadChange?.();
+              }}
+              onPostCidChange={(value) => {
+                setSource('custom');
+                setPostCid(value);
+                onThreadChange?.();
+              }}
               onEndpointChange={setEndpoint}
               onConnect={connect}
               onDisconnect={disconnect}

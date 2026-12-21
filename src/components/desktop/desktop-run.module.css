@@ -81,3 +81,13 @@
   margin-top: 0.25rem;
   color: var(--text);
 }
+.runner .actions select {
+  font: inherit;
+  margin-inline-start: 0.4rem;
+  max-width: 100%;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--console);
+  color: var(--text);
+  padding: 0.55rem;
+}

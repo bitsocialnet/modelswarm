@@ -6,9 +6,9 @@
 /* The title sits on the page with no box: breadcrumb, title, one-sentence lede, facts, then the actions. */
 .intro {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 1.1rem;
-  max-width: 50rem;
   padding-top: 1.5rem;
 }
 
@@ -30,26 +30,6 @@
   line-height: 1.02;
   overflow-wrap: anywhere;
   text-wrap: initial;
-}
-
-.fileChoice {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.625rem 1rem;
-  font-size: 0.875rem;
-}
-
-.fileChoice select {
-  max-width: 100%;
-  min-height: 2.75rem;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--rule-strong);
-  border-radius: 4px;
-  background: var(--console);
-  color: var(--text);
-  font: inherit;
-  font-variant-numeric: tabular-nums;
 }
 
 .description {
