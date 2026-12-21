@@ -63,8 +63,8 @@ def _llama(args, executable, path):
             command += ["--flash-attn", "on"]
     if args.prompt:
         command += ["-n", str(args.max_tokens or 128)]
-        if Path(executable).stem == "llama-completion":
-            command += completion_options(path)
+    if Path(executable).stem == "llama-completion":
+        command += completion_options(path)
     env = {key: value for key, value in os.environ.items() if not key.startswith("LLAMA_ARG_")}
     if not args.prompt:
         if Path(executable).stem == "llama-completion":

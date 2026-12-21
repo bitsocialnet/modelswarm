@@ -18,6 +18,15 @@ _QWEN35 = (
     "{% endfor %}"
     "{% if add_generation_prompt %}{{ '<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n' }}{% endif %}"
 )
+# The bundled llama-completion cannot parse Gemma 4's multimodal template
+# in its default mode. Use the text turn boundaries and omit the thinking flag.
+_GEMMA4 = (
+    "{% for message in messages %}"
+    "{{ '<|turn>' + ('model' if message.role == 'assistant' else message.role) + '\\n' + message.content + '<turn|>\\n' }}"
+    "{% endfor %}"
+    "{% if add_generation_prompt %}{{ '<|turn>model\\n' }}{% endif %}"
+)
+_TEMPLATES = {b"qwen35": _QWEN35, b"qwen35moe": _QWEN35, b"gemma4": _GEMMA4}
 _KEY = struct.pack("<Q", 20) + b"general.architecture" + struct.pack("<I", 8)
 
 
@@ -26,11 +35,10 @@ def completion_options(path):
     # Leave other file layouts and families to the runtime's normal handler.
     with path.open("rb") as model:
         prefix = model.read(80)
-    if prefix.startswith(b"GGUF\x03\x00\x00\x00") and any(
-        prefix[24:].startswith(_KEY + struct.pack("<Q", len(arch)) + arch)
-        for arch in (b"qwen35", b"qwen35moe")
-    ):
-        return ["--jinja", "--chat-template", _QWEN35]
+    if prefix.startswith(b"GGUF\x03\x00\x00\x00"):
+        for arch, template in _TEMPLATES.items():
+            if prefix[24:].startswith(_KEY + struct.pack("<Q", len(arch)) + arch):
+                return ["--jinja", "--chat-template", template]
     return []
 
 
@@ -39,6 +47,8 @@ def final_answer(output):
     if text.startswith("<think>"):
         # A token limit may truncate the thought block before a final answer exists.
         text = text.partition("</think>")[2].strip()
+    if text.startswith("<|channel>thought"):
+        text = text.partition("<channel|>")[2].strip()
     return text
 
 

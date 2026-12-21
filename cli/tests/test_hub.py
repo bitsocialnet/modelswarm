@@ -67,17 +67,25 @@ class SingleTurnTests(unittest.TestCase):
         self.assertEqual(final_answer("<think>Jupiter"), "")
         self.assertEqual(final_answer("<think>Jupiter</think>\nSaturn. [end of text]"), "Saturn.")
         self.assertEqual(final_answer("Paris [end of text]"), "Paris")
+        self.assertEqual(final_answer("<|channel>thought\nJupiter"), "")
+        self.assertEqual(final_answer("<|channel>thought\nJupiter<channel|>Saturn. [end of text]"), "Saturn.")
 
     def test_use_text_template_only_for_matching_architecture(self):
         from modelswarm.completion import completion_options
         with tempfile.TemporaryDirectory() as temp:
-            path=Path(temp)/"qwen3.5.gguf"
-            for arch in (b"llama",b"qwen2",b"qwen35",b"qwen35moe"):
-                path.write_bytes(b"GGUF"+struct.pack("<IQQQ",3,1,1,20)+b"general.architecture"+struct.pack("<IQ",8,len(arch))+arch)
-                options=completion_options(path)
-                self.assertEqual(bool(options), arch in (b"qwen35",b"qwen35moe"))
-                if options:
+            path = Path(temp) / "model.gguf"
+            for arch in (b"llama", b"qwen2", b"qwen35", b"qwen35moe", b"gemma4", b"gemma3"):
+                path.write_bytes(b"GGUF" + struct.pack("<IQQQ", 3, 1, 1, 20) + b"general.architecture"
+                                 + struct.pack("<IQ", 8, len(arch)) + arch)
+                options = completion_options(path)
+                if arch in (b"qwen35", b"qwen35moe"):
                     self.assertIn("<think>\\n\\n</think>", options[-1])
+                elif arch == b"gemma4":
+                    self.assertEqual(options[:2], ["--jinja", "--chat-template"])
+                    self.assertIn("<|turn>model\\n", options[-1])
+                    self.assertNotIn("<|think|>", options[-1])
+                else:
+                    self.assertEqual(options, [])
 
 
 class HubTests(unittest.TestCase):
