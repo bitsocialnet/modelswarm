@@ -137,7 +137,7 @@ export class Runner {
       case 'run': {
         if (this.task || request.id !== this.state.id || !['idle', 'paused', 'ready'].includes(this.state.phase)) return;
         if (request.id !== 'demo' && this.state.phase !== 'ready' && !request.download) return;
-        if (request.peers && this.state.target) return;
+        if (request.peers && this.state.target && !request.expectedRoot) return;
         const local = this.state.phase === 'ready';
         if (!local && request.peers && (this.seeder || (this.cacheWorker && this.state.sharing?.selection))) {
           this.change({ error: 'Stop sharing on the Models page or uncheck BitTorrent to use HTTPS.' });

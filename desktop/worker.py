@@ -188,7 +188,7 @@ def main():
         request = None if command == "scan-cache" else json.loads(sys.stdin.read(8192))
         share_cache(ROOT, Path(root), model("demo"), request, emit)
         return
-    from delivery import download_curated, fetch_hub, reuse, target_entry, staged_hub, discard_hub_prefix
+    from delivery import download_curated, fetch_hub, reuse, target_entry, staged_hub, discard_hub_prefix, validate_swarm
     from modelswarm.engine import create_file_torrent
     if selected != "demo" and (command == "seed" or (command in ("pull", "swarm") and not flags)):
         raise ValueError("Expected an explicit request for the selected GGUF")
@@ -198,10 +198,12 @@ def main():
     signal.signal(signal.SIGTERM, terminate)
     request = json.loads(sys.stdin.read(131072)) if flags == ["--request"] else {}
     target = request.get("target")
-    if target is not None and (not target or selected == "demo" or command not in ("download", "pull", "run", "status")):
+    if target is not None and (not target or selected == "demo" or command not in ("download", "pull", "swarm", "run", "status")):
         raise ValueError("Only public Hub downloads are supported for unlisted models")
     if target:
         entry = target_entry(target, selected)
+        if command == "swarm":
+            validate_swarm(target, entry, request.get("expectedRoot"))
         # Share the verified local payload with catalogue and demo views, but
         # keep the requested Hub revision and path for every network request.
         known = model(selected if (ROOT / "weights" / (selected + ".json")).is_file() else "demo")
@@ -263,8 +265,9 @@ def main():
                 emit("source", source=cached + " cache")
             elif target:
                 signal.signal(signal.SIGTERM, lambda *_: cancel.set())
-                emit("source", source="Hugging Face")
-                fetch_hub(target, entry, folder, path, cancel, emit)
+                emit("source", source="Checking Hugging Face" if command == "swarm" else "Hugging Face")
+                fetch_hub(target, entry, folder, path, cancel, emit,
+                          archives=ROOT / "weights" if command == "swarm" else None)
             elif command == "swarm" and selected != "demo":
                 signal.signal(signal.SIGTERM, lambda *_: cancel.set())
                 path = download_curated(ROOT, entry, folder, cancel, emit,

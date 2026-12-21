@@ -14,7 +14,7 @@ The client runs one text prompt at a time, up to 16,384 characters and 128 gener
 
 ## Network choices
 
-HTTPS is the default. On catalogue files, **Use BitTorrent alongside HTTPS** lets peers see your IP address and receive pieces from you. Qwen uses its signed release's v2 torrent. Curated imports try matching hybrid swarms and HTTPS together, rotate on stalls and fall back to HTTPS. A pasted Hub URL uses HTTPS. Open its catalogue match for torrent options. For archive-only listings, copy the magnet into a separate torrent client. ModelSwarm does not open arbitrary magnets.
+HTTPS is the default. On catalogue files, **Use BitTorrent alongside HTTPS** lets peers see your IP address and receive pieces from you. Qwen uses its signed release's v2 torrent. Curated imports try matching hybrid swarms and HTTPS together, rotate on stalls and fall back to HTTPS. A Hub URL offers the same opt-in transfer for a matching revision, path, size and SHA-256 in the 214 packaged variants. The app verifies packaged torrent metadata locally. If the public origin is unreachable, peers may still have the file. A gated response, permission denial or a different file stops the transfer. Other Hub URLs use HTTPS. For archive-only listings, copy the magnet into a separate torrent client. ModelSwarm does not open arbitrary magnets.
 
 **Seed Qwen until I quit** is separate, off at startup and capped at 2 MiB/s. **Check live replies** contacts Bitsocial peers and gateways that can see your IP address. Qwen is the bundled public thread. Other files can use a verified discussion when available. A saved discussion opens offline.
 

@@ -1,7 +1,7 @@
 import type { RunSettings, HubTarget } from '../../../desktop/api';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import promptsForTests from '../../../cli/src/modelswarm/test-prompts.json';
-import { sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
+import { deliveryFor, sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
 import { useRef, useState } from 'react';
 import { isBusyPhase, useDesktopState, followRun, useDesktopActivity, type RunOrigin } from '../../lib/desktop';
 import { demoModel } from '../../data/demo-model';
@@ -57,6 +57,7 @@ export function DesktopRun({
     setPreviousRun(undefined);
     setDraft({ sample, prompt: value });
   }
+  const canUsePeers = !target || !!(selected && deliveryFor(selected)?.swarms?.length);
   const [peers, setPeers] = useState(false);
   const [reuse, setReuse] = useState(false);
   const [previousRun, setPreviousRun] = useState<{ number: number; sample?: string }>();
@@ -105,7 +106,7 @@ export function DesktopRun({
               action: 'run',
               id,
               prompt: prompt.trim(),
-              peers: !cached && !target && peers,
+              peers: !cached && canUsePeers && peers,
               reuse: !cached && reuse,
               download: !cached,
               ...(file.pieces_root ? { expectedRoot: file.pieces_root } : {}),
@@ -151,7 +152,7 @@ export function DesktopRun({
           <span>Check local ModelSwarm CLI, Hugging Face, OpenFace, Ollama, LM Studio and OpenAgents caches first. Matching files are reused without uploading.</span>
         </label>
       )}
-      {!target && !cached && phase !== 'checking' && phase !== 'unavailable' && (
+      {canUsePeers && !cached && phase !== 'checking' && phase !== 'unavailable' && (
         <label className={styles.check}>
           <input type='checkbox' checked={peers} disabled={busy} onChange={(event) => setPeers(event.target.checked)} />
           <span>Use BitTorrent alongside HTTPS. Peers can see your IP address and download pieces from you during the transfer.</span>

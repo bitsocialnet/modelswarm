@@ -196,7 +196,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
           {(config, onSample) =>
             isDesktop() ? (
               <DesktopRun
-                key={file.sha256}
+                key={page}
                 onSample={onSample}
                 page={page}
                 selected={{ ...file, piecesRoot: root ?? '' }}

@@ -39,8 +39,16 @@ def archive_url(pin):
     return f"https://pirateface.co/api/torrents/{pin['v1']}.torrent"
 
 
-def _archive(hub, pin, deadline):
+def _archive(hub, pin, deadline, archives=None):
     url = archive_url(pin)
+    if archives is not None:
+        # The Mac build ships its pinned metadata. Never request a replacement
+        # from the network when a packaged archive is absent or damaged.
+        try:
+            with _open_regular(archives / (pin["v2"] + ".torrent")) as source:
+                return checked_metadata(source.read(MAX_MANIFEST_BYTES + 1), pin)
+        except FileNotFoundError as error:
+            raise ValueError("Missing packaged swarm metadata") from error
     cache = ensure_directory(hub.cache / "torrents")
     path = cache / (pin["v2"] + ".torrent")
     try:
@@ -72,7 +80,7 @@ def pin_for(pins, file):
     return None
 
 
-def receiver(hub, model, file, check_access, emit, progress):
+def receiver(hub, model, file, check_access, emit, progress, *, archives=None, stop_with_parent=False):
     """Return a transfer callback. Only a cache miss may start a network session."""
     pin = pin_for(fit.catalogue_files(model.repo, model.commit), file)
     if not pin:
@@ -97,7 +105,7 @@ def receiver(hub, model, file, check_access, emit, progress):
         for index, archive in enumerate(pin["swarms"]):
             hub._remaining(deadline)
             try:
-                raw = _archive(hub, archive, deadline)
+                raw = _archive(hub, archive, deadline, archives)
             except (ValueError, UpstreamError):
                 continue
             sources = "BitTorrent + HTTPS" if url else "BitTorrent only (origin unavailable)"
@@ -105,7 +113,7 @@ def receiver(hub, model, file, check_access, emit, progress):
             budget = hub._remaining(deadline) / (len(pin["swarms"]) - index + bool(url))
             try:
                 swarm.receive(entry, path, archive["v2"], raw, hub.cancel, event, deadline=deadline,
-                              client=hub, stall=min(30, budget))
+                              client=hub, stall=min(30, budget), stop_with_parent=stop_with_parent)
                 return None
             except swarm.Stalled as error:
                 prefix = error.prefix

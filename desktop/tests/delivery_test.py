@@ -19,7 +19,7 @@ import libtorrent as lt
 import worker
 from modelswarm.cache import release_lock, ReleaseBusyError
 from modelswarm.engine import describe_file, session_settings, InterruptedDownload
-from modelswarm.upstream import PublicHub, UpstreamError, UpstreamModel
+from modelswarm.upstream import OriginUnavailable, PublicHub, UpstreamError, UpstreamModel
 
 
 class Delivery(unittest.TestCase):
@@ -156,6 +156,74 @@ class Delivery(unittest.TestCase):
         self.assertEqual(self.fetch(PublicHub(self.out, base_url="http://127.0.0.1:1")).read_bytes(), self.data)
         self.assertEqual(list(self.target.parent.glob('*.unused')), [])
         self.assertTrue(self.events)
+
+    def pinned_file(self):
+        target = {"repo": "a/b", "revision": "a" * 40, "path": self.file["path"], "bytes": len(self.data)}
+        entry = delivery.target_entry(target, self.file["sha256"])
+        pin = {"source": "openface", "v1": str(lt.torrent_info(self.raw).info_hashes().v1), "v2": self.identity}
+        pins = {(target["path"], entry["sha256"]): {**self.file, "swarms": [pin]}}
+
+        def match(repo, commit):
+            return pins if (repo, commit) == ("a/b", "a" * 40) else {}
+
+        self.enterContext(patch.object(delivery.fit, "catalogue_files", side_effect=match))
+        return target, entry
+
+    def test_hub_swarm_requires_matching_revision_path_size_and_root(self):
+        target, entry = self.pinned_file()
+        root = self.file["piecesRoot"]
+        delivery.validate_swarm(target, entry, root)
+        for changed in ({"repo": "other/a"}, {"revision": "b"*40}, {"path": "other.gguf"}):
+            with self.assertRaises(ValueError):
+                delivery.validate_swarm({**target, **changed}, entry, root)
+        for changed in ({"sha256": "a"*64}, {"size": 123}):
+            with self.assertRaises(ValueError):
+                delivery.validate_swarm(target, {**entry, **changed}, root)
+        with self.assertRaises(ValueError):
+            delivery.validate_swarm(target, entry, "b"*64)
+
+    def test_hub_swarm_denied_or_different_listing_never_joins(self):
+        target, entry = self.pinned_file()
+        hub = PublicHub(self.out)
+        errors = [UpstreamError(403, "access denied", "GatedRepo"),
+                  UpstreamModel(target["repo"], target["revision"], {})]
+        with patch.object(hub, "metadata", side_effect=errors), patch.object(lt, "session") as peers:
+            for _ in errors:
+                with self.assertRaises(UpstreamError):
+                    delivery.fetch_hub(target, entry, self.out, self.target, self.cancel, lambda *_, **k: None,
+                                       client=hub, archives=self.root / "weights")
+            peers.assert_not_called()
+        self.assertFalse(self.target.exists())
+
+    def test_packaged_metadata_recovers_a_hub_file_without_the_origin(self):
+        target, entry = self.pinned_file()
+        hub = PublicHub(self.out, timeout=10, cancel=self.cancel)
+        seed = lt.session(session_settings(False, 0))
+        params = lt.add_torrent_params()
+        params.ti = lt.torrent_info(self.raw)
+        params.save_path = str(self.root)
+        params.flags &= ~(lt.torrent_flags.paused | lt.torrent_flags.auto_managed)
+        handle = seed.add_torrent(params)
+        end = time.monotonic() + 5
+        while not handle.status().is_seeding and time.monotonic() < end:
+            time.sleep(0.04)
+        self.assertTrue(handle.status().is_seeding)
+        receive = delivery.receive
+
+        def loopback(item, *args, **kwargs):
+            self.assertTrue(kwargs["stop_with_parent"])
+            self.assertEqual(item["sources"], [])
+            return receive(item, *args, peer=("127.0.0.1", seed.listen_port()), **kwargs)
+
+        missing = OriginUnavailable(404, "no origin", "RepoNotFound")
+        with patch.object(hub, "metadata", side_effect=missing), patch.object(hub, "_response") as http, \
+                patch.object(delivery.peer_delivery.swarm, "receive", side_effect=loopback):
+            delivery.fetch_hub(target, entry, self.out, self.target, self.cancel,
+                               lambda *_, **k: self.events.append(k), client=hub, archives=self.root / "weights")
+            http.assert_not_called()
+        self.assertTrue(any("BitTorrent only" in event.get("source", "") for event in self.events))
+        self.assertEqual(self.target.read_bytes(), self.data)
+        self.assertEqual(self.target.stat().st_nlink, 1)
 
     def test_corrupt_http_cannot_complete(self):
         with self.assertRaises(TimeoutError):

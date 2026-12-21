@@ -10,9 +10,10 @@ import time
 from cache_seeding import scan
 from modelswarm.cache import _open_regular, ensure_directory, release_lock
 from modelswarm.engine import InterruptedDownload, MIB, check_file
+from modelswarm import fit, peer_delivery
 from modelswarm.swarm import receive
 from modelswarm.formats import standalone_path
-from modelswarm.upstream import PublicHub, UpstreamError, UpstreamFile, validate_repo
+from modelswarm.upstream import PublicHub, UpstreamError, UpstreamFile, UpstreamModel, validate_repo
 
 
 def target_entry(target, digest):
@@ -110,17 +111,31 @@ def staged_hub(target, entry, folder, path, *, client=None, recover=False):
     return _hub_prefix(hub, file, entry, path, recover=recover)
 
 
-def fetch_hub(target, entry, folder, path, cancel, emit, *, client=None):
+def validate_swarm(target, entry, expected):
+    pins = fit.catalogue_files(target["repo"], target["revision"])
+    pin = peer_delivery.pin_for(pins, hub_spec(target, entry))
+    if not pin or pin["piecesRoot"] != expected:
+        raise ValueError("No matching swarm for the selected file and revision")
+
+
+def fetch_hub(target, entry, folder, path, cancel, emit, *, client=None, archives=None):
     # Never accept location metadata or bearer credentials from the renderer.
     hub = client or PublicHub(folder, timeout=3600, cancel=cancel)
     repo, commit, name = target["repo"], target["revision"], target["path"]
-    meta = hub.metadata(repo, commit)
-    selected = meta.files.get(name)
-    if (meta.commit != commit or not selected or selected.algorithm != "sha256"
-            or selected.digest != entry["sha256"] or selected.size != entry["size"]):
-        raise UpstreamError(502, "Hub file differs from requested digest", "UpstreamVerificationError")
+    selected = hub_spec(target, entry)
+
+    def check_access(deadline=None):
+        reader = hub
+        if client is None and deadline is not None:
+            reader = PublicHub(folder, timeout=min(12, hub._remaining(deadline)), cancel=cancel)
+        meta = reader.metadata(repo, commit)
+        if meta.commit != commit or meta.files.get(name) != selected:
+            raise UpstreamError(502, "Hub file differs from requested digest", "UpstreamVerificationError")
+
+    if archives is None:
+        check_access()
     if not os.path.lexists(hub.blob_path(selected)):
-        if _hub_prefix(hub, selected, entry, path, recover=True, restart=True) == selected.size:
+        if _hub_prefix(hub, selected, entry, path, recover=True, restart=archives is None) == selected.size:
             return path
         room_for(folder, selected.size, hub.partial_path(selected))
     last = 0
@@ -133,7 +148,17 @@ def fetch_hub(target, entry, folder, path, cancel, emit, *, client=None):
             emit("progress", completed=done, total=total, unit="bytes")
             last = time.monotonic()
 
-    blob, _ = hub.obtain(repo, commit, name, resume=True, progress=progress)
+    if archives is None:
+        blob, _ = hub.obtain(repo, commit, name, resume=True, progress=progress)
+    else:
+        model = UpstreamModel(repo, commit, {name: selected}, bundled=True)
+
+        def source(_, *, source):
+            emit("source", source=source)
+
+        receive_file = peer_delivery.receiver(hub, model, selected, check_access, source, progress,
+                                              archives=archives, stop_with_parent=True)
+        blob, _ = hub.obtain_pinned(selected, progress=progress, reuse=(), receive=receive_file)
     check_file(entry, blob, check_root=False)
     if blob.is_symlink() or blob.stat().st_nlink != 1:
         raise ValueError("Expected a private download")

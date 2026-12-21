@@ -17,11 +17,10 @@ const op=process.argv[4];
 const log=msg=>require('node:fs').appendFileSync('operations',msg+'\\n');
 log(op);
 const {existsSync, readFileSync}=require('node:fs');
-if(op==='status'||op==='pull') require('node:fs').writeFileSync(op+'.json',readFileSync(0));
+if(op==='status'||op==='pull'||op==='swarm') require('node:fs').writeFileSync(op+'.json',readFileSync(0));
 const match={id:'a'.repeat(64),name:'test.gguf',bytes:2**31,source:'Ollama',license:'mit',seeders:0,observedAt:'2026-12-12'};
 if(op==='status') console.log(JSON.stringify({event:'status',phase:existsSync('idle')?'idle':'ready'}));
-if(op==='swarm') setInterval(()=>{},50);
-if(op==='pull') console.log(JSON.stringify({event:'status',phase:'ready'}));
+if(op==='pull'||op==='swarm') console.log(JSON.stringify({event:'status',phase:'ready'}));
 if(op==='scan-cache') {
   if(existsSync('fail-scan')) process.exit(1);
   console.log(JSON.stringify({event:'matches',matches:existsSync('empty-cache')?[]:[match]}));
@@ -89,6 +88,26 @@ test('a Hub selection keeps its exact source even for a catalogue digest', () =>
       await until(() => current().phase === 'ready');
       assert.deepEqual(input('pull').target, selection);
     }
+  }));
+
+test('a Hub swarm request keeps the original target and requires an explicit expected root', () =>
+  withSeed(async ({ runner, dir, until, current }) => {
+    runner.dispatch({ action: 'seed', enabled: false });
+    await until(() => current().seed === 'off');
+    const id = 'c'.repeat(64);
+    const target = { repo: 'a/b', revision: 'e'.repeat(40), path: 'q5.gguf', bytes: 1000 };
+    const request = { action: 'run', id, prompt: 'test', peers: true, download: true };
+    writeFileSync(join(dir, 'idle'), '');
+    runner.dispatch({ action: 'select', id, target });
+    await until(() => current().phase === 'idle');
+    runner.dispatch(request);
+    assert.equal(current().phase, 'idle');
+    const expectedRoot = 'd'.repeat(64);
+    runner.dispatch({ ...request, expectedRoot });
+    await until(() => current().phase === 'ready');
+    const received = JSON.parse(readFileSync(join(dir, 'swarm.json'), 'utf8'));
+    assert.deepEqual(received.target, target);
+    assert.equal(received.expectedRoot, expectedRoot);
   }));
 
 test('closing a seed waits for exit and never starts another worker', () =>
