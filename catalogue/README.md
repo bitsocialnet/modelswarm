@@ -114,3 +114,16 @@ cli/.venv/bin/python catalogue/community.py wire-curated COMMUNITY POST_CID
 The exporter verifies the crosspost and signed announcement, fetches the manifest by its signed digest and checks its name and version. Only GGUFs with the exact path, size, SHA-256 and BitTorrent pieces root in the curated catalogue qualify. The catalogue supplies the quantization. A third party can sign a copy, so check the signing key separately from the upstream repository. Each refresh replaces only that crosspost and preserves other threads.
 
 The default export writes an ignored development preview in `src/data/curated-threads.local.json`. To include an **already public** thread in static builds, run the command again with `--public`. This writes `src/data/curated-threads.json` after a complete scan. Review the identifiers and reply text before distributing a build. No RPC credentials or signing keys belong in snapshots.
+
+## Check pinned download availability
+
+From the repository root, run the following to refresh the dated observations used by the website and CLI.
+
+```sh
+python3 catalogue/check_delivery.py --output cli/src/modelswarm/delivery.json
+python3 -m unittest discover -s catalogue -p test_check_delivery.py
+```
+
+The probe requests the first 16 KiB of each pinned GGUF over HTTPS. It checks the linked revision, digest, size, response range and GGUF magic. This shows that a particular source served a prefix at the stated time. A full transfer still requires verification. A failed probe leaves availability unconfirmed. It says nothing about peers or other mirrors.
+
+The reader only extracts scalar fields from that bounded prefix. For supported full-attention models the F16 key and value cache cost per token uses the layer count, key/value head count, key width and value width. For other architectures and incomplete headers the estimator uses a rough allowance and labels it accordingly.
