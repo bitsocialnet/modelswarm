@@ -95,7 +95,7 @@ function bundleRuntime(native: string, llamaDir: string) {
       "\nimport sys\nfor key, value in build_time_vars.items():\n    if isinstance(value, str):\n        build_time_vars[key] = value.replace('@python@', sys.base_prefix)\n",
   );
   for (const name of ['libtorrent', 'libtorrent.dylibs']) cpSync(join(modules, name), join(native, name), { recursive: true, verbatimSymlinks: true });
-  for (const file of ['__init__', 'engine', 'formats', 'manifest', 'cache', 'packing', 'upstream', 'completion'])
+  for (const file of ['__init__', 'engine', 'formats', 'manifest', 'cache', 'packing', 'upstream', 'completion', 'swarm'])
     cpSync(`../cli/src/modelswarm/${file}.py`, join(native, 'modelswarm', file + '.py'));
   cpSync('worker.py', join(native, 'worker.py'));
   cpSync('cache_seeding.py', join(native, 'cache_seeding.py'));

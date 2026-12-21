@@ -1,19 +1,16 @@
 """Receive one verified file without exposing arbitrary URLs, paths or runtime flags."""
-from collections import deque
 import json
-import math
 import os
 from pathlib import Path
 import re
 import shutil
 import tempfile
-import threading
 import time
 
-import libtorrent as lt
-from cache_seeding import scan, upload_params
+from cache_seeding import scan
 from modelswarm.cache import _open_regular, ensure_directory, release_lock
-from modelswarm.engine import InterruptedDownload, MIB, check_file, public_source_filter, session_settings
+from modelswarm.engine import InterruptedDownload, MIB, check_file
+from modelswarm.swarm import receive
 from modelswarm.formats import standalone_path
 from modelswarm.upstream import PublicHub, UpstreamError, UpstreamFile, validate_repo
 
@@ -157,126 +154,10 @@ def swarm_archives(native, entry):
             yield archive, torrent.read_bytes()
 
 
-def _receive_http(handle, info, first, count, url, size, hub, stop, deadline):
-    """Feed missing pieces to the same verifier as peers. No unbounded disk queue."""
-    width = info.piece_length()
-    # Keep at most four outstanding HTTPS pieces and at most 128 MiB of
-    # unverified payload even on archives with 64 MiB pieces.
-    queue_limit = min(4, 128 * MIB // width)
-    index = 0
-    pending = deque()
-    while index < count and not stop.is_set():
-        while index < count and handle.have_piece(first + index):
-            index += 1
-        if index == count:
-            return
-        # Only ask for a contiguous gap. Keep a single open connection on a
-        # fresh file, but never stream through a verified interior after resume.
-        limit = index + 1
-        while limit < count and not handle.have_piece(first + limit):
-            limit += 1
-        offset = width * index
-        last = min(width * limit, size) - 1
-        with hub._response(url, deadline, offset=offset, last=last if limit < count else None) as response:
-            if offset or limit < count:
-                if response.status != 206 or response.getheader("Content-Range") != f"bytes {offset}-{last}/{size}":
-                    return
-            if hub._content_length(response) not in (None, last + 1 - offset):
-                return
-            while index < limit:
-                while pending and handle.have_piece(pending[0]):
-                    pending.popleft()
-                if len(pending) >= queue_limit:
-                    start = time.monotonic()
-                    while not handle.have_piece(pending[0]):
-                        if stop.wait(0.025) or time.monotonic() - start > 5:
-                            return
-                    pending.popleft()
-                piece = first + index
-                if stop.is_set() or handle.status().is_finished:
-                    return
-                if handle.have_piece(piece):
-                    break  # Peers made progress. Recompute the next missing span.
-                amount = min(width, size - index * width)
-                chunk = response.read(amount)
-                if len(chunk) != amount or stop.is_set():
-                    return
-                if not handle.have_piece(piece):
-                    # BEP 52 aligns hybrid files on whole pieces with virtual padding.
-                    handle.add_piece(piece, chunk.ljust(info.piece_size(piece), b'\0'), 0)
-                    pending.append(piece)
-                index += 1
-
-
 def receive_archive(entry, folder, archive, raw, cancel, emit, *, peer=None, stall=30, client=None):
-    """Join a pinned hybrid. A direct loopback peer replaces discovery in tests."""
     path = folder / "payload" / entry["path"]
-    spec = {"path": entry["path"], "sha256": entry["sha256"], "bytes": entry["size"],
-            "piecesRoot": entry["pieces_root"]}
-    params = upload_params(raw, [spec], path.parent, archive)
-    info = params.ti
-    index, = [i for i, priority in enumerate(params.file_priorities) if priority]
-    aliases = dict(params.renamed_files)
-    aliases[index] = path.name
-    params.renamed_files = aliases
-    for name in aliases.values():
-        candidate = path.parent / name
-        if candidate.is_symlink() or (candidate.exists() and (not candidate.is_file() or candidate.stat().st_nlink != 1)):
-            raise ValueError("Unsafe staging file")
-    params.flags &= ~lt.torrent_flags.upload_mode
-    first = info.layout().file_offset(index) // info.piece_length()
-    total = math.ceil(entry["size"] / info.piece_length())
-    if info.piece_length() > 64 * MIB or not total:
-        raise ValueError("Unexpected piece length")
-    settings = session_settings(peer is None, 0)
-    session = lt.session({**settings, "upload_rate_limit": 2 * MIB})
-    if peer is None:
-        session.set_ip_filter(public_source_filter())
-    stop = threading.Event()
-    handle = session.add_torrent(params)
-    http = None
-    last = time.monotonic()
-    previous = -1
-    try:
-        def feed():
-            try:
-                _receive_http(handle, info, first, total, entry["sources"][0]["url"], entry["size"],
-                              client or PublicHub(folder, cancel=stop), stop, time.monotonic() + 43200)
-            except (OSError, RuntimeError, UpstreamError, ValueError):
-                pass  # Peers can finish an interrupted HTTPS transfer.
-
-        ready = False
-        while True:
-            if cancel.is_set() or os.getppid() == 1:
-                raise InterruptedDownload("Transfer cancelled")
-            status = handle.status()
-            if status.errc.value():
-                raise RuntimeError("Archive transfer failed")
-            if status.state not in (lt.torrent_status.checking_files, lt.torrent_status.checking_resume_data):
-                if not ready:
-                    ready = True
-                    if peer:
-                        handle.connect_peer(peer)
-                    if entry["sources"]:
-                        http = threading.Thread(target=feed, daemon=True)
-                        http.start()
-                complete = handle.file_progress(1)[index]
-                if complete != previous:
-                    emit("progress", completed=complete, total=entry["size"], unit="bytes")
-                    previous, last = complete, time.monotonic()
-                if status.is_finished and complete == entry["size"]:
-                    break
-                if time.monotonic() - last > stall:
-                    raise TimeoutError("No new pieces from this swarm")
-            else:
-                last = time.monotonic()
-            cancel.wait(0.1)
-    finally:
-        stop.set()
-        if http:
-            http.join(timeout=2)
-        session.pause()
-        session.remove_torrent(handle)
+    receive(entry, path, archive, raw, cancel, emit, peer=peer, stall=stall, client=client,
+            stop_with_parent=True)
     check_file(entry, path)
     return path
 

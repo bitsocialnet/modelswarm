@@ -14,7 +14,7 @@ sys.path[:0] = [str(ROOT / "cli/src"), str(ROOT / "catalogue"), str(ROOT / "desk
 from modelswarm.manifest import SCHEMA, encode_manifest, validate_manifest
 from modelswarm.packing import repo_name
 from openface import read_torrent
-from cache_seeding import upload_params
+from modelswarm.swarm import upload_params
 
 
 def package_swarm(repo, archive, output):

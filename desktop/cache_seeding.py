@@ -13,6 +13,7 @@ import time
 
 import libtorrent as lt
 from modelswarm import packing
+from modelswarm.swarm import upload_params
 from modelswarm.cache import ensure_directory
 from modelswarm.formats import validate_file_format
 from modelswarm.upstream import PublicHub, UpstreamError
@@ -157,33 +158,6 @@ def rebuild_torrent(plan, archive, files, staging):
             if hashes["infohash_v1"] == plan["infohash"] and hashes["infohash_v2"] == archive:
                 return lt.bencode({b"info": info, b"piece layers": lt.bdecode(encoded)[b"piece layers"]})
     return None
-
-
-def upload_params(raw, files, staging, archive):
-    info = lt.torrent_info(raw)
-    if str(info.info_hashes().v2) != archive or info.priv():
-        raise ValueError("Unexpected swarm")
-    storage = info.layout()
-    params = lt.add_torrent_params()
-    params.ti = info
-    params.save_path = str(staging)
-    params.flags &= ~(lt.torrent_flags.auto_managed | lt.torrent_flags.paused)
-    params.flags |= (lt.torrent_flags.upload_mode | lt.torrent_flags.disable_lsd | lt.torrent_flags.disable_pex
-                     | lt.torrent_flags.override_trackers | lt.torrent_flags.override_web_seeds)
-    # No archive-supplied paths reach disk. Leave everything else at zero
-    # priority and keep upload_mode on even if an archive is only partly held.
-    aliases = {i: f"{archive}.{i}.unused" for i in range(info.num_files())}
-    priorities = [0] * info.num_files()
-    for entry in files:
-        index, = (i for i in range(info.num_files()) if str(storage.root(i)) == entry["piecesRoot"]
-                  and storage.file_size(i) == entry["bytes"] and storage.file_name(i) == entry["path"])
-        if storage.file_offset(index) % info.piece_length():
-            raise ValueError("Weight must start on a piece boundary")
-        aliases[index] = entry["sha256"]
-        priorities[index] = 4
-    params.renamed_files = aliases
-    params.file_priorities = priorities
-    return params
 
 
 def preserve(entry, destination, progress, *, allow_probe):
