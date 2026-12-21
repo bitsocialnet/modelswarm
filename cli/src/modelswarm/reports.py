@@ -32,9 +32,12 @@ def validate_options(args):
 
 
 def runtime_label(executable):
-    version = subprocess.run([executable, "--version"], capture_output=True, text=True, encoding="utf-8",
-                             errors="replace", timeout=10, stdin=subprocess.DEVNULL,
-                             env={k: v for k, v in os.environ.items() if not k.startswith("LLAMA_ARG_")})
+    try:
+        version = subprocess.run([executable, "--version"], capture_output=True, text=True, encoding="utf-8",
+                                 errors="replace", timeout=10, stdin=subprocess.DEVNULL,
+                                 env={k: v for k, v in os.environ.items() if not k.startswith("LLAMA_ARG_")})
+    except subprocess.TimeoutExpired as error:
+        raise TimeoutError("llama-completion --version timed out. Check the runtime installation.") from error
     match = re.search(r"\b(?:build\s+|version:\s*b?)(\d{3,8})\b", version.stdout + version.stderr)
     if version.returncode or not match:
         raise ValueError("unable to identify the llama-completion build for this report")

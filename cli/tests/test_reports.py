@@ -121,6 +121,15 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn("generation_tokens_per_second", report)
         self.assertNotIn("prompt_tokens_per_second", report)
 
+    def test_version_timeout_is_a_setup_error_without_a_report(self):
+        error = subprocess.TimeoutExpired(["llama-completion", "--version"], 10)
+        stderr = io.StringIO()
+        with patch("modelswarm.reports.subprocess.run", side_effect=error), redirect_stderr(stderr):
+            code = main(["run", "some/model", "--sample", "planet-v1", "--report", str(self.output)])
+        self.assertEqual(code, 1)
+        self.assertIn("llama-completion --version timed out", stderr.getvalue())
+        self.assertFalse(self.output.exists())
+
     def test_timed_out_model_saves_no_unfinished_text(self):
         self.result = subprocess.TimeoutExpired([], 180, output="private")
         self.execute("--sample", "inventory-v1", expected=1)

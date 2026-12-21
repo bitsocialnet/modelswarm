@@ -186,6 +186,22 @@ class FitTests(unittest.TestCase):
         self.command("run", REPO, "--fit", "gpu:16", "--offline", expected=1)
         self.assertEqual(self.launch.call_count, 1)
 
+    def test_offline_fit_recovers_only_complete_verified_partials(self):
+        item = self.files[Q4]
+        part = self.client.partial_path(item)
+        part.parent.mkdir(parents=True)
+        args = ["run", REPO, "--fit", "gpu:16", "--offline"]
+        for data in (GGUF[:-1], GGUF + b"x", bytes(item.size)):
+            part.write_bytes(data)
+            self.command(*args, expected=1)
+            self.assertFalse(self.client.blob_path(item).exists())
+            self.launch.assert_not_called()
+        part.write_bytes(GGUF)
+        self.command(*args)
+        self.assertFalse(part.exists())
+        self.assertEqual(self.client.blob_path(item).read_bytes(), GGUF)
+        self.assertEqual(self.launch.call_args.args[2]["files"], [Q4])
+
     def test_detect_uses_only_metadata_but_auto_run_requires_available_bytes(self):
         capacity = {"kind": "gpu", "gib": 16, "source": "NVIDIA VRAM"}
         with patch.object(fit, "detect", return_value=capacity):
@@ -221,6 +237,17 @@ class FitTests(unittest.TestCase):
             self.assertIn("could not detect", self.command("fit", REPO, "--detect", expected=1)["error"])
         self.metadata.assert_not_called()
         self.launch.assert_not_called()
+
+    def test_default_selection_recognizes_a_unique_nested_quantization(self):
+        self.cache(Q4)
+        nested = UpstreamFile("weights/Q4_K_M.gguf", len(GGUF), self.files[Q4].digest, "sha256")
+        choices = {nested.path: nested, Q8: self.files[Q8]}
+        self.metadata.return_value = UpstreamModel(REPO, COMMIT, choices)
+        self.command("run", REPO, "--offline")
+        self.assertEqual(self.launch.call_args.args[2]["files"], [nested.path])
+        choices[Q4] = self.files[Q4]
+        self.assertIn("multiple GGUF", self.command("run", REPO, "--offline", expected=1))
+        self.launch.assert_called_once()
 
     def test_run_without_fit_keeps_the_existing_context_default(self):
         self.cache(Q4)

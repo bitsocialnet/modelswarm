@@ -14,7 +14,7 @@ from .manifest import HEX256, MAX_TOTAL_BYTES, validate_relative_path
 from .upstream import PublicHub, UpstreamError, UpstreamFile, parse_model_ref
 
 
-_Q4 = re.compile(r"(?:^|[._-])Q4_K_M\.gguf$", re.I)
+_Q4 = re.compile(r"(?:^|[/._-])Q4_K_M\.gguf$", re.I)
 
 
 def is_model_ref(value):
@@ -121,12 +121,14 @@ def _local_candidate(hub, root, repo, file):
     # Existence is a selection hint only. obtain() still verifies every byte.
     if os.path.lexists(hub.blob_path(file)):
         return True
-    for path in cache_candidates(root, repo, file):
+    # A crash after the final write can leave a complete, unpromoted prefix.
+    partial = hub.partial_path(file)
+    for path in (partial, *cache_candidates(root, repo, file)):
         try:
             info = path.lstat()
         except OSError:
             continue
-        if stat.S_ISREG(info.st_mode) and info.st_size == file.size:
+        if stat.S_ISREG(info.st_mode) and info.st_size == file.size and (path != partial or info.st_nlink == 1):
             return True
     return False
 
