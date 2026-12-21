@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { initialThread, threadLink } from '../../src/lib/discussion-links.ts';
+import { initialThread, prepareReply, threadLink } from '../../src/lib/discussion-links.ts';
 import { hubPage, readHubSelection } from '../../src/lib/hub.ts';
 import { settingsPage } from '../../src/lib/model-fit.ts';
 
@@ -37,4 +37,24 @@ test('keep the original link for unsigned pages, unknown targets and the request
   assert.equal(threadLink(signed), undefined);
   assert.equal(threadLink(signed, second), undefined);
   assert.equal(threadLink(signed, { ...first, postCid: 'incomplete' }), undefined);
+});
+
+test('public questions bind a verified report and author and count their citation in the byte limit', () => {
+  const reference = { author: first.community, cid: second.postCid };
+  const question = '  How many GPU layers? ';
+  const citation = '@' + reference.author + ' about your run ' + reference.cid;
+  for (const rows of [[], [{ cid: reference.cid }], [{ ...reference, author: 'another' }], [{ ...reference, cid: first.postCid }]]) {
+    const draft = prepareReply(question, reference, rows);
+    assert.equal(draft.citation, citation);
+    assert.equal(draft.confirmed, false);
+    assert.equal(draft.content, '');
+  }
+  const send = (text: string) => prepareReply(text, reference, [reference]);
+  assert.equal(send(question).content, citation + '\n\nHow many GPU layers?');
+  assert.match(send('  ').error, /Write a question/);
+  const full = 'a'.repeat(4096 - citation.length - 2);
+  assert.equal(send(full).error, '');
+  assert.match(send(full.slice(1) + 'é').error, /4,096/);
+  assert.equal(prepareReply(question).content, question.trim());
+  assert.equal(prepareReply('   ').content, '');
 });

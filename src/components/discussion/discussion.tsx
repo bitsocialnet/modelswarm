@@ -1,5 +1,5 @@
 import type { SharedThread } from '../../lib/hub';
-import { initialThread } from '../../lib/discussion-links';
+import { initialThread, prepareReply, type ReportReference } from '../../lib/discussion-links';
 import { Copy } from '../run-setup/run-setup';
 import { SectionLink } from '../section-head/section-head';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -120,7 +120,11 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
   // address means the check confirmed that Publish can create a fresh local key.
   const [identity, setIdentity] = useState<string | null>(null);
   const [privateKey, setPrivateKey] = useState('');
-  const [text, setText] = useState('');
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [question, setQuestion] = useState<ReportReference>();
+  const draftKey = question?.cid ?? 'reply';
+  const text = drafts[draftKey] ?? '';
+  const setText = (value: string) => setDrafts((previous) => ({ ...previous, [draftKey]: value }));
   const [mode, setMode] = useState<ComposerMode>(null);
   const sharedGateway = isSharedGatewayPath(window.location.pathname);
   const storageKey = `modelswarm.run.v0.${reportFile.sha256}`;
@@ -168,6 +172,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     setError('');
     setPrivateKey('');
     setReportDraft(runReportDraft(report));
+    setQuestion(undefined);
     setMode('report');
     setStatus('Review these local measurements before sharing. Nothing has been published.');
   });
@@ -206,9 +211,10 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     };
   }, []);
 
-  function changeMode(value: ComposerMode) {
+  function changeMode(value: ComposerMode, report?: ReportReference) {
     setPrivateKey('');
-    setIdentity(null);
+    if (mode !== value) setIdentity(null);
+    setQuestion(report);
     setMode(value);
     setError('');
   }
@@ -236,7 +242,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     const wasPosting = publication.current === 'attempted';
     clearSession();
     setEndpoint('');
-    if (mode === 'reply') setMode(null);
+    if (mode === 'reply') changeMode(null);
     setStatus(
       wasPosting
         ? 'Disconnected. A reply already sent may still be published. Reconnect and refresh before trying again.'
@@ -394,17 +400,15 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!text.trim()) {
-      setError('Write a reply before publishing.');
+    if (reply.error) {
+      setError(reply.error);
       replyInput.current?.focus();
       return;
     }
-    if (new TextEncoder().encode(text.trim()).length > 4096) {
-      setError('Your reply exceeds 4,096 UTF-8 bytes. Shorten it before publishing.');
-      replyInput.current?.focus();
-      return;
+    if (await publishContent(reply.content, 'reply')) {
+      setText('');
+      setQuestion(undefined);
     }
-    if (await publishContent(text.trim(), 'reply')) setText('');
   }
 
   function deleteRun() {
@@ -521,7 +525,9 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
 
   const { rows, comments } = splitThread(live, selected, releaseCid, reportFile);
   if (saved) rows.push({ key: 'saved-run', report: saved, source: sharedGateway ? 'Private, in memory' : 'Private, on this device', origin: 'private' });
+  const reply = prepareReply(text, question, live ? rows : []);
   const composer = {
+    question: question && { citation: reply.citation, confirmed: reply.confirmed, online, checkPeers: allowPublic && !endpoint },
     identity,
     privateKey,
     text,
@@ -607,6 +613,18 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
             addExpanded={mode === 'report'}
             addDisabled={canPost ? busy : phase === 'identity'}
             onAdd={() => changeMode(mode === 'report' ? null : 'report')}
+            onAsk={
+              busy
+                ? undefined
+                : (report) => {
+                    changeMode('reply', report);
+                    requestAnimationFrame(() => {
+                      const field = replyInput.current;
+                      field?.focus({ preventScroll: true });
+                      field?.form?.scrollIntoView({ behavior: 'instant', block: 'center' });
+                    });
+                  }
+            }
           >
             {mode === 'report' && (
               <div className={styles.reportForm}>
@@ -671,6 +689,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
               connected={connected}
               phase={phase}
               onSourceChange={(value) => {
+                if (mode === 'reply') changeMode(null);
                 setSource(value);
                 onThreadChange?.(value === 'custom' ? undefined : snapshots?.[Number(value)]);
                 setLive(null);

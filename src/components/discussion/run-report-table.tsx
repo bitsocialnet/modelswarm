@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ReportExchange } from './report-exchange';
+import type { ReportReference } from '../../lib/discussion-links';
 import { useDesktopBusy } from '../../lib/desktop';
 import { settingsPage } from '../../lib/model-fit';
 import { describeProfile, matchesRunReport, type RunReportFile, type RunReportInput } from '../../lib/run-report';
@@ -25,6 +26,7 @@ type TableProps = {
   addExpanded: boolean;
   addDisabled: boolean;
   onAdd: () => void;
+  onAsk?: (report: ReportReference) => void;
   /** The report form, shown inside the block under the table. */
   children?: ReactNode;
 };
@@ -58,7 +60,7 @@ function rate(value: number | undefined) {
   return value === undefined ? '—' : `${number.format(value)} tok/s`;
 }
 
-export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpanded, addDisabled, onAdd, children }: TableProps) {
+export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpanded, addDisabled, onAdd, onAsk, children }: TableProps) {
   const desktopBusy = useDesktopBusy();
   const [query, setQuery] = useState('');
   const [maxPeak, setMaxPeak] = useState('');
@@ -250,6 +252,13 @@ export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpa
                         <div className={styles.details}>
                           <p>{report.note ?? 'No notes.'}</p>
                           {profile && <p>{describeProfile(profile)}</p>}
+                          {author && cid && (
+                            <p>
+                              <button type='button' className='button button-small' disabled={!onAsk} onClick={() => onAsk?.({ author, cid })}>
+                                Ask author
+                              </button>
+                            </p>
+                          )}
                           {setup &&
                             (desktopBusy ? (
                               <p>Finish the current run to use these settings.</p>
