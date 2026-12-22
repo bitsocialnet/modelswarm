@@ -1,4 +1,5 @@
-// Explicit public, read-only check. A fresh profile has no account or keys.
+// Public, read-only check. A fresh profile has no account or keys. Live posts start off here, so the test can
+// tell the bundled copy from the network.
 import { _electron as electron } from 'playwright-core';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -23,11 +24,15 @@ try {
       blocked.add(host ?? 'non-network resource');
     }
   });
-  await page.getByRole('link', { name: 'Try Qwen' }).click();
-  const area = page.getByRole('region', { name: 'Run reports' });
+  await page.evaluate(() => {
+    localStorage.setItem('modelswarm.social.v1', JSON.stringify({ live: false }));
+    location.hash = '#/release';
+    location.reload();
+  });
+  const area = page.getByRole('region', { name: 'Conversation' });
   const check = area.getByRole('button', { name: 'Check live replies', exact: true });
   await check.waitFor();
-  assert.ok(await area.getByRole('button', { name: 'Report a run', exact: true }).isVisible());
+  assert.ok(await area.getByRole('button', { name: 'Share your run', exact: true }).isVisible());
   assert.deepEqual(
     await page.evaluate(() =>
       performance
@@ -50,7 +55,7 @@ try {
   );
   if (status.some((text) => text.startsWith('Signatures checked.'))) {
     assert.ok(await area.getByRole('button', { name: 'Refresh' }).isVisible());
-    assert.ok(await area.getByRole('button', { name: 'Reply', exact: true }).isVisible());
+    assert.ok(await area.getByRole('button', { name: 'Write a reply', exact: true }).isVisible());
   }
 } finally {
   await client?.close();

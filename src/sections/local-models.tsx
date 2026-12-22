@@ -42,7 +42,7 @@ export default function LocalModels() {
   );
   if (available === undefined || (!files.size && available && !pins.length)) return null;
   return (
-    <section aria-labelledby='local-title' className={'wrap ' + styles.library}>
+    <section aria-labelledby='local-title' className={styles.library}>
       <div className={styles.header}>
         <h2 id='local-title'>On this Mac</h2>
         {files.size > 0 && <p>File sizes match. ModelSwarm verifies each file before running it.</p>}
