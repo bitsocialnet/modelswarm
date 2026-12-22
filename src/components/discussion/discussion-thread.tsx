@@ -123,7 +123,7 @@ export function DiscussionReplies({ posts, publisher, you, onAsk }: RepliesProps
               </>
             }
           >
-            {report ? <RunCard report={report} /> : <p className={postStyles.text}>{text}</p>}
+            {report ? <RunCard report={report} sameFile /> : <p className={postStyles.text}>{text}</p>}
           </Post>
         </li>
       ))}

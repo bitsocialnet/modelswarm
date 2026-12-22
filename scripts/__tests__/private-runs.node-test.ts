@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bundledModels } from '../../src/lib/bundled-hub.ts';
+import { bundledModels, reportedFile } from '../../src/lib/bundled-hub.ts';
 import { groupRuns, importRuns, savedRuns } from '../../src/lib/private-runs.ts';
 import { encodeRunReport, parseRunReport, reportFileFor, reportStorageKey, type RunReportInput } from '../../src/lib/run-report.ts';
 
@@ -9,6 +9,13 @@ const first = reportFileFor(files[0]);
 const other = reportFileFor(files[1]);
 const profile = { workload: 'inventory-v1', sample_match: true, gpu_layers: 'auto', cache_type: 'q8_0', temperature: 0, max_tokens: 128, reasoning: 'off' } as const;
 const run: RunReportInput = { hardware: 'Test laptop', runtime: 'llama.cpp fixture', verdict: 'works', context_tokens: 8192, profile };
+test('a report names a listed file only when all three identifiers match it', () => {
+  assert.equal(reportedFile(first)?.file.sha256, first.sha256);
+  assert.equal(reportedFile({ ...first, pieces_root: other.pieces_root }), undefined);
+  assert.equal(reportedFile({ ...first, quantization: 'Q1_K' }), undefined);
+  assert.equal(reportedFile({ ...first, sha256: 'f'.repeat(64) }), undefined);
+});
+
 const jsonFile = (text: string) => ({ size: Buffer.byteLength(text), text: async () => text });
 
 test('reads only known report keys on isolated origins and checks the storage key against both hashes', () => {

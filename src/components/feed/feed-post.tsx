@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { demoModel } from '../../data/demo-model';
 import release from '../../data/demo-release.json';
+import { savedHubs } from '../../data/hubs';
 import { formatBytes, formatLicense, modelPage, type Model } from '../../data/catalogue';
-import { bundledByHash } from '../../lib/bundled-hub';
+import { reportedFile } from '../../lib/bundled-hub';
 import { isDesktop } from '../../lib/desktop';
 import { hubPage } from '../../lib/hub';
 import { seeditThread, type FeedItem, type HubSnapshot } from '../../lib/hub-feed';
@@ -18,10 +19,12 @@ import styles from '../post/post.module.css';
 
 const bundled = (item: FeedItem) => item.thread.release?.cid === release.release_cid;
 const title = (item: FeedItem) => (bundled(item) ? demoModel.title : (item.thread.release?.name ?? item.thread.title ?? 'a post'));
-// ModelSwarm shows the whole thread of the release it bundles. Seedit cannot find ModelSwarm's own hub, so other
-// threads there open on its page here.
-const conversation = (item: FeedItem) =>
-  bundled(item) ? '#/release#discussion-title' : item.hub === defaultHub ? `#/hubs?hub=${item.hub}` : seeditThread(item.hub, item.thread.cid);
+// ModelSwarm shows the whole of the thread it bundles. Another hub can list the same release, with its own replies.
+// Seedit cannot find ModelSwarm's own hub, so other threads there open on its page here.
+function conversation({ hub, thread }: FeedItem) {
+  if (hub !== defaultHub) return seeditThread(hub, thread.cid);
+  return thread.cid === savedHubs[0].threads[0].cid ? '#/release#discussion-title' : `#/hubs?hub=${hub}`;
+}
 
 function ReleaseCard({ item }: { item: Extract<FeedItem, { kind: 'release' }> }) {
   if (!bundled(item))
@@ -84,12 +87,13 @@ export function FeedPost({ item, hub, you }: FeedPostProps) {
     action = 'signed a release';
     content = <ReleaseCard item={item} />;
   } else if (item.kind === 'run') {
-    const known = bundledByHash.get(item.file.sha256);
-    const page = known ? known.file.page + '#run-reports' : undefined;
-    const name = bundled(item) ? demoModel.title : (known?.name ?? item.file.path);
+    // The file decides the name, not the thread: anyone can reply to a release with a report about another file.
+    const listed = reportedFile(item.file);
+    const page = listed && listed.file.page + '#run-reports';
+    const name = listed ? (listed.file.page === demoModel.page ? demoModel.title : listed.name) : item.file.path;
     action = 'ran a model';
     content = (
-      <RunCard report={item.report}>
+      <RunCard report={item.report} sameFile={listed !== undefined}>
         <h3>
           {page ? <a href={page}>{name}</a> : name} <span className={styles.quiet}>{item.file.quantization}</span>
         </h3>

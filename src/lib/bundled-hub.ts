@@ -2,6 +2,7 @@ import profiles from '../../cli/src/modelswarm/delivery.json' with { type: 'json
 import { importedModelPage } from '../data/catalogue-links.ts';
 import catalogue from '../data/openface.json' with { type: 'json' };
 import { hubFile, hubPage, type HubFile, type HubSelection } from './hub.ts';
+import type { RunReportFile } from './run-report.ts';
 
 export type BundledFile = HubFile & { page: string; piecesRoot: string; curated: boolean };
 
@@ -25,6 +26,12 @@ export const bundledModels = repositories.map((model) => {
 });
 
 export const bundledByHash = new Map(bundledModels.flatMap(({ repo: name, files }) => files.map((file) => [file.sha256, { name, file }] as const)));
+
+// A report names its file by three identifiers. Text can hold any of them, so only a full match names a listed file.
+export function reportedFile({ sha256, pieces_root, quantization }: RunReportFile) {
+  const listed = bundledByHash.get(sha256);
+  return listed?.file.piecesRoot === pieces_root && listed.file.quantization === quantization ? listed : undefined;
+}
 
 export function bundledSnapshot({ repo, revision, path, file, release, thread }: HubSelection) {
   if (release || thread) return;
