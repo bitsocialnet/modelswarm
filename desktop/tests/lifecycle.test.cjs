@@ -267,17 +267,22 @@ test('Qwen and automatic sharing cannot start competing peer sessions outside th
     await until(() => current().phase === 'paused');
     assert.equal(current().sharing.error, undefined);
     assert.equal(current().sharing.blocked, undefined);
+    const paused = current().attempt;
     runner.dispatch(automatic);
     await until(() => current().sharing.phase === 'on');
+    assert.equal(current().attempt, paused);
     runner.dispatch(request);
+    assert.equal(current().attempt, paused + 1);
     assert.match(current().error, /Stop sharing/);
     assert.equal(current().phase, 'paused');
     writeFileSync(join(dir, 'next-scan'), '');
     await until(() => !current().sharing.activity.scanning);
     assert.match(current().error, /Stop sharing/);
+    assert.equal(current().attempt, paused + 1);
     runner.dispatch({ ...request, peers: false });
     assert.equal(current().error, undefined);
     await until(() => current().phase === 'ready');
+    assert.equal(current().attempt, paused + 2);
   }));
 
 test('the Qwen seed conflict survives cache updates and clears on a successful retry', () =>
