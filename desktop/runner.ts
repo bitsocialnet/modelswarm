@@ -331,7 +331,7 @@ export class Runner {
           if (this.state.seed !== 'stopping') this.change({ seed: 'on', uploaded: update.uploaded });
       }
     });
-    child.once('close', (code) => {
+    child.once('close', (code, signal) => {
       if (this.closing) return;
       if (operation === 'scan-cache' || operation === 'share-cache') {
         this.cacheWorker = undefined;
@@ -371,7 +371,11 @@ export class Runner {
       this.task = undefined;
       this.peerTransfer = false;
       if (this.state.phase === 'pausing') {
-        this.change({ phase: 'paused' });
+        // Pause can race the worker's final flushed line, even if SIGTERM
+        // interrupts its exit. Progress and the inference handoff aren't final.
+        const finished = operation === 'download' ? status === 'ready' : !!result;
+        if (finished && (code === 0 || code === 130 || signal === 'SIGTERM')) this.change({ phase: 'ready', result });
+        else this.change({ phase: 'paused' });
       } else if (code === 0 && result) {
         this.change({ phase: 'ready', result });
       } else if (code === 0 && status) {
