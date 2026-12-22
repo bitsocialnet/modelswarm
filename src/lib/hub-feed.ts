@@ -1,0 +1,97 @@
+import type { DiscussionReply, HubPost, HubRelease } from './discussion-client-protocol.ts';
+import { parseRunReport, type RunReportFile, type RunReportInput } from './run-report.ts';
+import type { Machine } from './social-state.ts';
+
+export type HubReply = DiscussionReply & { upvotes: number };
+export type HubThread = HubPost & { upvotes: number; replies: HubReply[] };
+export type HubSnapshot = {
+  address: string;
+  title?: string;
+  description?: string;
+  /** Plain text the hub's owner wrote, including why it turns a post away. */
+  rules: string[];
+  /** Whether readers can upvote, and whether they can start a thread. */
+  votes: boolean;
+  posts: boolean;
+  people?: { ever: number; week: number };
+  threads: HubThread[];
+  /** False when some posts were left out: too many, or they could not be checked. */
+  complete: boolean;
+};
+
+type Challenge = { exclude?: readonly Record<string, unknown>[] };
+
+// A hub publishes its challenges but not whether one can be passed, so count on a kind of post only when every
+// challenge lets everyone skip it. An exemption for moderators or for known accounts does not cover a new reader.
+export function accepts(challenges: readonly Challenge[], kind: 'post' | 'reply' | 'vote') {
+  return challenges.every(({ exclude }) =>
+    exclude?.some((rule) => {
+      const { publicationType: types, rateLimit: _limit, rateLimitChallengeSuccess: _scope, ...conditions } = rule;
+      if (Object.keys(conditions).length) return false;
+      return types === undefined || (types as Record<string, unknown>)[kind] === true;
+    }),
+  );
+}
+
+/** A hub with the replies it has not listed yet. */
+export function withReplies(hub: HubSnapshot, posted: readonly { thread: string; reply: DiscussionReply }[]): HubSnapshot {
+  if (!posted.length) return hub;
+  const threads = hub.threads.map((thread) => {
+    const missing = posted.filter((entry) => entry.thread === thread.cid && !thread.replies.some(({ cid }) => cid === entry.reply.cid));
+    return missing.length ? { ...thread, replies: [...missing.map(({ reply }) => ({ ...reply, upvotes: 0 })), ...thread.replies] } : thread;
+  });
+  return { ...hub, threads };
+}
+
+type Item = { id: string; hub: string; author: string; timestamp: number; upvotes: number; thread: HubThread };
+export type ReleaseItem = Item & { kind: 'release'; release: HubRelease };
+export type RunItem = Item & { kind: 'run'; file: RunReportFile; report: RunReportInput };
+export type QuestionItem = Item & { kind: 'question'; title?: string; text?: string };
+export type FeedItem = ReleaseItem | RunItem | QuestionItem;
+
+// Every signed post in the hubs a reader follows, newest first. A release belongs to the key that signed it,
+// not to whoever listed it in the hub.
+export function feedItems(hubs: readonly HubSnapshot[]): FeedItem[] {
+  const items: FeedItem[] = [];
+  for (const { address: hub, threads } of hubs) {
+    for (const thread of threads) {
+      const { cid, release, title, text, upvotes, author, timestamp } = thread;
+      if (release) items.push({ kind: 'release', id: cid, hub, author: release.publisher, timestamp: release.timestamp, upvotes, thread, release });
+      else items.push({ kind: 'question', id: cid, hub, author, timestamp, upvotes, thread, title, text });
+      for (const reply of thread.replies) {
+        const run = parseRunReport(reply.text);
+        const post = { id: reply.cid, hub, author: reply.author, timestamp: reply.timestamp, upvotes: reply.upvotes, thread };
+        items.push(run ? { ...post, ...run, kind: 'run' } : { ...post, kind: 'question', text: reply.text });
+      }
+    }
+  }
+  return items.sort((a, b) => b.timestamp - a.timestamp);
+}
+
+const backends: Partial<Record<string, Machine>> = { Metal: 'apple', CUDA: 'nvidia', ROCm: 'amd', CPU: 'cpu' };
+const names: Record<Machine, RegExp> = {
+  apple: /\bapple\b/i,
+  nvidia: /\b(?:nvidia|geforce|rtx|gtx)\b/i,
+  amd: /\b(?:radeon|instinct)\b|\brx ?\d{3,4}/i,
+  cpu: /\bv?cpus?\b/i,
+};
+
+// What did the work, not what the machine contains: a Mac that ran on its CPU is a CPU run.
+export function ranOn({ hardware, profile }: Pick<RunReportInput, 'hardware' | 'profile'>, machine: Machine) {
+  const backend = profile?.backend && backends[profile.backend];
+  if (backend) return backend === machine;
+  return names[machine].test(hardware) && (machine === 'cpu' || !names.cpu.test(hardware));
+}
+
+// Replies written to a reader: they cite the reader's key, or answer a thread or release the reader started.
+export function repliesTo(items: readonly FeedItem[], address: string) {
+  return items.filter(
+    (item) =>
+      item.author !== address &&
+      item.id !== item.thread.cid &&
+      (item.thread.author === address || item.thread.release?.publisher === address || (item.kind === 'question' && item.text?.startsWith(`@${address} `))),
+  );
+}
+
+export const seeditThread = (hub: string, cid: string) => `https://seedit.app/#/s/${hub}/comments/${cid}`;
+export const seeditHub = (hub: string) => `https://seedit.app/#/s/${hub}`;

@@ -2,6 +2,7 @@ import PKC from '@pkcprotocol/pkc-js';
 import { Buffer } from 'buffer';
 import { CID } from 'multiformats/cid';
 import { isSharedGatewayPath } from './discussion-origin';
+import { identityStorageKey } from './identity';
 import { readDiscussionReplies, type DiscussionSnapshot } from './discussion-snapshot';
 import {
   DiscussionError,
@@ -34,12 +35,11 @@ export type DiscussionClient = {
 type NativePKC = Awaited<ReturnType<typeof PKC>>;
 type NativeComment = Awaited<ReturnType<NativePKC['createComment']>>;
 type NativeSigner = Awaited<ReturnType<NativePKC['createSigner']>>;
-const identityStorageKey = 'modelswarm.discussion.identity.v1';
-const readTimeout = 45_000;
-const publishTimeout = 180_000;
-const noError = () => {};
+export const readTimeout = 45_000;
+export const publishTimeout = 180_000;
+export const noError = () => {};
 
-function checkSigningOrigin() {
+export function checkSigningOrigin() {
   if (isSharedGatewayPath(window.location.pathname)) {
     throw new DiscussionError('Signing keys are disabled on shared gateway paths. Open a trusted site or an isolated IPFS subdomain.');
   }
@@ -53,10 +53,10 @@ export function forgetSavedDiscussionIdentity(): void {
     throw new DiscussionError('Could not remove the saved browser identity.');
   }
 }
-const canceled = () => new DiscussionError('Discussion operation canceled.');
+export const canceled = () => new DiscussionError('Discussion operation canceled.');
 
 // Never expose a PKC error's message/details: they can include a signer, endpoint token or untrusted markup.
-function safeError(error: unknown, stage: 'discussion' | 'preflight' | 'publishing' = 'discussion'): Error {
+export function safeError(error: unknown, stage: 'discussion' | 'preflight' | 'publishing' = 'discussion'): Error {
   if (error instanceof DiscussionError) return error;
   const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
   const suffix = typeof code === 'string' && /^ERR_[A-Z0-9_]{1,100}$/.test(code) ? ` (${code})` : '';
@@ -88,7 +88,7 @@ function rpcUrl(value: string): string {
   return url.href;
 }
 
-function privateSeed(value: string): string {
+export function privateSeed(value: string): string {
   const key = value.trim().replace(/=$/, '');
   const decoded = Buffer.from(key, 'base64');
   if (!/^[A-Za-z0-9+/]{43}$/.test(key) || decoded.byteLength !== 32 || decoded.toString('base64').replace(/=+$/, '') !== key) {
@@ -98,7 +98,7 @@ function privateSeed(value: string): string {
 }
 
 // Race SDK calls with cancellation/deadlines, removing every app-owned listener when settled.
-function bounded<T>(work: Promise<T>, signal: AbortSignal, timeout: number, publishing = false): Promise<T> {
+export function bounded<T>(work: Promise<T>, signal: AbortSignal, timeout: number, publishing = false): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const cleanup = () => {
       clearTimeout(timer);
@@ -141,52 +141,27 @@ function denyDialMultiaddr(address: { toString(): string }) {
   return parts.includes('webtransport') && !path.startsWith('/ip4/159.195.210.230/udp/4402/quic-v1/webtransport/certhash/');
 }
 
-// Only the catalogue's public thread opts into direct peer discovery. A malformed or blank
-// custom RPC must fail locally and never leak its thread or credentials to public routers.
-export async function connectDiscussion(
-  endpoint: string | null,
-  target: DiscussionTarget,
-  onIdentityInvalidated?: () => void,
-  signal?: AbortSignal,
-): Promise<DiscussionClient> {
-  const network =
-    endpoint === null
-      ? {
-          libp2pJsClientsOptions: [{ key: 'libp2pjs', libp2pOptions: { connectionGater: { denyDialMultiaddr } } }],
-          httpRoutersOptions: ['https://delegated-ipfs.dev'],
-          ipfsGatewayUrls: [],
-        }
-      : { pkcRpcClientsOptions: [rpcUrl(endpoint)], httpRoutersOptions: [], ipfsGatewayUrls: [] };
-  return openClient(network, target, onIdentityInvalidated, signal);
-}
+type Network = Parameters<typeof PKC>[0];
+// Where Seedit, 5chan and other Bitsocial apps look for communities. ModelSwarm's own hub is listed on the public
+// IPFS router, so these are asked only for a hub the reader added. Keep both content security policies in step.
+export const bitsocialRouters = [
+  'https://peers.pleb.bot',
+  'https://routing.lol',
+  'https://peers.forumindex.com',
+  'https://peers.plebpubsub.xyz',
+  'https://routerofbitsocial.xyz',
+  'https://bsotracker.online',
+];
+export const peerNetwork = (routers: readonly string[] = []): Network => ({
+  libp2pJsClientsOptions: [{ key: 'libp2pjs', libp2pOptions: { connectionGater: { denyDialMultiaddr } } }],
+  httpRoutersOptions: ['https://delegated-ipfs.dev', ...routers],
+  ipfsGatewayUrls: [],
+});
+// A gateway can still serve signed records on networks where direct browser transports are blocked.
+export const gatewayNetwork = (): Network => ({ ipfsGatewayUrls: ['https://ipfs.filebase.io'], httpRoutersOptions: [] });
 
-// A gateway can still serve signed records on networks where direct browser transports
-// are blocked. Never expose the fallback as a publishing client or hand it a signing key.
-export async function readPublicGateway(target: DiscussionTarget, signal: AbortSignal): Promise<DiscussionSnapshot> {
-  const client = await openClient({ ipfsGatewayUrls: ['https://ipfs.filebase.io'], httpRoutersOptions: [] }, target, undefined, signal);
-  try {
-    return await client.load({ signal });
-  } finally {
-    await client.close();
-  }
-}
-
-async function openClient(
-  network: Parameters<typeof PKC>[0],
-  target: DiscussionTarget,
-  onIdentityInvalidated?: () => void,
-  signal?: AbortSignal,
-): Promise<DiscussionClient> {
-  validateTarget(target);
-  // Snapshot caller-owned selectors; a UI edit must never retarget a publish already in progress.
-  target = {
-    ...target,
-    // Older RPC nodes compare the default UnixFS CID as a string. Normalize equivalent selectors.
-    postCid: CID.parse(target.postCid).toV0().toString(),
-    releaseCid: CID.parse(target.releaseCid).toV0().toString(),
-  };
-  const lifetime = new AbortController();
-  if (signal?.aborted) throw canceled();
+export async function startPkc(network: Network, signal: AbortSignal): Promise<NativePKC> {
+  if (signal.aborted) throw canceled();
   const initializing = PKC({
     ...network,
     noData: true,
@@ -196,14 +171,102 @@ async function openClient(
     nameResolvers: [],
     resolveAuthorNames: false,
   });
-  let pkc: NativePKC;
   try {
-    pkc = await bounded(initializing, signal ?? lifetime.signal, readTimeout);
+    const pkc = await bounded(initializing, signal, readTimeout);
+    pkc.on('error', noError);
+    return pkc;
   } catch (error) {
     void initializing.then((late) => late.destroy()).catch(noError);
     throw safeError(error);
   }
-  pkc.on('error', noError);
+}
+
+// Closing is best effort. The SDK stops local state before its RPC unsubscribe or shutdown can stall.
+export const closing = (work: Promise<unknown>, limit: number) => Promise.race([work.catch(noError), new Promise((resolve) => setTimeout(resolve, limit))]);
+
+type Observed = {
+  updatedAt?: number;
+  on(name: 'update' | 'error', listener: (cause: unknown) => void): unknown;
+  removeListener(name: 'update' | 'error', listener: (cause: unknown) => void): unknown;
+  update(): Promise<unknown>;
+};
+// The first signed update of a post or a hub. Listeners are removed however the wait ends.
+export async function firstUpdate(observed: Observed, signal: AbortSignal): Promise<void> {
+  let cleanUpdate = noError;
+  try {
+    await bounded(
+      new Promise<void>((resolve, reject) => {
+        const clean = () => {
+          observed.removeListener('update', update);
+          observed.removeListener('error', error);
+          signal.removeEventListener('abort', abort);
+        };
+        const update = () => {
+          if (typeof observed.updatedAt === 'number') {
+            clean();
+            resolve();
+          }
+        };
+        const error = (cause: unknown) => {
+          clean();
+          reject(cause);
+        };
+        const abort = () => {
+          clean();
+          reject(canceled());
+        };
+        cleanUpdate = clean;
+        observed.on('update', update);
+        observed.on('error', error);
+        signal.addEventListener('abort', abort, { once: true });
+        Promise.resolve()
+          .then(() => {
+            if (signal.aborted) throw canceled();
+            return observed.update();
+          })
+          .catch(error);
+      }),
+      signal,
+      readTimeout,
+    );
+  } finally {
+    cleanUpdate();
+  }
+}
+
+// Only the catalogue's public thread opts into direct peer discovery. A malformed or blank
+// custom RPC must fail locally and never leak its thread or credentials to public routers.
+export async function connectDiscussion(
+  endpoint: string | null,
+  target: DiscussionTarget,
+  onIdentityInvalidated?: () => void,
+  signal?: AbortSignal,
+): Promise<DiscussionClient> {
+  const network = endpoint === null ? peerNetwork() : { pkcRpcClientsOptions: [rpcUrl(endpoint)], httpRoutersOptions: [], ipfsGatewayUrls: [] };
+  return openClient(network, target, onIdentityInvalidated, signal);
+}
+
+// Never expose the gateway as a publishing client or hand it a signing key.
+export async function readPublicGateway(target: DiscussionTarget, signal: AbortSignal): Promise<DiscussionSnapshot> {
+  const client = await openClient(gatewayNetwork(), target, undefined, signal);
+  try {
+    return await client.load({ signal });
+  } finally {
+    await client.close();
+  }
+}
+
+async function openClient(network: Network, target: DiscussionTarget, onIdentityInvalidated?: () => void, signal?: AbortSignal): Promise<DiscussionClient> {
+  validateTarget(target);
+  // Snapshot caller-owned selectors; a UI edit must never retarget a publish already in progress.
+  target = {
+    ...target,
+    // Older RPC nodes compare the default UnixFS CID as a string. Normalize equivalent selectors.
+    postCid: CID.parse(target.postCid).toV0().toString(),
+    releaseCid: CID.parse(target.releaseCid).toV0().toString(),
+  };
+  const lifetime = new AbortController();
+  const pkc = await startPkc(network, signal ?? lifetime.signal);
   const resources = new Set<NativeComment>();
   let signer: NativeSigner | undefined;
   let sending = false;
@@ -223,55 +286,15 @@ async function openClient(
     return comment;
   };
   const stop = async (comment: NativeComment) => {
-    // The SDK stops local state synchronously before its RPC unsubscribe can stall.
-    try {
-      await Promise.race([comment.stop(), new Promise((resolve) => setTimeout(resolve, 1500))]);
-    } catch {
-      /* Closing is best effort. */
-    }
+    await closing(comment.stop(), 1500);
     resources.delete(comment);
   };
   const loadThread = async (signal: AbortSignal) => {
     await verifyDiscussionThread(await fetchRecord(target.postCid, signal), target);
     if (signal.aborted) throw canceled();
     const observed = track(await pkc.createComment({ cid: target.postCid }));
-    let cleanUpdate = noError;
     try {
-      await bounded(
-        new Promise<void>((resolve, reject) => {
-          const clean = () => {
-            observed.removeListener('update', update);
-            observed.removeListener('error', error);
-            signal.removeEventListener('abort', abort);
-          };
-          const update = () => {
-            if (typeof observed.updatedAt === 'number') {
-              clean();
-              resolve();
-            }
-          };
-          const error = (cause: unknown) => {
-            clean();
-            reject(cause);
-          };
-          const abort = () => {
-            clean();
-            reject(canceled());
-          };
-          cleanUpdate = clean;
-          observed.on('update', update);
-          observed.on('error', error);
-          signal.addEventListener('abort', abort, { once: true });
-          Promise.resolve()
-            .then(() => {
-              if (signal.aborted) throw canceled();
-              return observed.update();
-            })
-            .catch(error);
-        }),
-        signal,
-        readTimeout,
-      );
+      await firstUpdate(observed, signal);
       if (observed.removed || observed.deleted || observed.pendingApproval) {
         throw new DiscussionError('This discussion is removed, deleted or awaiting moderator approval.');
       }
@@ -281,8 +304,6 @@ async function openClient(
     } catch (error) {
       await stop(observed);
       throw error;
-    } finally {
-      cleanUpdate();
     }
   };
   const invalidateSigner = () => {
@@ -514,7 +535,7 @@ async function openClient(
       window.removeEventListener('storage', onStorage);
       signer = undefined;
       await Promise.allSettled([...resources].map(stop));
-      await Promise.race([pkc.destroy().catch(noError), new Promise((resolve) => setTimeout(resolve, 3000))]);
+      await closing(pkc.destroy(), 3000);
     },
   };
   return client;

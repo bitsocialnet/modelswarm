@@ -21,7 +21,7 @@ async function openClient() {
     headers.set('Referrer-Policy', 'no-referrer');
     headers.set(
       'Content-Security-Policy',
-      "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://127.0.0.1:* ws://localhost:* https://ipfs.filebase.io https://delegated-ipfs.dev https://159.195.210.230:4402 https://huggingface.co",
+      "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://127.0.0.1:* ws://localhost:* https://ipfs.filebase.io https://delegated-ipfs.dev https://peers.pleb.bot https://routing.lol https://peers.forumindex.com https://peers.plebpubsub.xyz https://routerofbitsocial.xyz https://bsotracker.online https://159.195.210.230:4402 https://huggingface.co",
     );
     return new Response(response.body, { headers, status: response.status });
   });

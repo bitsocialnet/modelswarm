@@ -44,7 +44,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://127.0.0.1:* ws://localhost:* https://ipfs.filebase.io https://delegated-ipfs.dev https://159.195.210.230:4402 https://huggingface.co https://*.hf.co"
+          "value": "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://127.0.0.1:* ws://localhost:* https://ipfs.filebase.io https://delegated-ipfs.dev https://peers.pleb.bot https://routing.lol https://peers.forumindex.com https://peers.plebpubsub.xyz https://routerofbitsocial.xyz https://bsotracker.online https://159.195.210.230:4402 https://huggingface.co https://*.hf.co"
         }
       ]
     }
