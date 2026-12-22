@@ -218,7 +218,9 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
   }, [hash, visit]);
 
   // A public thread refreshes itself once, after the page has painted, unless the reader turned that off.
+  const [opened, setOpened] = useState(false);
   const checkNow = useEffectEvent(() => {
+    setOpened(true);
     if (!connected && !live && !busy && !endpoint) void connect();
   });
   const checksItself = allowPublic && checkOnOpen && canReadHubs;
@@ -679,7 +681,8 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
       </Bones>
     </section>
   );
-  const offerCheck = !online && allowPublic && !endpoint && !busy;
+  // Offering the check for the moment before it starts by itself would make the page jump.
+  const offerCheck = !online && allowPublic && !endpoint && !busy && (opened || !checksItself);
   const conversation = linked && (
     <div className={aside ? styles.lead : styles.talk}>
       <section className={styles.discussion} aria-labelledby='discussion-title'>
@@ -704,7 +707,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         ) : selected ? (
           <p>
             You’re reading a saved copy{selected.observedAt ? ` from ${selected.observedAt.slice(0, 10)}` : ''}.{' '}
-            {busy ? null : allowPublic ? 'Live replies may have changed.' : 'Choose a node in discussion settings to read new replies.'}
+            {busy || (checksItself && !opened) ? null : allowPublic ? 'Live replies may have changed.' : 'Choose a node in discussion settings to read new replies.'}
           </p>
         ) : thread && community === thread.community && postCid === thread.post ? (
           <p>Open discussion settings to verify the linked hub post and read its replies.</p>
