@@ -69,7 +69,9 @@ function SignedIn({ address }: { address: string }) {
     idle: hosted
       ? left
         ? `${left} ${left === 1 ? 'post is' : 'posts are'} not on your profile yet.`
-        : 'Your posts are on your profile.'
+        : profile.copied.length
+          ? 'Your posts are on your profile.'
+          : 'Your profile is ready. What you post is copied to it.'
       : missing
         ? 'You have no public profile yet.'
         : '',

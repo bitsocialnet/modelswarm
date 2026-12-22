@@ -80,7 +80,22 @@ test('a failed or closed sign-up leaves no session, and a bad password contacts 
   assert.deepEqual([seen.length, savedKey(), accountState().session], [0, null, undefined]);
   await assert.rejects(signUp({ ...form, solve: async () => 'pass' }), is('email_taken'));
   assert.deepEqual(seen[0].body!.antispam, { type: 'turnstile', token: 'pass' });
-  assert.equal(accountState().session, undefined);
+  assert.deepEqual([accountState().session, savedKey()], [undefined, null], 'A refused sign-up leaves no unused key behind');
+});
+
+test('a refused or unanswered sign-up never loses a key that may be in use', async (t) => {
+  const { storage } = browserStorage(t);
+  const replies = [
+    { body: { error: 'email_taken' }, status: 409 },
+    { body: {}, status: 502 },
+  ];
+  service(t, { signup: () => replies.shift()! });
+  storage.setItem(identityStorageKey, here);
+  await assert.rejects(signUp(form), is('email_taken'));
+  assert.equal(savedKey(), here);
+  storage.removeItem(identityStorageKey);
+  await assert.rejects(signUp(form), is('request_failed'));
+  assert.notEqual(savedKey(), null, 'The service may have opened the account before its answer was lost');
 });
 
 test('a service that emails a code gives no session until the code is entered with the same key', async (t) => {

@@ -30,22 +30,35 @@ function signedIn() {
   return session && key && addressForKey(key) === session.address ? { session, key } : undefined;
 }
 
+// You looks for a profile as soon as someone is logged in, so sign-up can ask to create one during that search.
+let wanted = false;
+
 /** Finds this account's profile, or creates it when asked, then copies the posts it lacks. */
 export async function setUpProfile(create: boolean): Promise<void> {
   const account = signedIn();
-  if (!account || sync.phase === 'finding' || sync.phase === 'creating') return;
+  if (!account) return;
+  if (create) wanted = true;
+  if (sync.phase === 'finding' || sync.phase === 'creating') return;
   const { session, key } = account;
   const { node, host } = session.service;
-  if (!node) return change({ phase: 'idle', missing: true, problem: `${host} does not run profiles.` });
-  change({ phase: create ? 'creating' : 'finding' });
+  if (!node) {
+    wanted = false;
+    return change({ phase: 'idle', missing: true, problem: `${host} does not run profiles.` });
+  }
   try {
-    const found = await hostProfile({
-      node,
-      token: session.token,
-      key,
-      signal: AbortSignal.timeout(240_000),
-      ...(create && { create: session.newKey ? 'new-key' : 'known-key' }),
-    });
+    let found: Awaited<ReturnType<typeof hostProfile>>;
+    do {
+      const creating = wanted;
+      wanted = false;
+      change({ phase: creating ? 'creating' : 'finding' });
+      found = await hostProfile({
+        node,
+        token: session.token,
+        key,
+        signal: AbortSignal.timeout(240_000),
+        ...(creating && { create: session.newKey ? 'new-key' : 'known-key' }),
+      });
+    } while (found === 'none' && wanted && accountState().session?.token === session.token);
     const now = accountState();
     // Someone logged out, or in as someone else, while the service answered.
     if (now.session?.token !== session.token) return change({ phase: 'idle' });
@@ -56,6 +69,8 @@ export async function setUpProfile(create: boolean): Promise<void> {
     updateAccountState({ session: { ...now.session, newKey: undefined }, profile: withCopied(now.profile, session.address, []) });
   } catch (cause) {
     return change({ phase: 'idle', problem: message(cause, 'Your profile could not be set up.') });
+  } finally {
+    wanted = false;
   }
   change({ phase: 'idle' });
   await copyOwnPosts();

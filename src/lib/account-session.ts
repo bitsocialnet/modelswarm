@@ -94,13 +94,17 @@ export async function signUp({ email: input, password, host, solve, signal }: Si
   const address = addressForKey(key);
   const waiting = accountState().pending;
   const pending: Pending = { service, email, address, ...(!before || (waiting?.address === address && waiting.newKey) ? { newKey: true } : {}) };
+  let authKey: string;
   try {
-    const { authKey } = await signUpOnForge({ service, email, password, accountPrivateKey: key, turnstileToken });
-    await open(pending, authKey, key);
+    ({ authKey } = await signUpOnForge({ service, email, password, accountPrivateKey: key, turnstileToken }));
   } catch (error) {
-    if (accountProblem(error) === 'email_unverified') updateAccountState({ pending });
+    const reason = accountProblem(error);
+    if (reason === 'email_unverified') updateAccountState({ pending });
+    // Refused, so nothing is bound to a key made for this attempt. Left here, it would stand in the way of a log-in.
+    else if (reason !== 'request_failed' && !before && savedKey() === key) localStorage.removeItem(identityStorageKey);
     throw error;
   }
+  await open(pending, authKey, key);
 }
 
 /** Finishes a sign-up with the code the service emailed. */
