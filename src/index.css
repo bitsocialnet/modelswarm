@@ -103,6 +103,23 @@ a:hover {
   border-radius: 2px;
 }
 
+/* One arrow for every dropdown, inset from the edge. The selector outranks component styles, whose
+   background shorthand would remove it. Without the overflow, WebKit lets a clipped choice widen the page. */
+@media (forced-colors: none) {
+  :root select:not([multiple]):not([size]) {
+    appearance: none;
+    padding-inline-end: 2rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+    background-position:
+      calc(100% - 1rem) center,
+      calc(100% - 0.7rem) center;
+    background-size: 0.32rem 0.32rem;
+    background-repeat: no-repeat;
+  }
+}
+
 code,
 pre {
   font-family: var(--font-mono);

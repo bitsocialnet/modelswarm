@@ -181,7 +181,7 @@
     padding: 1rem;
     border-radius: var(--radius);
   }
-  .table tbody tr :is(td, th) {
+  .table tbody tr > :nth-child(n) {
     border: none;
     padding: 0;
   }

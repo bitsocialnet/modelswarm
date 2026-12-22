@@ -45,14 +45,6 @@
   font-size: 0.875rem;
 }
 
-/* Native arrows sit inside the border, regardless of the text padding. */
-@media (forced-colors: none) {
-  .tools select {
-    border-inline-end: 0.75rem solid transparent;
-    padding-inline-end: 0.375rem;
-  }
-}
-
 /* The person comes first in a row, as in any post. */
 .who {
   white-space: normal !important;

@@ -54,25 +54,6 @@
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
-.setup select {
-  appearance: none;
-  /* WebKit lets a clipped choice widen the page otherwise. */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding-inline-end: 2rem;
-  background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
-  background-position:
-    calc(100% - 1rem) center,
-    calc(100% - 0.7rem) center;
-  background-size: 0.32rem 0.32rem;
-  background-repeat: no-repeat;
-}
-@media (forced-colors: active) {
-  .setup select {
-    appearance: auto;
-    background-image: none;
-  }
-}
 .setup input[type='number'] {
   width: 8rem;
 }
@@ -184,24 +165,6 @@
   .setup select,
   .setup input:not([type='checkbox']) {
     font-size: 1rem;
-  }
-  .controls select,
-  .variant select,
-  .setup select {
-    appearance: none;
-    padding-inline-end: 2rem;
-    background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
-    background-position:
-      calc(100% - 1rem) center,
-      calc(100% - 0.7rem) center;
-    background-size: 0.32rem 0.32rem;
-    background-repeat: no-repeat;
-  }
-  @media (forced-colors: active) {
-    .setup select {
-      appearance: auto;
-      background-image: none;
-    }
   }
   .setup input[type='number'] {
     width: 100%;
