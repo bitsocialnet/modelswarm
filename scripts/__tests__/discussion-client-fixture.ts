@@ -54,7 +54,8 @@ export async function makeDiscussionFixture() {
   return { release, thread, target };
 }
 
-export const signedReply = (content: string, target: DiscussionTarget) => record(reader, { content, parentCid: target.postCid, postCid: target.postCid }, 1);
+export const signedReply = (content: string, target: DiscussionTarget, fields: Record<string, unknown> = {}) =>
+  record(reader, { content, parentCid: target.postCid, postCid: target.postCid, ...fields }, 1);
 
 export function browserStorage(t: TestContext, pathname = '/') {
   const win = Object.assign(new EventTarget(), { location: { pathname } });

@@ -24,7 +24,7 @@ const maxReplies = 64;
 // The parts of an SDK page this reader uses. Counts are the hub's own claim; authors and text are checked here.
 type PageComment = {
   cid: string;
-  raw?: { comment?: unknown };
+  raw?: { comment?: { timestamp?: unknown } };
   removed?: boolean;
   deleted?: boolean;
   pendingApproval?: boolean;
@@ -36,6 +36,10 @@ type Page = { comments: readonly PageComment[]; nextCid?: string };
 const count = (value: unknown) => (typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0);
 const line = (value: unknown, limit: number) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, limit) : undefined);
 const newest = (pages: Partial<Record<string, Page>> | undefined) => pages?.new ?? pages?.hot ?? pages?.best ?? Object.values(pages ?? {})[0];
+
+const dated = ({ raw }: PageComment) => (typeof raw?.comment?.timestamp === 'number' ? raw.comment.timestamp : 0);
+const listed = (page: Page | undefined) =>
+  (page?.comments ?? []).filter((post) => !post.removed && !post.deleted && !post.pendingApproval).toSorted((a, b) => dated(b) - dated(a));
 
 // Reads several hubs over one connection and hands over each as it arrives. A hub that cannot be read is skipped.
 export async function readHubs(addresses: readonly string[], via: 'peers' | 'gateway', signal: AbortSignal, onHub: (hub: HubSnapshot) => void): Promise<void> {
@@ -53,58 +57,64 @@ async function readHub(pkc: Awaited<ReturnType<typeof startPkc>>, address: strin
   try {
     hub.on('error', noError);
     await firstUpdate(hub, signal);
+    const fetched = async (cid: string, limit: number) => (await bounded(pkc.fetchCid({ cid }), signal, limit)).content;
+    // An author picks the date. One in the future would stay on top of the feed and hide every later reply.
+    const latest = Date.now() / 1000 + 300;
+    const skipped: string[] = [];
     // The page repeats each record. Re-encoding it saves a request when the bytes still match the CID, and
     // the record is fetched when they do not. Either way the same signature check decides.
-    const checked = async <T>({ cid, raw }: PageComment, verify: (raw: string, cid: string) => Promise<T>): Promise<T | undefined> => {
+    const checked = async <T extends { timestamp: number; release?: { timestamp: number } }>(
+      { cid, raw }: PageComment,
+      verify: (raw: string, cid: string) => Promise<T>,
+    ): Promise<T | undefined> => {
       signal.throwIfAborted();
-      try {
-        return await verify(JSON.stringify(raw?.comment), cid);
-      } catch {
-        try {
-          return await verify((await pkc.fetchCid({ cid })).content, cid);
-        } catch {
-          return;
-        }
-      }
+      const post = await verify(JSON.stringify(raw?.comment), cid)
+        .catch(async () => verify(await fetched(cid, 10_000), cid))
+        .catch(noError);
+      if (post && post.timestamp <= latest && !(post.release && post.release.timestamp > latest)) return post;
+      skipped.push(cid);
     };
-    const visible = (post: PageComment) => !post.removed && !post.deleted && !post.pendingApproval;
     const threads: HubThread[] = [];
-    let page = newest(hub.posts.pages as Partial<Record<string, Page>>);
-    const first = hub.posts.pageCids.new ?? Object.values(hub.posts.pageCids)[0];
-    if (!page && first) page = (await hub.posts.getPage({ cid: first })) as Page;
+    // A hub carries its "hot" page, where votes choose the posts. Unless that is all of them, ask for the newest.
+    const pages = hub.posts.pages as Partial<Record<string, Page>>;
+    const carried = newest(pages);
+    const { pageCids } = hub.posts;
+    const wanted = carried ? (carried !== pages.new && carried.nextCid ? pageCids.new : undefined) : (pageCids.new ?? Object.values(pageCids)[0]);
+    const page = wanted
+      ? await bounded(hub.posts.getPage({ cid: wanted }) as Promise<Page>, signal, 10_000).catch((cause) => {
+          if (carried) return carried;
+          throw cause;
+        })
+      : carried;
     let complete = !page?.nextCid;
     let replyCount = 0;
-    for (const item of page?.comments ?? []) {
-      if (!visible(item)) continue;
+    for (const item of listed(page)) {
       if (threads.length >= maxThreads) {
-        complete = false;
-        break;
-      }
-      const post = await checked(item, (raw, cid) => verifyHubPost(raw, cid, address));
-      if (!post) {
-        complete = false;
+        skipped.push(item.cid);
         continue;
       }
+      const post = await checked(item, (raw, cid) => verifyHubPost(raw, cid, address));
+      if (!post) continue;
       const replies: HubThread['replies'] = [];
       const answers = newest(item.replies?.pages);
       if (answers?.nextCid) complete = false;
       const target = { community: address, postCid: post.cid, releaseCid: post.cid, publisher: address };
-      for (const answer of answers?.comments ?? []) {
-        if (!visible(answer)) continue;
-        if (++replyCount > maxReplies) {
-          complete = false;
-          break;
+      for (const answer of listed(answers)) {
+        if (replyCount >= maxReplies) {
+          skipped.push(answer.cid);
+          continue;
         }
         const reply = await checked(answer, (raw, cid) => verifyDiscussionReply(raw, cid, target));
-        if (reply) replies.push({ ...reply, upvotes: count(answer.upvoteCount) });
-        else complete = false;
+        if (!reply) continue;
+        replyCount++;
+        replies.push({ ...reply, upvotes: count(answer.upvoteCount) });
       }
       threads.push({ ...post, upvotes: count(item.upvoteCount), replies });
     }
     let people: HubSnapshot['people'];
     if (hub.statsCid)
       try {
-        const stats = JSON.parse((await pkc.fetchCid({ cid: hub.statsCid })).content);
+        const stats = JSON.parse(await fetched(hub.statsCid, 3000));
         people = { ever: count(stats.allActiveUserCount), week: count(stats.weekActiveUserCount) };
       } catch {
         // Activity is a detail. The posts do not depend on it.
@@ -120,6 +130,7 @@ async function readHub(pkc: Awaited<ReturnType<typeof startPkc>>, address: strin
       people,
       threads,
       complete,
+      skipped,
     };
   } finally {
     await closing(hub.stop(), 1500);

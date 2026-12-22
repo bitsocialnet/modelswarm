@@ -15,8 +15,10 @@ export type HubSnapshot = {
   posts: boolean;
   people?: { ever: number; week: number };
   threads: HubThread[];
-  /** False when some posts were left out: too many, or they could not be checked. */
+  /** False when the hub has more pages than were read. */
   complete: boolean;
+  /** Posts the hub lists that are not here: past the limit, or impossible to check. */
+  skipped: string[];
 };
 
 type Challenge = { exclude?: readonly Record<string, unknown>[] };
@@ -31,6 +33,19 @@ export function accepts(challenges: readonly Challenge[], kind: 'post' | 'reply'
       return types === undefined || (types as Record<string, unknown>)[kind] === true;
     }),
   );
+}
+
+/** A hub with the saved copies of posts it still lists but that could not be read this time. */
+export function withSaved(hub: HubSnapshot, saved: HubSnapshot | undefined): HubSnapshot {
+  if (!saved || !hub.skipped.length) return hub;
+  const lost = new Set(hub.skipped);
+  const restore = <T extends { cid: string }>(posts: readonly T[]) => posts.filter(({ cid }) => lost.delete(cid));
+  const threads = hub.threads.map((thread) => {
+    const replies = restore(saved.threads.find(({ cid }) => cid === thread.cid)?.replies ?? []);
+    return replies.length ? { ...thread, replies: [...thread.replies, ...replies] } : thread;
+  });
+  threads.push(...restore(saved.threads));
+  return { ...hub, threads, skipped: [...lost] };
 }
 
 /** A hub with the replies it has not listed yet. */

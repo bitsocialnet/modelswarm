@@ -15,6 +15,7 @@ export const savedHubs: HubSnapshot[] = [
     votes: false,
     posts: false,
     complete: true,
+    skipped: [],
     threads: [
       {
         cid: thread.postCid,

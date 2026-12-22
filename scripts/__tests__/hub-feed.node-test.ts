@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { savedHubs } from '../../src/data/hubs.ts';
-import { accepts, feedItems, ranOn, repliesTo, withReplies, type HubSnapshot } from '../../src/lib/hub-feed.ts';
+import { accepts, feedItems, ranOn, repliesTo, withReplies, withSaved, type HubSnapshot } from '../../src/lib/hub-feed.ts';
 
 const author = '12D3KooWAnQ5KXPm4KsJznawGTHHSoB2p8rUb1wGR8N3uQa8jyHG';
 const you = '12D3KooWPScxBcVT3CadVmLrbCKnWg3Ciputo9MYWAz2dU9BEvmJ';
@@ -53,6 +53,18 @@ test('replies to a reader are the ones that cite their key or answer their threa
     repliesTo(feedItems([asked]), you).map(({ id }) => id),
     ['a', 'd'],
   );
+});
+
+test('saved copies stand in only for posts the hub still lists', () => {
+  const [thread] = saved.threads;
+  const [lost, removed] = thread.replies;
+  const cids = (hub: HubSnapshot) => hub.threads.map(({ cid, replies }) => [cid, replies.map((reply) => reply.cid)]);
+  const read = { ...saved, threads: [{ ...thread, replies: [] }], skipped: [lost.cid, 'never saved'] };
+  const merged = withSaved(read, saved);
+  assert.deepEqual([cids(merged), merged.skipped], [[[thread.cid, [lost.cid]]], ['never saved']]);
+  assert.ok(!cids(merged).flat(2).includes(removed.cid));
+  assert.deepEqual(cids(withSaved({ ...saved, threads: [], skipped: [thread.cid] }, saved)), cids(saved));
+  assert.equal(withSaved(read, undefined), read);
 });
 
 test('a reply sent from this page stays in the feed until the hub lists it, then shows once', () => {
