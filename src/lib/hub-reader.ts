@@ -3,6 +3,7 @@ import { savedHubs } from '../data/hubs';
 import type { DiscussionReply } from './discussion-client-protocol';
 import { feedItems, repliesTo, withReplies, withSaved, type HubSnapshot, type Vote } from './hub-feed';
 import { identityStorageKey, savedAddress } from './identity';
+import { defaultHub } from './social-state';
 import { socialState, useSocialState, watchSocialState } from './social-store';
 
 type Reading = {
@@ -78,7 +79,8 @@ export async function checkHubs(): Promise<void> {
   try {
     const { readHubs } = await import('./hub-client');
     // Peers first. A gateway reads the rest on networks where browsers cannot reach peers directly.
-    await readHubs([...missing], 'peers', within(hubs.length > 1 ? 40_000 : 20_000), found).catch(() => {});
+    // Hubs a reader added are found through more routers, which can take half a minute.
+    await readHubs([...missing], 'peers', within(hubs.some((address) => address !== defaultHub) ? 40_000 : 20_000), found).catch(() => {});
     if (missing.size && !signal.aborted) await readHubs([...missing], 'gateway', within(15_000), found).catch(() => {});
   } catch {
     // The reader's code could not load. The saved posts stay.
