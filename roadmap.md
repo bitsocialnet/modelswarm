@@ -50,6 +50,7 @@ Use the [30-day product plan](docs/pmf-plan.md) to decide what earns another mon
 
 - [ ] Extend the desktop transfer queue, per-file limits and disk management. Measure real availability from a second network and the age of seeder counts before expanding automatic preservation. Test native clients on Linux and Windows before claiming support.
 - [ ] Test hosted profile provisioning separately from portable signing. Keep Forge RPC an optional default for hosted workflows, allow another compatible provider or self-hosting, and test migration with the publisher's key. Add signed sponsor links with the stable release format.
+- [ ] Ask people to sign up before their first post, once a public account service can host their profile. Copy their posts to that profile, keep the key they already use, and let anyone with their own key or node post without signing up. Reading, downloading and private reports never need an account.
 - [ ] Suggest hubs to follow. Readers can already add one by address and read it live, with the saved copy as a fallback. Use indexers only for search. Test a mirror hub that indexes existing files, attributes the upstream repository, and reconciles signed records with matching file hashes.
 - [ ] Test the installed wheel on native Windows and Linux with representative GPU drivers and real installed runtimes. Verify the upgrade path before publishing a package. Track SDK compatibility separately from support for each app.
 
