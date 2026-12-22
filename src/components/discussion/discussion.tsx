@@ -231,11 +231,19 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
   }, [checksItself]);
   // Turning live posts off also leaves the public peers. A node the reader chose, and a post on its way, stay.
   const leavePeers = useEffectEvent(() => {
-    if (socialState().live || endpoint || sending || (!connected && !busy)) return;
+    if (endpoint || sending || (!connected && !busy)) return;
     clearSession();
     setStatus('Disconnected. You’re reading the saved copy.');
   });
-  useEffect(() => watchSocialState(() => leavePeers()), []);
+  // Following someone, here or in another tab, is not turning them off: a typed key and a manual connection stay.
+  useEffect(() => {
+    let was = socialState().live;
+    return watchSocialState(() => {
+      const now = socialState().live;
+      if (was && !now) leavePeers();
+      was = now;
+    });
+  }, []);
 
   useEffect(() => {
     const review = (event: Event) => reviewRun(event);
