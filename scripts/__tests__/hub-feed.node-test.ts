@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { savedHubs } from '../../src/data/hubs.ts';
-import { accepts, feedItems, ranOn, repliesTo, withReplies, withSaved, type HubSnapshot } from '../../src/lib/hub-feed.ts';
+import { accepts, feedItems, ranOn, repliesTo, upvotesAfter, withReplies, withSaved, type HubSnapshot } from '../../src/lib/hub-feed.ts';
 
 const author = '12D3KooWAnQ5KXPm4KsJznawGTHHSoB2p8rUb1wGR8N3uQa8jyHG';
 const you = '12D3KooWPScxBcVT3CadVmLrbCKnWg3Ciputo9MYWAz2dU9BEvmJ';
@@ -65,6 +65,16 @@ test('saved copies stand in only for posts the hub still lists', () => {
   assert.ok(!cids(merged).flat(2).includes(removed.cid));
   assert.deepEqual(cids(withSaved({ ...saved, threads: [], skipped: [thread.cid] }, saved)), cids(saved));
   assert.equal(withSaved(read, undefined), read);
+});
+
+test('a vote is counted once, whether or not the hub has counted it yet', () => {
+  const vote = { on: true, before: 3, after: 4 };
+  assert.deepEqual(
+    [3, 4, 6].map((listed) => upvotesAfter(listed, vote)),
+    [4, 4, 6],
+  );
+  assert.equal(upvotesAfter(4, { on: false, before: 4, after: 3 }), 3);
+  assert.equal(upvotesAfter(2, undefined), 2);
 });
 
 test('a reply sent from this page stays in the feed until the hub lists it, then shows once', () => {

@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { savedHubs } from '../data/hubs';
 import type { DiscussionReply } from './discussion-client-protocol';
-import { feedItems, repliesTo, withReplies, withSaved, type HubSnapshot } from './hub-feed';
+import { feedItems, repliesTo, withReplies, withSaved, type HubSnapshot, type Vote } from './hub-feed';
 import { identityStorageKey, savedAddress } from './identity';
 import { socialState, useSocialState, watchSocialState } from './social-store';
 
@@ -15,11 +15,13 @@ type Reading = {
   checkedAt?: number;
   /** Replies published from this page. A hub takes a while to list them, so they are added to what it returns. */
   posted: { thread: string; reply: DiscussionReply }[];
+  /** Votes sent from this page, by post. Hubs publish only totals. */
+  votes: Record<string, Vote>;
   /** The public key saved in this browser, if there is one. */
   address?: string;
 };
 
-let reading: Reading = { phase: 'saved', live: {}, readAt: {}, startedAt: 0, posted: [] };
+let reading: Reading = { phase: 'saved', live: {}, readAt: {}, startedAt: 0, posted: [], votes: {} };
 const listeners = new Set<() => void>();
 function change(next: Partial<Reading>) {
   reading = { ...reading, ...next };
@@ -43,6 +45,12 @@ window.addEventListener('storage', ({ key }) => {
 
 export function addReply(thread: string, reply: DiscussionReply) {
   change({ posted: [...reading.posted, { thread, reply }] });
+  void refreshAddress();
+}
+
+export const useVote = (cid: string): Vote | undefined => useReading().votes[cid];
+export function addVote(cid: string, vote: Vote) {
+  change({ votes: { ...reading.votes, [cid]: vote } });
   void refreshAddress();
 }
 
@@ -102,22 +110,24 @@ export function useLiveCheck() {
 /** The hubs a reader follows, live where they have been read and saved otherwise. */
 export function useHubs() {
   const { hubs: followed } = useSocialState();
-  const { live, posted, readAt, startedAt, ...state } = useReading();
+  const { live, posted, readAt, startedAt, phase, checkedAt, address } = useReading();
   useEffect(() => void refreshAddress(), []);
-  const read = (address: string) => {
-    const saved = savedHubs.find((hub) => hub.address === address);
-    const hub = Object.hasOwn(live, address) ? withSaved(live[address], saved) : saved;
+  const read = (from: string) => {
+    const saved = savedHubs.find((hub) => hub.address === from);
+    const hub = Object.hasOwn(live, from) ? withSaved(live[from], saved) : saved;
     return hub && withReplies(hub, posted);
   };
-  const times = followed.flatMap((address) => readAt[address] ?? []);
+  const times = followed.flatMap((hub) => readAt[hub] ?? []);
   return {
-    ...state,
+    phase,
+    checkedAt,
+    address,
     followed,
     /** How many followed hubs the latest check read, and when one was last read at all. */
     reached: times.filter((time) => time >= startedAt).length,
     readAt: times.length ? Math.max(...times) : undefined,
     read,
-    hubs: followed.flatMap((address) => read(address) ?? []),
+    hubs: followed.flatMap((hub) => read(hub) ?? []),
   };
 }
 

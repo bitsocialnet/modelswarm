@@ -162,7 +162,7 @@ export async function sendVote(hub: string, cid: string, vote: 0 | 1, signal: Ab
       }),
       signal,
       publishTimeout,
-      true,
+      'The hub has not answered. The vote may still count, so check again before you repeat it.',
     ).finally(() => closing(publication.stop(), 1500));
   } catch (error) {
     if (error instanceof DiscussionError) throw error;

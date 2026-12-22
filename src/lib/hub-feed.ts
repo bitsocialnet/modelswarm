@@ -58,6 +58,11 @@ export function withReplies(hub: HubSnapshot, posted: readonly { thread: string;
   return { ...hub, threads };
 }
 
+/** What this reader did to a post, with the hub's total before it and the total to show meanwhile. */
+export type Vote = { on: boolean; before: number; after: number };
+/** The total after a vote. Once the hub publishes a different one, that one counts. */
+export const upvotesAfter = (listed: number, vote: Vote | undefined) => (vote && vote.before === listed ? vote.after : listed);
+
 type Item = { id: string; hub: string; author: string; timestamp: number; upvotes: number; thread: HubThread };
 export type ReleaseItem = Item & { kind: 'release'; release: HubRelease };
 export type RunItem = Item & { kind: 'run'; file: RunReportFile; report: RunReportInput };

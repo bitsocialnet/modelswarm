@@ -97,8 +97,9 @@ export function privateSeed(value: string): string {
   return key;
 }
 
+const replyLate = 'Reply timed out. It may have reached the community. Refresh before retrying.';
 // Race SDK calls with cancellation/deadlines, removing every app-owned listener when settled.
-export function bounded<T>(work: Promise<T>, signal: AbortSignal, timeout: number, publishing = false): Promise<T> {
+export function bounded<T>(work: Promise<T>, signal: AbortSignal, timeout: number, late = 'Discussion timed out. Check the RPC endpoint and retry.'): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const cleanup = () => {
       clearTimeout(timer);
@@ -110,11 +111,7 @@ export function bounded<T>(work: Promise<T>, signal: AbortSignal, timeout: numbe
     };
     const timer = setTimeout(() => {
       cleanup();
-      reject(
-        new DiscussionError(
-          publishing ? 'Reply timed out. It may have reached the community. Refresh before retrying.' : 'Discussion timed out. Check the RPC endpoint and retry.',
-        ),
-      );
+      reject(new DiscussionError(late));
     }, timeout);
     signal.addEventListener('abort', abort, { once: true });
     if (signal.aborted) abort();
@@ -481,7 +478,7 @@ async function openClient(network: Network, target: DiscussionTarget, onIdentity
               Promise.resolve().then(() => options.onChallenge!({ prompts: entries.map(([, item]) => item.challenge) })),
               signal,
               publishTimeout,
-              true,
+              replyLate,
             )
               .then(async (answers) => {
                 if (signal.aborted) throw canceled();
@@ -506,7 +503,7 @@ async function openClient(network: Network, target: DiscussionTarget, onIdentity
             })
             .catch(error);
         });
-        await bounded(receipt, signal, publishTimeout, true);
+        await bounded(receipt, signal, publishTimeout, replyLate);
         const cid = comment.cid!;
         const raw = await fetchRecord(cid, signal);
         reply = await verifyDiscussionReply(raw, cid, target);
