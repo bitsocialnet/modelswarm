@@ -3,16 +3,10 @@
   display: block;
 }
 
-.ground {
-  fill: var(--bg);
-  stroke: var(--rule-strong);
-  stroke-width: 1;
-}
-
-.on {
-  fill: var(--dim);
-}
-
-.off {
-  fill: var(--rule);
+/* Nobody signed: the same mark with nothing in it. The stroke keeps its width at every size. */
+.unsigned {
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
 }
