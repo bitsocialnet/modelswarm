@@ -7,6 +7,9 @@ import styles from './discussion.module.css';
 
 export type DiscussionChallengeForm = { prompts: string[]; answers: string[] };
 export type ComposerMode = 'reply' | 'report' | null;
+const newKeyText = import.meta.env.VITE_ACCOUNT_SERVICE
+  ? 'You sign up when you publish. Your draft is kept meanwhile.'
+  : 'No account needed. Publishing creates a signing key on this device.';
 type ComposerProps = {
   /** The report form sits under the run reports table; replies sit in the conversation. */
   scope: 'report' | 'reply';
@@ -88,7 +91,7 @@ export function DiscussionComposer({
               Signing as <code className={styles.identity}>{identity}</code>
             </>
           ) : (
-            'No account needed. Publishing creates a signing key on this device.'
+            newKeyText
           )}
         </p>
       )}

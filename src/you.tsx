@@ -1,22 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SignedPosts } from './components/feed/feed';
 import { LiveStatus } from './components/feed/live-status';
 import { KeyAvatar } from './components/key-avatar/key-avatar';
 import { PersonName } from './components/person/person';
+import { updateAccountState, useAccountState } from './lib/account-store';
+import { trustOwnKey } from './lib/accounts';
 import { isSharedGatewayPath } from './lib/discussion-origin';
 import { feedItems, repliesTo } from './lib/hub-feed';
 import { canReadHubs, checkHubs, refreshAddress, useHubs } from './lib/hub-reader';
-import { identityStorageKey, savedKey } from './lib/identity';
+import { identityStorageKey, savedAddress, savedKey } from './lib/identity';
 import { personFor } from './lib/people';
 import { encodeBackup, readBackup, toggled } from './lib/social-state';
 import { updateSocialState, useSocialState } from './lib/social-store';
 import { Footer } from './sections/footer';
 import styles from './hubs.module.css';
 
-// There is no account. This page is the key in this browser, what it posted, who answered, and how to take it elsewhere.
+const AccountPanel = import.meta.env.VITE_ACCOUNT_SERVICE ? lazy(() => import('./components/account/account-panel')) : null;
+
+// This page is the key in this browser, what it posted, who answered, and how to take it elsewhere. A build that names
+// an account service adds the account here. Without one there is no account.
 export default function You() {
   const { hubs, address } = useHubs();
   const { people, live, seen } = useSocialState();
+  const { session } = useAccountState();
   const items = feedItems(hubs);
   const replies = address ? repliesTo(items, address) : [];
   const posts = items.filter(({ author }) => author === address);
@@ -35,10 +41,17 @@ export default function You() {
           </div>
           {address ? (
             <p>
-              You post with the key <a href={`#/profile?key=${address}`}>…{address.slice(-6)}</a>. It is saved in this browser and nowhere else.
+              You post with the key <a href={`#/profile?key=${address}`}>…{address.slice(-6)}</a>.{' '}
+              {import.meta.env.VITE_ACCOUNT_SERVICE && session?.address === address
+                ? 'It is saved in this browser. Your account keeps another copy, locked with your password.'
+                : 'It is saved in this browser and nowhere else.'}
             </p>
           ) : (
-            <p>You have no key yet, and you don’t need an account. Your first post creates a key on this device.</p>
+            <p>
+              {import.meta.env.VITE_ACCOUNT_SERVICE
+                ? 'You have no key yet. Your browser makes one when you sign up.'
+                : 'You have no key yet, and you don’t need an account. Your first post creates a key on this device.'}
+            </p>
           )}
         </header>
         <LiveStatus />
@@ -63,7 +76,12 @@ export default function You() {
               )}
             </section>
           </div>
-          <aside className={styles.side} aria-label='Following and settings'>
+          <aside className={styles.side} aria-label={AccountPanel ? 'Account and settings' : 'Following and settings'}>
+            {AccountPanel && (
+              <Suspense fallback={null}>
+                <AccountPanel address={address} />
+              </Suspense>
+            )}
             <h2>Following</h2>
             <p>Follows are saved on this device. Nobody else sees them.</p>
             {people.map((key) => (
@@ -111,6 +129,7 @@ function BackUp() {
     link.download = 'modelswarm-backup.json';
     link.click();
     URL.revokeObjectURL(url);
+    if (import.meta.env.VITE_ACCOUNT_SERVICE && privateKey) void savedAddress().then((address) => address && updateAccountState({ backedUp: address }));
     setStatus(privateKey ? 'Saved. Keep the file private: anyone who has it can post as you.' : 'Saved.');
   }
 
@@ -126,6 +145,8 @@ function BackUp() {
       } catch {
         return setStatus('This browser does not allow the key to be saved.');
       }
+      const address = await savedAddress();
+      if (address) await trustOwnKey(address);
       await refreshAddress();
     }
     updateSocialState({ people: backup.people, hubs: backup.hubs });

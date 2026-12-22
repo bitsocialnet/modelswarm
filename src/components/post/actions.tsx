@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { requireAccount } from '../../lib/accounts';
 import { upvotesAfter, type FeedItem } from '../../lib/hub-feed';
 import { addVote, useVote } from '../../lib/hub-reader';
 import { UpvoteIcon } from '../icons/icons';
@@ -16,8 +17,9 @@ export function Upvote({ item, open }: { item: Pick<FeedItem, 'id' | 'hub' | 'up
     ) : null;
   async function send() {
     const on = !voted;
-    setStatus('Sending…');
     try {
+      if (!(await requireAccount('vote'))) return;
+      setStatus('Sending…');
       const { sendVote } = await import('../../lib/hub-client');
       const address = await sendVote(item.hub, item.id, on ? 1 : 0, new AbortController().signal);
       addVote(item.id, { on, before: item.upvotes, after: Math.max(0, total + (on ? 1 : -1)) }, address);
