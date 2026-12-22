@@ -120,6 +120,31 @@ class Delivery(unittest.TestCase):
         self.assertTrue(self.cancel.is_set())
         pull.assert_called_once()
 
+    def test_pause_during_retry_wait_cannot_deadlock_or_start_another_transfer(self):
+        def transfer(*args, emit, **kwargs):
+            emit("file_started")
+            emit("http_source_error")
+            raise InterruptedDownload("checkpoint saved")
+
+        def pause(*args):
+            # Event.wait holds its condition lock on entry to Condition.wait.
+            # Detect a reentrant acquisition without hanging the test process.
+            def enter(condition):
+                self.assertTrue(condition.acquire(False), "SIGTERM blocked on the retry wait lock")
+
+            with patch.object(threading.Condition, "__enter__", enter):
+                signal.raise_signal(signal.SIGTERM)
+
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+        argv = ["worker", "pull", str(self.out), self.entry["sha256"], "--request"]
+        with patch.object(sys, "argv", argv), patch.object(sys, "stdin", io.StringIO('{"prompt":"Test"}')), \
+                patch.object(worker, "model", return_value=self.entry), patch.object(worker, "emit"), \
+                patch.object(worker, "download_file", side_effect=transfer) as pull, \
+                patch.object(threading.Condition, "wait", pause), patch.object(time, "sleep", pause):
+            with self.assertRaisesRegex(InterruptedDownload, "Transfer cancelled"):
+                worker.main()
+        pull.assert_called_once()
+
     def test_http_feeds_hybrid_verifier_and_repairs_partial(self):
         self.target.write_bytes(self.data[:65536 * 4])
         self.assertEqual(self.fetch(self.server()).read_bytes(), self.data)
