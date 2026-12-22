@@ -17,12 +17,18 @@ import styles from './hubs.module.css';
 
 const AccountPanel = import.meta.env.VITE_ACCOUNT_SERVICE ? lazy(() => import('./components/account/account-panel')) : null;
 
+function KeyPlace({ address }: { address: string }) {
+  const { session } = useAccountState();
+  return session?.address === address
+    ? 'It is saved in this browser. Your account keeps another copy, locked with your password.'
+    : 'It is saved in this browser and nowhere else.';
+}
+
 // This page is the key in this browser, what it posted, who answered, and how to take it elsewhere. A build that names
 // an account service adds the account here. Without one there is no account.
 export default function You() {
   const { hubs, address } = useHubs();
   const { people, live, seen } = useSocialState();
-  const { session } = useAccountState();
   const items = feedItems(hubs);
   const replies = address ? repliesTo(items, address) : [];
   const posts = items.filter(({ author }) => author === address);
@@ -42,9 +48,7 @@ export default function You() {
           {address ? (
             <p>
               You post with the key <a href={`#/profile?key=${address}`}>…{address.slice(-6)}</a>.{' '}
-              {import.meta.env.VITE_ACCOUNT_SERVICE && session?.address === address
-                ? 'It is saved in this browser. Your account keeps another copy, locked with your password.'
-                : 'It is saved in this browser and nowhere else.'}
+              {import.meta.env.VITE_ACCOUNT_SERVICE ? <KeyPlace address={address} /> : 'It is saved in this browser and nowhere else.'}
             </p>
           ) : (
             <p>

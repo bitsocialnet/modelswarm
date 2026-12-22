@@ -72,7 +72,8 @@ export async function setUpProfile(create: boolean): Promise<void> {
   } finally {
     wanted = false;
   }
-  change({ phase: 'idle' });
+  // Straight on to copying, so You does not say for a moment that posts are missing.
+  change({ phase: uncopiedPosts().length ? 'copying' : 'idle' });
   await copyOwnPosts();
 }
 
@@ -90,7 +91,7 @@ export function uncopiedPosts(): SharedPost[] {
 // A new profile takes a while to be found, so a copy that fails is tried again before its owner is told.
 const pauses = [0, 20_000, 60_000];
 async function copyAll() {
-  if (!uncopiedPosts().length) return;
+  if (!uncopiedPosts().length) return sync.phase === 'copying' ? change({ phase: 'idle' }) : undefined;
   let problem: string | undefined;
   for (const pause of pauses) {
     if (pause) await new Promise((resolve) => setTimeout(resolve, pause));

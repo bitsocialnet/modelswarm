@@ -15,11 +15,11 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-let reading: AbortController | undefined;
+let reading = new AbortController();
 async function load(key: string) {
   if (!import.meta.env.VITE_ACCOUNT_SERVICE || profiles[key]?.phase === 'loading' || profiles[key]?.phase === 'found') return;
   change(key, { phase: 'loading', posts: [] });
-  const { signal } = (reading = new AbortController());
+  const { signal } = reading;
   let posts: ProfilePost[] | null = null;
   try {
     const { readProfile } = await import('./profile-client');
@@ -31,9 +31,11 @@ async function load(key: string) {
   }
   change(key, posts ? { phase: 'found', posts } : { phase: 'missing', posts: [] });
 }
-// Turning live posts off ends a check that is running.
+// Turning live posts off ends every check that is running. A later one, by hand, starts afresh.
 watchSocialState(() => {
-  if (!socialState().live) reading?.abort();
+  if (socialState().live) return;
+  reading.abort();
+  reading = new AbortController();
 });
 
 /** The posts in a person's own profile. It is read when their page opens, or when the reader checks for new posts. */
