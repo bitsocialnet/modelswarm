@@ -31,12 +31,16 @@
   line-height: 1.5;
 }
 
+.live {
+  margin-top: 2rem;
+}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
   gap: 3rem;
   align-items: start;
-  margin-top: 2.5rem;
+  margin-top: 1.75rem;
 }
 
 .layout section {

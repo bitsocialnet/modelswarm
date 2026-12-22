@@ -107,7 +107,9 @@ function Person({ publicKey }: { publicKey: string }) {
           </header>
         </Bones>
 
-        <LiveStatus />
+        <div className={styles.live}>
+          <LiveStatus />
+        </div>
         <div className={styles.layout}>
           <section aria-labelledby='posts'>
             <h2 id='posts' className='visually-hidden'>
