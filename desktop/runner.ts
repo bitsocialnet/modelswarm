@@ -375,8 +375,12 @@ export class Runner {
       } else if (code === 0 && result) {
         this.change({ phase: 'ready', result });
       } else if (code === 0 && status) {
-        if (status !== 'ready' && this.state.id === 'demo' && this.seeder) this.dispatch({ action: 'seed', enabled: false });
-        this.change({ phase: status, error: operation === 'run' ? 'The local file changed. Download again to repair it.' : undefined });
+        // A successful background recheck after a seed failure only confirms the file.
+        if (status === 'ready') this.change({ phase: status });
+        else {
+          if (this.state.id === 'demo' && this.seeder) this.dispatch({ action: 'seed', enabled: false });
+          this.change({ phase: status, error: operation === 'run' ? 'The local file changed. Download again to repair it.' : undefined });
+        }
       } else if (code === 65 || code === 66) {
         this.change({
           phase: 'unavailable',
