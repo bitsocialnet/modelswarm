@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { savedHubs } from '../../src/data/hubs.ts';
-import { accepts, allReplies, feedItems, ranOn, repliesTo, unlisted, upvotesAfter, withReplies, withSaved, type HubSnapshot } from '../../src/lib/hub-feed.ts';
+import { accepts, allReplies, feedItems, ranOn, repliesTo, tally, unlisted, upvotesAfter, withReplies, withSaved, type HubSnapshot } from '../../src/lib/hub-feed.ts';
 
 const author = '12D3KooWAnQ5KXPm4KsJznawGTHHSoB2p8rUb1wGR8N3uQa8jyHG';
 const you = '12D3KooWPScxBcVT3CadVmLrbCKnWg3Ciputo9MYWAz2dU9BEvmJ';
@@ -53,6 +53,16 @@ test('replies to a reader are the ones that cite their key or answer their threa
     repliesTo(feedItems([asked]), you).map(({ id }) => id),
     ['a', 'd'],
   );
+});
+
+test('starting a thread is not counted as a reply', () => {
+  const asked: HubSnapshot = {
+    ...saved,
+    threads: [...saved.threads, { cid: 'mine', hub: saved.address, author: you, timestamp: 1, title: 'A question', upvotes: 0, replies: [reply('d', 'Thanks', you)] }],
+  };
+  const by = (address: string) => tally(feedItems([asked]).filter(({ author }) => author === address));
+  assert.deepEqual(tally(feedItems([asked])), { release: 1, run: 2, thread: 1, reply: 1 });
+  assert.deepEqual([by(you).thread, by(you).reply], [1, 1]);
 });
 
 test('saved copies stand in only for posts the hub still lists', () => {

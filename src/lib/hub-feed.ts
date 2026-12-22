@@ -107,6 +107,13 @@ export function feedItems(hubs: readonly HubSnapshot[]): FeedItem[] {
   return items.sort((a, b) => b.timestamp - a.timestamp);
 }
 
+/** How many of each a person signed. Text that starts a thread is not a reply. */
+export function tally(items: readonly FeedItem[]) {
+  const counts = { release: 0, run: 0, thread: 0, reply: 0 };
+  for (const { kind, id, thread } of items) counts[kind !== 'question' ? kind : id === thread.cid ? 'thread' : 'reply']++;
+  return counts;
+}
+
 const backends: Partial<Record<string, Machine>> = { Metal: 'apple', CUDA: 'nvidia', ROCm: 'amd', CPU: 'cpu' };
 const names: Record<Machine, RegExp> = {
   apple: /\bapple\b/i,

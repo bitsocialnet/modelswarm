@@ -5,7 +5,7 @@ import { KeyAvatar } from './components/key-avatar/key-avatar';
 import { CheckIcon } from './components/icons/icons';
 import { demoModel } from './data/demo-model';
 import release from './data/demo-release.json';
-import { feedItems } from './lib/hub-feed';
+import { feedItems, tally } from './lib/hub-feed';
 import { LiveStatus } from './components/feed/live-status';
 import { useHubs } from './lib/hub-reader';
 import { isProjectReport, personFor } from './lib/people';
@@ -41,12 +41,12 @@ function Person({ publicKey }: { publicKey: string }) {
   const known = publicKey === release.publisher;
   const { name } = personFor(publicKey, { project: posts.some(({ id }) => isProjectReport(id)) });
   const following = people.includes(publicKey);
-  const counts = { release: 0, run: 0, question: 0 };
-  for (const { kind } of posts) counts[kind]++;
+  const counts = tally(posts);
   const facts = [
     [counts.release, 'release', 'releases'],
     [counts.run, 'run', 'runs'],
-    [counts.question, 'reply', 'replies'],
+    [counts.thread, 'thread', 'threads'],
+    [counts.reply, 'reply', 'replies'],
   ] as const;
   const shown = posts.filter(({ kind }) => tab === 'all' || kind === tab);
 
