@@ -140,7 +140,7 @@ export function DiscussionComposer({
           publishing={phase === 'reporting'}
           canPost={canPost}
           sharedGateway={sharedGateway}
-          identityReady={identity !== null}
+          ready={!busy && identity !== null}
           saved={saved}
           onRestore={onRestore}
           onForget={onForget}
