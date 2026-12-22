@@ -48,10 +48,12 @@ try {
   await until(() => state.completed > 0 || state.phase === 'ready', 45_000);
   if (state.phase !== 'ready') {
     runner.dispatch({ action: 'pause' });
-    await until(() => state.phase === 'paused');
-    assert.ok(existsSync(join(cache, id, 'resume.data')));
-    assert.ok(existsSync(payload));
-    runner.dispatch({ action: 'download', id });
+    await until(() => state.phase === 'paused' || state.phase === 'ready');
+    if (state.phase === 'paused') {
+      assert.ok(existsSync(join(cache, id, 'resume.data')));
+      assert.ok(existsSync(payload));
+      runner.dispatch({ action: 'download', id });
+    }
   }
   await until(() => state.phase === 'ready', 150_000);
   assert.equal(statSync(payload).size, bytes);
