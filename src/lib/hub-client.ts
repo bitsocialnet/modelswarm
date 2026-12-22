@@ -11,7 +11,7 @@ import {
   publishTimeout,
   startPkc,
 } from './discussion-client.ts';
-import { DiscussionError, validateCid, validateIdentity, verifyDiscussionReply, verifyHubPost } from './discussion-client-protocol.ts';
+import { addressForKey, DiscussionError, validateCid, validateIdentity, verifyDiscussionReply, verifyHubPost } from './discussion-client-protocol.ts';
 import { identityStorageKey, savedKey } from './identity.ts';
 import { accepts, type HubSnapshot, type HubThread } from './hub-feed.ts';
 import { defaultHub } from './social-state.ts';
@@ -137,8 +137,8 @@ async function readHub(pkc: Awaited<ReturnType<typeof startPkc>>, address: strin
   }
 }
 
-// Adds or withdraws an upvote. Hubs publish only a total, so whether this reader voted is known only here.
-export async function sendVote(hub: string, cid: string, vote: 0 | 1, signal: AbortSignal): Promise<void> {
+// Adds or withdraws an upvote and returns the key that voted. Hubs publish only a total, so who voted is known only here.
+export async function sendVote(hub: string, cid: string, vote: 0 | 1, signal: AbortSignal): Promise<string> {
   checkSigningOrigin();
   validateIdentity(hub);
   validateCid(cid);
@@ -164,6 +164,7 @@ export async function sendVote(hub: string, cid: string, vote: 0 | 1, signal: Ab
       publishTimeout,
       'The hub has not answered. The vote may still count, so check again before you repeat it.',
     ).finally(() => closing(publication.stop(), 1500));
+    return addressForKey(signer.privateKey);
   } catch (error) {
     if (error instanceof DiscussionError) throw error;
     throw new DiscussionError(sent ? 'The hub did not confirm this vote.' : 'The vote was not sent.');

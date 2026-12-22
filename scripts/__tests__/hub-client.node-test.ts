@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { HubSnapshot } from '../../src/lib/hub-feed.ts';
+import { addressForKey } from '../../src/lib/discussion-client-protocol.ts';
 import { defaultHub } from '../../src/lib/social-state.ts';
 import {
   browserStorage,
@@ -192,9 +193,10 @@ test('an upvote is signed with the saved key and reports what the hub decided', 
   const { storage } = browserStorage(t);
   const { target } = await makeDiscussionFixture();
   const { pkc, sent } = voting({ challengeSuccess: true });
-  await sendMockVote(pkc, target.community, target.postCid, 1, signal());
+  const voter = await sendMockVote(pkc, target.community, target.postCid, 1, signal());
   const key = storage.getItem('modelswarm.discussion.identity.v1');
   assert.equal(key, 'A'.repeat(43));
+  assert.equal(voter, addressForKey(key));
   await sendMockVote(pkc, target.community, target.postCid, 0, signal());
   assert.deepEqual(
     sent.map((vote) => ({ ...vote, signer: undefined })),

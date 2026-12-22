@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultHub, encodeBackup, maxHubs, readBackup, readSocialState, toggled } from '../../src/lib/social-state.ts';
+import { defaultHub, encodeBackup, maxHubs, readBackup, readSocialState, toggled, withUpvote } from '../../src/lib/social-state.ts';
 
 const key = '12D3KooWPScxBcVT3CadVmLrbCKnWg3Ciputo9MYWAz2dU9BEvmJ';
 const privateKey = 'A'.repeat(43);
@@ -21,6 +21,17 @@ test('saved follows keep valid keys once, and a reader can follow no hub', () =>
   );
   assert.deepEqual(toggled([key], key), []);
   assert.deepEqual(toggled([], key), [key]);
+});
+
+test('upvotes are remembered for the key that cast them', () => {
+  const [first, second] = ['QmfCM7dZKEoNfsPzrANDKnzvNQ1BPrtMEH7bzeVJnwnY46', 'QmfCM7dZKEoNfsPzrANDKnzvNQ1BPrtMEH7bzeVJnwnY47'];
+  const upvoted = withUpvote(withUpvote(undefined, key, first, true), key, second, true);
+  assert.deepEqual(upvoted, { address: key, posts: [first, second] });
+  assert.deepEqual(readSocialState(JSON.stringify({ upvoted })).upvoted, upvoted);
+  assert.deepEqual(withUpvote(upvoted, key, first, false).posts, [second]);
+  assert.deepEqual(withUpvote(upvoted, defaultHub, first, true), { address: defaultHub, posts: [first] });
+  assert.deepEqual(readSocialState(JSON.stringify({ upvoted: { address: key, posts: [first, first, 7, '<b>'] } })).upvoted?.posts, [first]);
+  assert.equal(readSocialState(JSON.stringify({ upvoted: { address: 'me', posts: [first] } })).upvoted, undefined);
 });
 
 test('a backup carries the key and follows to another browser, and nothing else is accepted', () => {

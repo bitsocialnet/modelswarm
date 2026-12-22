@@ -3,8 +3,8 @@ import { savedHubs } from '../data/hubs';
 import type { DiscussionReply } from './discussion-client-protocol';
 import { feedItems, repliesTo, withReplies, withSaved, type HubSnapshot, type Vote } from './hub-feed';
 import { identityStorageKey, savedAddress } from './identity';
-import { defaultHub } from './social-state';
-import { socialState, useSocialState, watchSocialState } from './social-store';
+import { defaultHub, withUpvote } from './social-state';
+import { socialState, updateSocialState, useSocialState, watchSocialState } from './social-store';
 
 type Reading = {
   phase: 'saved' | 'checking' | 'live' | 'failed';
@@ -16,7 +16,7 @@ type Reading = {
   checkedAt?: number;
   /** Replies published from this page. A hub takes a while to list them, so they are added to what it returns. */
   posted: { thread: string; reply: DiscussionReply }[];
-  /** Votes sent from this page, by post. Hubs publish only totals. */
+  /** Votes sent since the page opened, by post, with the totals to show. */
   votes: Record<string, Vote>;
   /** The public key saved in this browser, if there is one. */
   address?: string;
@@ -49,9 +49,16 @@ export function addReply(thread: string, reply: DiscussionReply) {
   void refreshAddress();
 }
 
-export const useVote = (cid: string): Vote | undefined => useReading().votes[cid];
-export function addVote(cid: string, vote: Vote) {
+/** Whether this reader's key has upvoted a post, now or on an earlier visit, and the vote sent since the page opened. */
+export function useVote(cid: string): { on: boolean; vote?: Vote } {
+  const { votes, address } = useReading();
+  const { upvoted } = useSocialState();
+  const vote = votes[cid];
+  return { vote, on: vote ? vote.on : address !== undefined && upvoted?.address === address && upvoted.posts.includes(cid) };
+}
+export function addVote(cid: string, vote: Vote, address: string) {
   change({ votes: { ...reading.votes, [cid]: vote } });
+  updateSocialState({ upvoted: withUpvote(socialState().upvoted, address, cid, vote.on) });
   void refreshAddress();
 }
 

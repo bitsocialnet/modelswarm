@@ -5,8 +5,7 @@ import { UpvoteIcon } from '../icons/icons';
 
 // Upvotes order nothing: run reports stay fastest first. A hub that does not take votes gets no button.
 export function Upvote({ item, open }: { item: Pick<FeedItem, 'id' | 'hub' | 'upvotes'>; open: boolean }) {
-  const vote = useVote(item.id);
-  const voted = vote?.on === true;
+  const { on: voted, vote } = useVote(item.id);
   const [status, setStatus] = useState('');
   const total = upvotesAfter(item.upvotes, vote);
   if (!open)
@@ -20,8 +19,8 @@ export function Upvote({ item, open }: { item: Pick<FeedItem, 'id' | 'hub' | 'up
     setStatus('Sending…');
     try {
       const { sendVote } = await import('../../lib/hub-client');
-      await sendVote(item.hub, item.id, on ? 1 : 0, new AbortController().signal);
-      addVote(item.id, { on, before: item.upvotes, after: Math.max(0, total + (on ? 1 : -1)) });
+      const address = await sendVote(item.hub, item.id, on ? 1 : 0, new AbortController().signal);
+      addVote(item.id, { on, before: item.upvotes, after: Math.max(0, total + (on ? 1 : -1)) }, address);
       setStatus('');
     } catch (cause) {
       setStatus(cause instanceof Error ? cause.message : 'The vote was not sent.');
