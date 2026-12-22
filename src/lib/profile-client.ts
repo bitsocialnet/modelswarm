@@ -124,11 +124,24 @@ export async function hostProfile({ node, token, key, signal, create }: HostProf
 type Item = { cid: string; raw?: { comment?: unknown }; removed?: boolean; deleted?: boolean; pendingApproval?: boolean };
 type Page = { comments: readonly Item[]; nextCid?: string };
 
-async function openProfile(pkc: PKC, owner: string, signal: AbortSignal) {
-  const community = await pkc.createCommunity({ publicKey: owner });
+// The first lookup often misses, because the peer that has the record is still connecting. pkc-js says when a miss may
+// pass and tries again by itself. Most keys have no profile, so stop listening after a few tries.
+const missesFor = 10_000;
+const mayPass = (error: unknown) => (error as { details?: { retriableError?: unknown } } | null)?.details?.retriableError === true;
+async function openCommunity(pkc: PKC, publicKey: string, signal: AbortSignal) {
+  const community = await pkc.createCommunity({ publicKey });
   community.on('error', noError);
-  await firstUpdate(community, signal);
-  return community;
+  const started = Date.now();
+  for (;;) {
+    try {
+      await firstUpdate(community, signal);
+      return community;
+    } catch (error) {
+      if (mayPass(error) && !signal.aborted && Date.now() - started < missesFor) continue;
+      await closing(community.stop(), 1500);
+      throw error;
+    }
+  }
 }
 const isProfile = (community: Community) => community.suggested?.uiType === 'author';
 
@@ -161,7 +174,7 @@ export async function readProfile(owner: string, via: 'peers' | 'gateway', signa
   validateIdentity(owner);
   const pkc = await startPkc(via === 'peers' ? peerNetwork(bitsocialRouters) : gatewayNetwork(), signal);
   try {
-    const community = await openProfile(pkc, owner, signal);
+    const community = await openCommunity(pkc, owner, signal);
     try {
       return isProfile(community) ? await readEntries(pkc, community, owner, signal) : null;
     } finally {
@@ -186,7 +199,7 @@ export async function copyPosts({ key, posts, signal, onSettled }: CopyPostsOpti
   const pkc = await startPkc(peerNetwork(bitsocialRouters), signal);
   const open: Community[] = [];
   try {
-    const profile = await openProfile(pkc, owner, signal);
+    const profile = await openCommunity(pkc, owner, signal);
     open.push(profile);
     if (!isProfile(profile)) throw new DiscussionError('This key has no profile yet.');
     const present = new Set((await readEntries(pkc, profile, owner, signal)).map(({ cid }) => cid));
@@ -196,7 +209,9 @@ export async function copyPosts({ key, posts, signal, onSettled }: CopyPostsOpti
       for (const { cid } of waiting) if (present.has(cid)) onSettled(cid, true);
       const missing = waiting.filter(({ cid }) => !present.has(cid));
       if (!missing.length) continue;
-      const source = await openHub(pkc, hub, signal);
+      const source = await openCommunity(pkc, hub, signal).catch((error: unknown) => {
+        if (signal.aborted) throw error;
+      });
       if (!source) continue;
       open.push(source);
       // A hub that hides who posts there must not be undone by a public list of who posted what.
@@ -224,18 +239,6 @@ export async function copyPosts({ key, posts, signal, onSettled }: CopyPostsOpti
   } finally {
     await Promise.all(open.map((community) => closing(community.stop(), 1500)));
     await closing(pkc.destroy(), 3000);
-  }
-}
-
-async function openHub(pkc: PKC, address: string, signal: AbortSignal) {
-  const hub = await pkc.createCommunity({ publicKey: address });
-  hub.on('error', noError);
-  try {
-    await firstUpdate(hub, signal);
-    return hub;
-  } catch (error) {
-    await closing(hub.stop(), 1500);
-    if (signal.aborted) throw error;
   }
 }
 

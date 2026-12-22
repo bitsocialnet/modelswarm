@@ -188,6 +188,27 @@ async function copy(posts: readonly Signed[], { hub = {}, entries = [], from }: 
   return { sent, settled };
 }
 
+test('a first miss is not taken for a missing profile, and a final error ends the lookup', async (t) => {
+  browserStorage(t);
+  const post = await record(reader, { title: 'Found on the second try', content: 'Here.' }, 0);
+  const answers = [Object.assign(new Error('Nobody had it yet'), { details: { retriableError: true } })];
+  const profile = communityWith([await copyOf(post)], {
+    suggested: author,
+    update: async () => void (answers.length ? profile.emit('error', answers.shift()) : profile.emit('update')),
+  });
+  const read = (): Promise<ProfilePost[]> => callMockProfile(pkcWith({ createCommunity: async () => profile }), 'readProfile', owner, 'peers', signal());
+  assert.deepEqual(
+    (await read()).map(({ cid }) => cid),
+    [post.cid],
+  );
+  answers.push(
+    Object.assign(new Error('Forged'), { details: { retriableError: false } }),
+    Object.assign(new Error('Never read'), { details: { retriableError: false } }),
+  );
+  await assert.rejects(read());
+  assert.equal(answers.length, 1);
+});
+
 test('posts are copied once, with the exact record the hub published', async (t) => {
   browserStorage(t);
   const { target } = await makeDiscussionFixture();
