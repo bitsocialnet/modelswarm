@@ -29,7 +29,7 @@ test('the host only accepts bounded prompts, pause and explicit seeding', () => 
     { action: 'fetch' },
     { action: 'seed', enabled: 'yes' },
     { action: 'run', id: 'demo', prompt: 'x' },
-    { action: 'run', id: 'demo', prompt: 'x'.repeat(501), peers: false },
+    { action: 'run', id: 'demo', prompt: 'x'.repeat(16385), peers: false },
     { action: 'run', id: 'demo', prompt: 'x\0y', peers: true },
   ]) {
     assert.equal(validAction(command), false);
@@ -37,6 +37,38 @@ test('the host only accepts bounded prompts, pause and explicit seeding', () => 
   assert.ok(validAction({ action: 'run', id: 'demo', prompt: 'Explain light.', peers: false }));
   assert.ok(validAction({ action: 'seed', enabled: true }));
   assert.ok(validAction({ action: 'pause' }));
+});
+
+test('Hub selection needs a pinned model and a portable, standalone filename', () => {
+  const id = 'b'.repeat(64);
+  const target = { repo: 'publisher/model', revision: 'c'.repeat(40), path: 'sub/file.gguf', bytes: 1234 };
+  const select = (override) => validAction({ action: 'select', id, target: { ...target, ...override } });
+  assert.ok(select({}));
+  for (const bad of [
+    { repo: 'models/example2' },
+    { repo: '../model' },
+    { revision: 'main' },
+    { path: 'COM1.gguf' },
+    { path: 'mmproj-F16.gguf' },
+    { path: 'file-00001-of-00002.gguf' },
+    { bytes: 16 },
+    { url: 'https://example.org' },
+  ]) {
+    assert.equal(select(bad), false);
+  }
+  assert.equal(validAction({ action: 'select', id: 'demo', target }), false);
+});
+
+test('accept exact replay settings, allowing peers only on an explicit transfer', () => {
+  const settings = { context: 8192, gpuLayers: 'auto', cacheType: 'q8_0' };
+  const request = { action: 'run', id: 'c'.repeat(64), prompt: 'Test', peers: true, download: true, reuse: false, expectedRoot: 'a'.repeat(64), settings };
+  assert.ok(validAction(request));
+  for (const bad of [{ download: false }, { expectedRoot: 'short' }, { reuse: 1 }, { extra: true }]) {
+    assert.equal(validAction({ ...request, ...bad }), false);
+  }
+  for (const bad of [{ context: 128 }, { context: 131073 }, { gpuLayers: 0.5 }, { gpuLayers: -1 }, { cacheType: 'q2' }, { threads: 8 }]) {
+    assert.equal(validAction({ ...request, settings: { ...settings, ...bad } }), false);
+  }
 });
 
 test('do not pass arbitrary remote pages or custom protocols to the OS', () => {

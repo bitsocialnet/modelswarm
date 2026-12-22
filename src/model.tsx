@@ -11,6 +11,8 @@ import { isEndangered } from './lib/preservation';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { reportFileFor } from './lib/run-report';
 import { findWeight, importedModelPage } from './data/catalogue-links';
+import { settingsPage } from './lib/model-fit';
+import { RunSetup } from './components/run-setup/run-setup';
 import { DesktopRun } from './components/desktop/desktop-run';
 import { openFaceListing, type WeightDownload } from './lib/model-sources';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -121,18 +123,24 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
         )}
         {file ? (
           <>
-            <div className={styles.fileChoice}>
-              <label htmlFor='weight'>Choose a file</label>
-              <select id='weight' disabled={busy} value={file.sha256} onChange={(event) => void navigate(importedModelPage(model, event.target.value).slice(1))}>
-                {weights.map((item) => (
-                  <option key={item.sha256} value={item.sha256}>
-                    {item.quantization} · {formatBytes(item.bytes)}
-                  </option>
-                ))}
-              </select>
-              <a href={`${page}#run-reports`}>View run reports</a>
-            </div>
-            {isDesktop() ? <DesktopRun key={file.sha256} selected={file} page={page} /> : <ModelSources key={file.sha256} model={model} selectedFile={file} />}
+            <a href={`${page}#run-reports`}>View run reports</a>
+            <RunSetup
+              curated
+              repo={model.name}
+              revision={model.revision!}
+              files={weights}
+              file={file}
+              page={page}
+              choose={(item, settings, sample) => void navigate(settingsPage(importedModelPage(model, item.sha256), settings, sample).slice(1) + '#setup')}
+            >
+              {(settings, onSample) =>
+                isDesktop() ? (
+                  <DesktopRun key={file.sha256} onSample={onSample} settings={settings} selected={file} page={page} />
+                ) : (
+                  <ModelSources key={file.sha256} model={model} selectedFile={file} />
+                )
+              }
+            </RunSetup>
           </>
         ) : (
           <TorrentDownload model={model} />

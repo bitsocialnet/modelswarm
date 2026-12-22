@@ -1,16 +1,15 @@
 """Isolated desktop worker for one pinned GGUF. No network lookup for inference."""
 import base64
+import errno
 import json
 import os
 from pathlib import Path
 import platform
 import re
-import resource
 import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 
@@ -20,11 +19,13 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import libtorrent as lt
 from modelswarm.cache import ensure_directory
+from modelswarm.completion import measured_turn
 from modelswarm.engine import (
     InterruptedDownload, MIB, check_file, download_file, public_source_filter,
     session_settings,
 )
 from modelswarm.manifest import load_manifest
+from modelswarm.upstream import UpstreamError
 
 MANIFEST = "3f68e711527da88dd2fac91b32b5bb22218f69590c46d3dfef41b17bd3ee8ac1"
 CONTEXT = 2048
@@ -77,17 +78,38 @@ def download(entry, folder, peers, cancel):
     if shutil.disk_usage(folder).free < entry["size"] - allocated + 256 * MIB:
         sys.exit(28)
 
+    # A web seed can drop out until a new session is started. Checkpoint
+    # first, then retry once without changing the user's discovery choice.
+    for attempt in range(2):
+        ensure_active(cancel)
+        stop = threading.Event()
+        try:
+            return _transfer(entry, folder, peers, cancel, stop)
+        except InterruptedDownload:
+            if attempt or cancel.is_set() or not stop.is_set():
+                raise
+            emit("source", source="Retrying HTTPS")
+            cancel.wait(0.5)
+
+
+def _transfer(entry, folder, peers, cancel, stop):
     last_count = 0
     last_change = None
+
+    def pause(*_):
+        cancel.set()
+        stop.set()
 
     def progress(event, **fields):
         nonlocal last_count, last_change
         if event == "file_started":
             # A libtorrent session is now active. Let the engine checkpoint
             # partial pieces before exiting on pause or quit.
-            signal.signal(signal.SIGTERM, lambda *_: cancel.set())
-        if os.getppid() == 1 or (event == "http_source_error" and not peers):
-            cancel.set()
+            signal.signal(signal.SIGTERM, pause)
+        if cancel.is_set() or os.getppid() == 1:
+            pause()
+        if event == "http_source_error" and not peers:
+            stop.set()
         if event == "file_ready":
             last_change = time.monotonic()
         if event == "progress":
@@ -95,12 +117,12 @@ def download(entry, folder, peers, cancel):
             if count != last_count:
                 last_count, last_change = count, time.monotonic()
             elif last_change is not None and time.monotonic() - last_change > 120:
-                cancel.set()
+                pause()
             emit("progress", completed=count, total=fields["total_pieces"])
     ensure_active(cancel)
     return download_file(
         entry, folder, peers=[], discovery=peers, timeout=12 * 3600, rate=0,
-        checkpoint_interval=5, cancel=cancel, emit=progress, allow_local_sources=False,
+        checkpoint_interval=5, cancel=stop, emit=progress, allow_local_sources=False,
     )
 
 
@@ -134,83 +156,140 @@ def share(entry, path, cancel, session):
         session.remove_torrent(handle)
 
 
-def metrics(log):
+def run_settings(settings):
+    if settings is None:
+        return {"context": CONTEXT, "gpuLayers": "auto", "cacheType": "f16"}
+    if set(settings) != {"context", "gpuLayers", "cacheType"}:
+        raise ValueError("Unknown run setting")
+    context, layers = settings["context"], settings["gpuLayers"]
+    if (type(context) is not int or not 512 <= context <= 131072
+            or (layers != "auto" and (type(layers) is not int or not 0 <= layers <= 256))
+            or settings["cacheType"] not in ("f16", "q8_0", "q4_0")):
+        raise ValueError("Unsupported run setting")
+    return settings
+
+
+def infer(path, prompt, settings):
+    signal.signal(signal.SIGTERM, terminate)
+    samples = json.loads((ROOT / "test-prompts.json").read_text(encoding="utf-8"))
+    answer, verdict, metrics = measured_turn(ROOT / "llama" / "llama-completion", path, prompt, settings, samples)
     hardware = subprocess.check_output(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
     memory = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
-    report = {
-        "hardware": f"{hardware} · {memory / 2**30:g} GiB unified memory",
-        "runtime": f"llama.cpp b13171 · macOS {platform.mac_ver()[0]}",
-        "context_tokens": CONTEXT,
-        "peak_memory_gib": round(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 2**30, 3),
-    }
-    for match in re.finditer(r"common_perf_print:\s+(prompt )?eval time = [^\n]*,\s*([0-9.]+) tokens per second", log):
-        key = "prompt_tokens_per_second" if match[1] else "generation_tokens_per_second"
-        report[key] = float(match[2])
-    return report
-
-
-def infer(path, prompt):
-    signal.signal(signal.SIGTERM, terminate)
-    # A private file avoids exposing prompts in the process list. No model or
-    # runtime flags come from the renderer, even for input starting with '-'.
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8") as source:
-        source.write(prompt)
-        source.flush()
-        result = subprocess.run([
-            str(ROOT / "llama" / "llama-completion"), "--offline", "-m", str(path),
-            "-c", str(CONTEXT), "-n", "128", "--temp", "0", "--single-turn",
-            "--no-display-prompt", "--no-escape", "--color", "off", "-f", source.name,
-        ], capture_output=True, timeout=120, check=True, text=True, errors="replace")
-    answer = result.stdout.strip().removesuffix("[end of text]").strip()
-    if not answer:
-        raise RuntimeError("No answer")
-    emit("result", answer=answer, metrics=metrics(result.stderr))
+    metrics["hardware"] = f"{hardware} · {memory / 2**30:g} GiB unified memory"
+    metrics["runtime"] = f"llama.cpp b13171 · macOS {platform.mac_ver()[0]}"
+    emit("result", answer=answer, verdict=verdict, metrics=metrics)
 
 
 def main():
-    command, root, selected = sys.argv[1:]
+    command, root, selected, *flags = sys.argv[1:]
     if command in ("scan-cache", "share-cache"):
         from cache_seeding import share as share_cache
         signal.signal(signal.SIGTERM, terminate)
         request = None if command == "scan-cache" else json.loads(sys.stdin.read(8192))
         share_cache(ROOT, Path(root), model("demo"), request, emit)
         return
-    if selected != "demo" and command not in ("download", "status", "run"):
-        raise ValueError("Only the Qwen release supports public peer downloads")
+    from delivery import download_curated, fetch_hub, reuse, target_entry, staged_hub, discard_hub_prefix, validate_swarm
+    from modelswarm.engine import create_file_torrent
+    if selected != "demo" and (command == "seed" or (command in ("pull", "swarm") and not flags)):
+        raise ValueError("Expected an explicit request for the selected GGUF")
     if selected == "demo" and command == "download":
         raise ValueError("Use pull for Qwen")
     cancel = threading.Event()
     signal.signal(signal.SIGTERM, terminate)
-    entry = model(selected)
+    request = json.loads(sys.stdin.read(131072)) if flags == ["--request"] else {}
+    target = request.get("target")
+    if target is not None and (not target or selected == "demo" or command not in ("download", "pull", "swarm", "run", "status")):
+        raise ValueError("Only public Hub downloads are supported for unlisted models")
+    if target:
+        entry = target_entry(target, selected)
+        if command == "swarm":
+            validate_swarm(target, entry, request.get("expectedRoot"))
+        # Share the verified local payload with catalogue and demo views, but
+        # keep the requested Hub revision and path for every network request.
+        known = model(selected if (ROOT / "weights" / (selected + ".json")).is_file() else "demo")
+        if known["sha256"] == selected:
+            if known["size"] != entry["size"]:
+                sys.exit(66)
+            entry["path"] = known["path"]
+    else:
+        entry = model(selected)
     folder = ensure_directory(Path(root) / entry["sha256"])
     path = ensure_directory(folder / "payload") / entry["path"]
     state = local_state(entry, path)
     ensure_active(cancel)
     if command != "seed":
         emit("file", digest=entry["sha256"], name=entry["path"])
+    if command != "seed" and state != "ready":
+        recovered = staged_hub(target, entry, folder, path, recover=True)
+        # Only the Hub downloader can resume a short HTTP prefix. All views
+        # can adopt complete files after verifying them against their own pins.
+        if recovered and (target or recovered == entry["size"]):
+            state = "ready" if recovered == entry["size"] else "paused"
+            if command == "status":
+                emit("progress", completed=recovered, total=entry["size"], unit="bytes")
     if command == "status":
+        if state == "ready":
+            discard_hub_prefix(target, entry, folder)
+        if target and state == "ready":
+            _, info = create_file_torrent(path)
+            emit("identity", digest=entry["sha256"], root=str(info.layout().root(0)))
         emit("status", phase=state)
     elif command == "download":
         if state != "ready":
-            download(entry, folder, False, cancel)
+            if target:
+                fetch_hub(target, entry, folder, path, cancel, emit)
+            else:
+                download(entry, folder, False, cancel)
+        discard_hub_prefix(target, entry, folder)
         emit("status", phase="ready")
     elif command == "seed":
         if state != "ready":
             raise ValueError("Missing model")
         seed(entry, path, cancel)
     elif command in ("pull", "swarm", "run"):
-        prompt = sys.stdin.read(501)
-        if not prompt.strip() or len(prompt) > 500 or "\x00" in prompt:
+        prompt = request.get("prompt", "") if flags else sys.stdin.read(501)
+        settings = run_settings(request.get("settings"))
+        if not prompt.strip() or len(prompt) > 16384 or "\x00" in prompt:
             raise ValueError("Invalid prompt")
         if state != "ready":
             if command == "run":
                 # Cached-only operation must not implicitly start a download.
                 emit("status", phase=state)
                 return
-            path = download(entry, folder, command == "swarm", cancel)
-        if not cancel.is_set():
-            emit("running")
-            infer(path, prompt)
+            cached = None
+            if request.get("reuse") is True:
+                emit("source", source="Checking local caches")
+                cached = reuse(entry, path, Path.home())
+            ensure_active(cancel)
+            if cached:
+                emit("source", source=cached + " cache")
+            elif target:
+                signal.signal(signal.SIGTERM, lambda *_: cancel.set())
+                emit("source", source="Checking Hugging Face" if command == "swarm" else "Hugging Face")
+                fetch_hub(target, entry, folder, path, cancel, emit,
+                          archives=ROOT / "weights" if command == "swarm" else None)
+            elif command == "swarm" and selected != "demo":
+                signal.signal(signal.SIGTERM, lambda *_: cancel.set())
+                path = download_curated(ROOT, entry, folder, cancel, emit,
+                                        lambda: download(entry, folder, False, cancel))
+            else:
+                emit("source", source="BitTorrent + HTTPS" if command == "swarm" else "HTTPS")
+                path = download(entry, folder, command == "swarm", cancel)
+        # The transfer has settled. A late pause must also interrupt hashing
+        # or the transition to inference after the final cancellation check.
+        signal.signal(signal.SIGTERM, terminate)
+        ensure_active(cancel)
+        discard_hub_prefix(target, entry, folder)
+        pieces_root = entry.get("pieces_root")
+        if not pieces_root:
+            _, info = create_file_torrent(path)
+            pieces_root = str(info.layout().root(0))
+        ensure_active(cancel)
+        if "expectedRoot" in request and request["expectedRoot"] != pieces_root:
+            sys.exit(66)
+        emit("identity", digest=entry["sha256"], root=pieces_root)
+        emit("running")
+        infer(path, prompt, settings)
     else:
         raise ValueError("Unknown action")
 
@@ -220,3 +299,13 @@ if __name__ == "__main__":
         main()
     except InterruptedDownload:
         sys.exit(130)
+    except UpstreamError as error:
+        if error.code in ("UpstreamVerificationError", "UpstreamMetadataError", "UnsafeUpstream"):
+            sys.exit(66)
+        if error.status in (401, 403, 404):
+            sys.exit(65)
+        raise
+    except OSError as error:
+        if error.errno in (errno.ENOSPC, errno.EDQUOT):
+            sys.exit(28)
+        raise

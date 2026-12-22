@@ -23,6 +23,7 @@ try {
       blocked.add(host ?? 'non-network resource');
     }
   });
+  await page.getByRole('link', { name: 'Try Qwen' }).click();
   const area = page.getByRole('region', { name: 'Run reports' });
   const check = area.getByRole('button', { name: 'Check live replies', exact: true });
   await check.waitFor();

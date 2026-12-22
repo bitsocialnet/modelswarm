@@ -1,26 +1,26 @@
-"""Noninteractive ModelSwarm make/verify/pull commands; results are JSON."""
+"""ModelSwarm commands. JSON for scripts, live transfers and local chat for humans."""
 
 import argparse
-from contextlib import contextmanager
-import errno
 import hashlib
 import json
 import math
 import os
 from pathlib import Path
 import signal
-import shutil
 import stat
 import sys
 import tempfile
 import threading
 from urllib.parse import quote, urlsplit, urlunsplit
 
-from . import __version__
-from .cache import cache_root, cached_files, ensure_directory, materialize, snapshot_revision
+from . import __version__, hub
+from .cache import (cache_root, cached_files, cached_snapshot_file, check_windows_paths,
+                    ensure_directory, materialize, release_lock, snapshot_revision)
 from .engine import InterruptedDownload, MIB, check_file, describe_file, download_file, peer_address, public_source_filter
+from .fit import DEFAULT_CONTEXT, KV_RATIOS
 from .formats import detect_format, is_flagged, is_flagged_path
 from .manifest import HEX256, MAX_FILES, SCHEMA, encode_manifest, load_manifest, validate_manifest, validate_relative_path, validate_source_url
+from .upstream import UpstreamError
 
 
 def progress(event, **fields):
@@ -164,63 +164,76 @@ def verify(args):
     return {"command": "verify", "manifest_sha256": digest, "verified": checked, "errors": errors, "signed": False}
 
 
-class ReleaseBusyError(ValueError):
-    pass
-
-
-@contextmanager
-def release_lock(directory, digest):
-    lock = directory / f"{digest}.lock"
-    if lock.is_symlink():
-        raise ValueError("symlink lock is not allowed")
-    descriptor = os.open(lock, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    try:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode) or os.fstat(descriptor).st_nlink != 1:
-            raise ValueError("invalid lock file")
-        try:
-            if os.name == "nt":
-                import msvcrt
-                if os.fstat(descriptor).st_size == 0:
-                    os.write(descriptor, b"0")
-                os.lseek(descriptor, 0, os.SEEK_SET)
-                msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as error:
-            if (error.errno in (errno.EAGAIN, errno.EWOULDBLOCK)
-                    or (os.name == "nt" and error.errno == errno.EACCES)):
-                raise ReleaseBusyError("another pull is using this manifest and cache") from error
-            raise
-        yield
-    finally:
-        os.close(descriptor)
-
-
 def human_progress(args):
     progress = getattr(args, "progress", "json")
     return progress == "human" or (progress == "auto" and sys.stderr.isatty())
 
 
+def resolve_manifest(args, view):
+    if args.publisher is not None:
+        from .portable import read_bundle
+        return read_bundle(args.manifest, args.publisher, args.manifest_sha256, args.rpc_timeout)
+    if not args.manifest.startswith("pkc://"):
+        manifest, digest = load_manifest(args.manifest, args.manifest_sha256)
+        return manifest, digest, {}
+    if args.manifest_sha256 is not None and not HEX256.fullmatch(args.manifest_sha256):
+        raise ValueError("expected manifest SHA-256 must be 64 lowercase hexadecimal characters")
+    if view is not None:
+        view.resolving(args.manifest)
+    from .releases import resolve
+    manifest, digest, provenance = resolve(args.manifest, rpc=args.rpc,
+        timeout=args.rpc_timeout, allow_local=args.allow_local_sources)
+    if args.manifest_sha256 is not None and args.manifest_sha256 != digest:
+        raise ValueError("signed manifest does not match the requested SHA-256")
+    return manifest, digest, provenance
+
+
+def signed_gguf(entries, args):
+    choices = [entry for entry in entries if entry["format"] == "gguf" and entry["size"] >= 24
+               and hub.standalone_path(entry["path"])]
+    if len(choices) == 1 and args.sha256 is not None and choices[0]["sha256"] != args.sha256:
+        raise ValueError("selected file does not match --sha256")
+    if args.sha256 is not None:
+        choices = [entry for entry in choices if entry["sha256"] == args.sha256]
+    if len(choices) != 1 or (args.file and len(entries) != 1):
+        raise ValueError("select one standalone GGUF from the signed release with --file")
+    return choices
+
+
 def pull(args):
+    running = args.command == "run"
+    remote_release = args.manifest.startswith("pkc://")
+    if args.swarm and (args.offline or args.list or (not running and args.no_discovery)):
+        raise ValueError("--swarm requires network access and peer discovery without --list")
+    if args.publisher is None and not remote_release and hub.is_model_ref(args.manifest):
+        if (args.manifest_sha256 is not None or args.peer or args.rate_limit or args.allow_unsafe
+                or args.checkpoint_interval != 15 or args.rpc is not None or args.rpc_timeout != 120 or args.allow_local_sources):
+            raise ValueError("use --file, --revision and --sha256 for public Hub pulls, without manifest or peer options")
+        return hub.pull(args, hub.display if human_progress(args) and not args.list else progress)
+    if args.swarm:
+        raise ValueError("--swarm is for a single catalogue file from a public Hub repository")
+    if running and args.publisher is None and not remote_release:
+        raise ValueError("use a public Hub model, a signed bundle with --publisher, or a pkc:// release")
+    if args.publisher is not None and (remote_release or args.rpc is not None):
+        raise ValueError("--publisher verifies a local signed bundle without a pkc:// URL or RPC")
+    if args.revision is not None or args.list or (args.sha256 is not None and not running):
+        raise ValueError("use --manifest-sha256 to pin a manifest. --revision and --list require a public Hub model")
+    if args.offline and args.publisher is None:
+        raise ValueError("--offline requires a public Hub model or a local signed bundle with --publisher")
+    if args.offline and args.peer:
+        raise ValueError("--offline cannot use peers")
+    if args.sha256 is not None and not HEX256.fullmatch(args.sha256):
+        raise ValueError("--sha256 must be 64 lowercase hexadecimal characters")
     view = None
     if human_progress(args):
         from .view import PullView
         view = PullView(sys.stderr)
-    provenance = {}
-    if str(args.manifest).startswith("pkc://"):
-        if args.manifest_sha256 is not None and not HEX256.fullmatch(args.manifest_sha256):
-            raise ValueError("expected manifest SHA-256 must be 64 lowercase hexadecimal characters")
-        if view is not None:
-            view.resolving(str(args.manifest))
-        from .releases import resolve
-        manifest, digest, provenance = resolve(str(args.manifest), rpc=args.rpc,
-            timeout=args.rpc_timeout, allow_local=args.allow_local_sources)
-        if args.manifest_sha256 is not None and args.manifest_sha256 != digest:
-            raise ValueError("signed manifest does not match the requested SHA-256")
-    else:
-        manifest, digest = load_manifest(args.manifest, args.manifest_sha256)
+    manifest, digest, provenance = resolve_manifest(args, view)
     entries = select(manifest, args.file)
+    if running:
+        if not provenance.get("signed"):
+            raise ValueError("an authenticated publisher is required to run a release")
+        entries = signed_gguf(entries, args)
     flagged = [entry["path"] for entry in entries if is_flagged(entry["format"]) or is_flagged_path(entry["path"])]
     if flagged and args.file and not args.allow_unsafe:
         raise ValueError(f"flagged files require --allow-unsafe: {', '.join(flagged)}")
@@ -249,11 +262,25 @@ def pull(args):
     try:
         if view is not None:
             view.start(manifest, digest, entries, skipped, provenance, pinned=args.manifest_sha256 is not None)
-        result = pull_release(manifest, digest, entries, skipped, args.cache_dir, peers=peers,
-                            discovery=not args.no_discovery, timeout=args.timeout,
-                            rate=args.rate_limit, checkpoint_interval=args.checkpoint_interval,
-                            cancel=cancel, emit=progress if view is None else view,
-                            allow_local_sources=allow_local_sources, piece_events=view is not None)
+        existing = None
+        if running:
+            entry, = entries
+            existing = cached_snapshot_file(args.cache_dir, manifest, digest, entry["path"])
+        if existing is not None:
+            check_file(entry, existing)
+            snapshot = existing.parents[len(Path(entry["path"]).parts) - 1]
+            result = {"snapshot": str(snapshot), "files": [entry["path"]]}
+        else:
+            result = pull_release(manifest, digest, entries, skipped, args.cache_dir, peers=peers,
+                                discovery=not args.no_discovery and not args.offline, timeout=args.timeout,
+                                rate=args.rate_limit, checkpoint_interval=args.checkpoint_interval,
+                                cancel=cancel, emit=progress if view is None else view,
+                                allow_local_sources=allow_local_sources, piece_events=view is not None,
+                                reuse_hub=bool(provenance), offline=args.offline)
+        if running:
+            if cancel.is_set():
+                raise InterruptedDownload("interrupted before launch")
+            result["verified"] = entries
         if view is not None:
             view.finish(result)
         return {**result, **provenance}
@@ -262,30 +289,68 @@ def pull(args):
             signal.signal(signum, handler)
 
 
+def fit(args):
+    if not hub.is_model_ref(args.manifest) or args.manifest.startswith("pkc://"):
+        raise ValueError("fit requires a public Hub owner/model or Hugging Face URL")
+    if not args.detect and args.memory == "auto":
+        raise ValueError("use --detect to read local memory or specify --memory with a capacity")
+    args.fit = "auto" if args.detect else args.memory
+    return hub.pull(args, progress)
+
+
+def run(args):
+    from . import runtime
+    if args.fit is not None and (args.publisher is not None or args.manifest.startswith("pkc://")
+                                 or not hub.is_model_ref(args.manifest)):
+        raise ValueError("--fit applies only to public Hub models. Choose a signed release file explicitly")
+    args.fixed_context = args.context is not None
+    if not args.fixed_context:
+        if args.sample == "inventory-v1":
+            args.context = 8192
+        else:
+            args.context = DEFAULT_CONTEXT if args.fit is not None else 4096
+    command = runtime.executable(args)
+    result = pull(args)
+    runtime.launch(args, command, result)
+
+
 def pull_release(manifest, digest, entries, skipped, cache, *, peers, discovery,
-                 timeout, rate, checkpoint_interval, cancel, emit, allow_local_sources=True, piece_events=False):
+                 timeout, rate, checkpoint_interval, cancel, emit, allow_local_sources=True, piece_events=False,
+                 reuse_hub=False, offline=False):
     """Pull a validated selection; reusable by worker threads without signal hooks."""
     root = ensure_directory(cache_root(cache))
     state = ensure_directory(root / ".modelswarm")
     with release_lock(state, digest):
         working = ensure_directory(state / digest / "files")
+        if sys.platform == "win32":
+            repository = root / ("models--" + manifest["name"].replace("/", "--"))
+            snapshot = repository / "snapshots" / snapshot_revision(digest)
+            check_windows_paths(path for entry in entries for path in
+                                (snapshot / entry["path"], repository / "blobs" / entry["sha256"]))
         cached = cached_files(root, manifest, digest)
+        public = hub.PublicHub(root) if reuse_hub else None
         verified = {}
         for entry in entries:
             if cancel.is_set():
                 raise InterruptedDownload("interrupted; verified files and partial data retained")
-            file_id = hashlib.sha256(entry["path"].encode("utf-8")).hexdigest()
-            directory = ensure_directory(working / file_id)
-            if entry["path"] in cached:
-                # Keep the original basename for suffix-sensitive inspection.
-                payload = ensure_directory(directory / "payload") / Path(entry["path"]).name
-                if payload.is_symlink() or (payload.exists() and (not payload.is_file() or payload.stat().st_nlink != 1)):
-                    raise ValueError("unsafe staged payload path")
-                shutil.copyfile(cached[entry["path"]], payload)
-                check_file(entry, payload)
-                verified[entry["path"]] = cached[entry["path"]]
+            source = cached.get(entry["path"])
+            if source is None and public is not None:
+                source = hub.cached_release_file(public, entry)
+            if source is not None:
+                # Preserve suffix-sensitive inspection without another staged copy.
+                with tempfile.TemporaryDirectory(dir=working) as private:
+                    payload = Path(private) / Path(entry["path"]).name
+                    check_windows_paths([payload])
+                    os.link(source, payload, follow_symlinks=False)
+                    check_file(entry, payload)
+                verified[entry["path"]] = source
                 emit("file_cached", path=entry["path"])
                 continue
+            if offline:
+                raise ValueError(f"file not available offline: {entry['path']}")
+            directory = working / hashlib.sha256(entry["path"].encode("utf-8")).hexdigest()
+            check_windows_paths([directory / "payload" / Path(entry["path"]).name])
+            ensure_directory(directory)
             verified[entry["path"]] = download_file(entry, directory, peers=peers,
                 discovery=discovery, timeout=timeout, rate=rate,
                 checkpoint_interval=checkpoint_interval, cancel=cancel, emit=emit,
@@ -304,8 +369,21 @@ def publisher_options(command):
     command.add_argument("--allow-local-sources", action="store_true", help="explicitly permit loopback manifest URLs and private-network payload sources")
 
 
+def hub_options(command, *, metadata_only=False):
+    if not metadata_only:
+        command.add_argument("--swarm", action="store_true",
+                             help="combine public BitTorrent and HTTPS for one pinned catalogue GGUF. "
+                                  "Peers see your IP and may receive pieces during the transfer")
+    command.add_argument("--cache-dir", type=Path)
+    command.add_argument("--revision", help="Hub branch, tag or full 40-hex commit")
+    command.add_argument("--sha256", help="pin one model file by its 64-hex SHA-256")
+    command.add_argument("--offline", action="store_true",
+                         help="estimate using saved metadata or bundled file pins" if metadata_only else
+                         "recheck local bytes against saved metadata, bundled pins or a signed release without fetching")
+
+
 def parser():
-    result = argparse.ArgumentParser(prog="modelswarm", description="Experimental model releases over BitTorrent v2 and HTTP")
+    result = argparse.ArgumentParser(prog="modelswarm", description="Download verified models, run a GGUF locally or share a signed release")
     result.add_argument("--version", action="version", version=__version__)
     commands = result.add_subparsers(dest="command", required=True)
     command = commands.add_parser("make", help="hash a directory and create a portable manifest")
@@ -349,16 +427,19 @@ def parser():
         command.add_argument("--expect-v1", help="require this exact 40-character lowercase v1 infohash")
         command.add_argument("--expect-v2", help="require this exact 64-character lowercase v2 infohash")
     for name, function in (("verify", verify), ("pull", pull)):
-        command = commands.add_parser(name, help="verify local files" if name == "verify" else "download a manifest into the model cache")
-        command.add_argument("manifest", type=Path if name == "verify" else str)
+        command = commands.add_parser(name, help="verify local files" if name == "verify" else "download a manifest, signed release or public Hub model")
+        command.add_argument("manifest", type=Path if name == "verify" else str,
+                             help="local manifest" if name == "verify" else "local manifest, signed release, owner/model or Hugging Face URL")
         command.add_argument("--manifest-sha256", help="optional out-of-band digest of the manifest bytes")
-        command.add_argument("--file", action="append", default=[], help="select an exact manifest path; repeat for several files")
+        command.add_argument("--file", action="append", default=[], help="select an exact path; repeat for several files")
         command.set_defaults(function=function)
         if name == "verify":
             command.add_argument("directory", type=Path)
         else:
             publisher_options(command)
-            command.add_argument("--cache-dir", type=Path)
+            command.add_argument("--publisher", help="expected publisher Peer ID to verify a local signed release bundle")
+            hub_options(command)
+            command.add_argument("--list", action="store_true", help="list supported Hub files and digests as JSON without downloading them")
             command.add_argument("--allow-unsafe", action="store_true", help="explicitly include code, pickle and unknown formats; never execute them")
             command.add_argument("--peer", action="append", default=[], help="explicit peer host:port or [IPv6]:port")
             command.add_argument("--no-discovery", action="store_true", help="disable DHT; use only explicit peers and HTTP sources")
@@ -367,6 +448,37 @@ def parser():
             command.add_argument("--checkpoint-interval", type=float, default=15, help="seconds between flushed resume checkpoints; minimum one")
             command.add_argument("--progress", choices=("auto", "human", "json"), default="auto",
                                  help="stderr progress: auto draws a live piece map on a terminal and writes JSON events otherwise")
+    command = commands.add_parser("fit", help="estimate a public GGUF and context from metadata without downloading weights")
+    command.add_argument("manifest", metavar="model", help="owner/model or Hugging Face URL")
+    hub_options(command, metadata_only=True)
+    memory = command.add_mutually_exclusive_group(required=True)
+    memory.add_argument("--detect", action="store_true", help="read local memory capacity for this estimate")
+    memory.add_argument("--memory", metavar="KIND:GiB", help="manual capacity, e.g. gpu:16, cpu:32 or unified:24")
+    command.add_argument("--file", action="append", default=[], help="restrict the estimate to one GGUF")
+    command.add_argument("--context", type=int, default=DEFAULT_CONTEXT, help="preferred context in tokens (default: 2048)")
+    command.add_argument("--cache-type", choices=KV_RATIOS, default="f16", help="KV cache precision (default: f16)")
+    command.add_argument("--timeout", type=float, default=30, help="metadata deadline in seconds (default: 30)")
+    command.set_defaults(function=fit, list=False, gpu_layers=None)
+    command = commands.add_parser("run", help="verify a GGUF and launch it in an installed local runtime")
+    command.add_argument("manifest", metavar="model", help="owner/model, Hugging Face URL, local signed bundle or pkc:// release")
+    hub_options(command)
+    publisher_options(command)
+    command.add_argument("--publisher", help="expected publisher Peer ID for a local signed bundle")
+    command.add_argument("--manifest-sha256", help="additionally pin the signed release's manifest bytes")
+    command.add_argument("--file", action="append", default=[], help="exact path to one GGUF")
+    command.add_argument("--timeout", type=float, default=3600, help="transfer deadline in seconds (default: 3600)")
+    command.add_argument("--runtime", default="llama.cpp", choices=("llama.cpp", "ollama", "lmstudio"))
+    command.add_argument("--fit", metavar="auto|KIND:GiB", help="fit a public GGUF to local or manual memory, e.g. auto or gpu:16")
+    command.add_argument("--context", type=int, help="fixed context length (8192 for inventory-v1, otherwise 4096 or up to 2048 with --fit)")
+    command.add_argument("--prompt", help="send a single prompt instead of chatting; use - to read stdin")
+    command.add_argument("--report", type=Path, help="write hardware and llama-completion measurements to a new local JSON file")
+    command.add_argument("--sample", choices=("planet-v1", "inventory-v1"), help="run a bundled test prompt")
+    command.add_argument("--gpu-layers", type=int, help="number of layers to offload to the GPU in llama.cpp")
+    command.add_argument("--cache-type", choices=KV_RATIOS, help="llama.cpp key and value cache type")
+    command.add_argument("--max-tokens", type=int, help="maximum generated tokens in llama.cpp (default: 128 for --prompt)")
+    # Running a model alone never opts the user into peer discovery or flagged files.
+    command.set_defaults(function=run, list=False, peer=[], no_discovery=True, progress="human",
+                         rate_limit=0, checkpoint_interval=15, allow_unsafe=False)
     command = commands.add_parser("serve", help="serve a loopback Hugging Face-compatible read-only model endpoint")
     command.add_argument("--manifest", type=Path, action="append", default=[], help="register a local manifest; repeat for different model names")
     command.add_argument("--release", action="append", default=[], help="register a signed pkc:// publisher release; repeat for different model names")
@@ -408,6 +520,8 @@ def parser():
     command.add_argument("--card", type=Path, help="optional UTF-8 model card, at most 24 KiB")
     publisher_options(command)
     command.set_defaults(function=publish)
+    from .portable import add_publisher_commands
+    add_publisher_commands(commands)
     return result
 
 
@@ -424,16 +538,27 @@ def main(argv=None):
     args = parser().parse_args(argv)
     # The pull view already shows the outcome on stderr, so a terminal gets no
     # JSON copy. If either stream is redirected, stdout keeps the JSON result.
-    readable = human_progress(args) and sys.stdout.isatty() and sys.stderr.isatty()
+    readable = human_progress(args) and sys.stdout.isatty() and sys.stderr.isatty() and not getattr(args, "list", False)
     try:
         result = args.function(args)
+        if args.command == "run":
+            return 0
         result["ok"] = not result.get("errors")
         if not readable:
             print(json.dumps(result, sort_keys=True), flush=True)
         return 0 if result["ok"] else 1
-    except InterruptedDownload as error:
-        report_error(error, readable)
+    except KeyboardInterrupt:
+        print("Interrupted.", file=sys.stderr)
         return 130
-    except (OSError, ValueError, RuntimeError, TimeoutError) as error:
-        report_error(error, readable)
+    except InterruptedDownload as error:
+        if args.command == "run":
+            print(f"modelswarm: {error}", file=sys.stderr)
+        else:
+            report_error(error, readable)
+        return 130
+    except (OSError, ValueError, RuntimeError, TimeoutError, UpstreamError) as error:
+        if args.command == "run":
+            print(f"modelswarm: {error}", file=sys.stderr)
+        else:
+            report_error(error, readable)
         return 1

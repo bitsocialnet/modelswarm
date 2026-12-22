@@ -46,17 +46,17 @@ export const modelSwarm: Project = {
     ),
     downloads: strength(
       'Direct links and BitTorrent',
-      'Choose one GGUF over HTTPS or open a torrent. The Qwen demo also has a signed release with HTTP mirrors.',
+      'Download a single GGUF. The Mac app and CLI can resume an interrupted transfer or use matching OpenFace and Pirate Face torrents alongside HTTPS. You choose whether to contact peers.',
       doc('docs/reference/model-sources.md'),
     ),
     seeding: strength(
       'Opt-in cache sharing on Mac',
-      'The Apple Silicon alpha can check files in four local caches and seed a matching file across several swarms.',
+      'The Apple Silicon alpha can check files in local caches and seed a matching file across several swarms.',
       doc('desktop/README.md#share-models-you-already-have'),
     ),
     publishing: strength(
       'Sign once. Any hub can list it.',
-      'You publish a signed release from your own Bitsocial profile using a compatible node. If one community removes its listing, your release and the listings in other communities stay intact.',
+      'Sign weights already hosted on Hugging Face and share a small .modelswarm file with your model card. Signing needs no node. A compatible Bitsocial provider can connect the release to a public discussion.',
       doc('cli/RELEASES.md'),
     ),
     verification: strength(
@@ -65,13 +65,13 @@ export const modelSwarm: Project = {
       doc('how-it-could-work.md#verification'),
     ),
     running: neutral(
-      'Browser demo and Mac alpha',
-      'Try Qwen locally in the browser. The Apple Silicon app runs selected GGUFs and currently requires a source build. Other files need a compatible runtime.',
+      'Browser, Mac and installed runtimes',
+      'Try Qwen in the browser or build the Apple Silicon app locally. The CLI can pick a GGUF by memory and context, verify the download and start llama.cpp, LM Studio or Ollama. There is no public installer yet.',
       doc('desktop/README.md'),
     ),
     reports: strength(
       'Speed and memory for the exact file',
-      'Compare speed, memory and failures by hardware and runtime. Each report names the file hashes and quantization. The hardware and results are self-reported.',
+      'See whether a sample answer matched, compare speed and memory, then try the same settings. File hashes identify the weights. Community runs are self-reported. Project tests and external results are labeled separately.',
       doc('docs/reference/discussion.md'),
     ),
     discussion: strength(

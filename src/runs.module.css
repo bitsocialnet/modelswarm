@@ -1,0 +1,220 @@
+.page {
+  padding-block: clamp(1.75rem, 5vw, 3.5rem) 4rem;
+}
+.page h1 {
+  font-size: clamp(2.3rem, 4.5vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.02;
+}
+.lede {
+  color: var(--dim);
+  margin-top: 0.85rem;
+  max-width: var(--measure);
+}
+.tabs {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 clamp(0.7rem, 3.5vw, 2.25rem);
+  margin-top: clamp(1rem, 3vw, 2rem);
+  margin-bottom: 1.2rem;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.tabs a {
+  text-decoration: none;
+  color: var(--dim);
+  font-weight: 550;
+  padding-block: 0.7rem;
+  border-bottom: 2px solid transparent;
+}
+.tabs a:hover,
+.tabs a[aria-current] {
+  color: var(--text);
+  border-color: currentColor;
+}
+.results {
+  background: var(--console);
+  border-radius: var(--radius-block);
+  padding: clamp(0.75rem, 2vw, 1.35rem);
+}
+.results > div:first-child {
+  margin: 0;
+}
+.group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+}
+@media (max-width: 30rem) {
+  .tabs {
+    font-size: 0.875rem;
+  }
+}
+.filter {
+  flex: 1 1 11rem;
+  max-width: 19rem;
+}
+.summary {
+  display: flex;
+  gap: 0.35rem 1rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  color: var(--text);
+}
+.summary details {
+  min-width: 0;
+  color: var(--dim);
+}
+.summary summary {
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+.summary details[open] {
+  width: 100%;
+}
+.summary p {
+  max-width: 78ch;
+  margin-block: 0.35rem;
+}
+.summary pre {
+  white-space: pre-wrap;
+  max-height: 15rem;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  padding: 0.9rem;
+  color: var(--text);
+  font: 0.8rem/1.55 var(--font-mono);
+}
+.table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+  background: var(--panel);
+  color: var(--text);
+  border-radius: var(--radius);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.table td,
+.table th {
+  padding: 1rem 0.75rem;
+  font-weight: 400;
+}
+.table thead th {
+  font-size: 0.8125rem;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.table tr > :first-child {
+  padding-left: 1rem;
+}
+.table tr > :last-child {
+  padding-right: 1rem;
+}
+.table tbody :is(td, th) {
+  border-top: 1px solid var(--rule);
+}
+.table tbody tr:focus-within,
+.table tbody tr:hover {
+  background: color-mix(in srgb, var(--rule) 36%, transparent);
+}
+.table .model a {
+  text-underline-offset: 0.21em;
+  text-decoration-color: var(--faint);
+  font-weight: 580;
+}
+.table .model a:hover {
+  text-decoration-color: currentColor;
+}
+.model span {
+  display: block;
+  color: var(--dim);
+  font-size: 0.8125rem;
+  margin-top: 0.2rem;
+}
+.action {
+  text-align: right;
+}
+.action a {
+  white-space: nowrap;
+}
+.speed span {
+  display: block;
+  height: 3px;
+  background: var(--dim);
+  border-radius: 3px;
+  margin-top: 0.35rem;
+}
+.miss {
+  color: var(--dim);
+}
+.empty {
+  padding-block: 2rem;
+  text-align: center;
+  color: var(--text);
+}
+@container (max-width: 58rem) {
+  .table,
+  .table tbody {
+    display: grid;
+    min-width: 0;
+    gap: 0.75rem;
+    background: none;
+  }
+  .table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .table tbody {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  }
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 0.9rem;
+    background: var(--panel);
+    padding: 1rem;
+    border-radius: var(--radius);
+  }
+  .table tbody tr :is(td, th) {
+    border: none;
+    padding: 0;
+  }
+  .table td::before {
+    content: attr(data-label);
+    color: var(--dim);
+    font-size: 0.75rem;
+    display: block;
+    margin-bottom: 0.1rem;
+  }
+  .model,
+  .action {
+    grid-column: 1 / -1;
+  }
+  .action a {
+    width: 100%;
+  }
+}
+@container (max-width: 30rem) {
+  .results > div:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr);
+    gap: 0.6rem;
+  }
+  .results label {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .results label:first-child:has(+ label input[type='number']),
+  .results label:has(input[type='number']) {
+    grid-column: auto;
+  }
+  .results label input[type='number'] {
+    width: 100%;
+  }
+}

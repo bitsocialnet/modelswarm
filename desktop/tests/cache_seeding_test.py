@@ -25,7 +25,7 @@ def record(data, path="model.gguf"):
     return {"path": path, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "license": "mit"}
 
 
-def archive_fixture(folder):
+def archive_fixture(folder, *, piece_length=65536):
     weights = folder / "weights"
     weights.mkdir()
     files = lt.file_storage()
@@ -38,7 +38,7 @@ def archive_fixture(folder):
     ]:
         (source / name).write_bytes(data)
         files.add_file("archive/" + name, len(data))
-    torrent = lt.create_torrent(files, 65536)
+    torrent = lt.create_torrent(files, piece_length)
     lt.set_piece_hashes(torrent, str(folder))
     raw = lt.bencode(torrent.generate())
     info = lt.torrent_info(raw)
@@ -68,7 +68,7 @@ class CacheSeeding(unittest.TestCase):
         self.root = Path(folder.name).resolve()
         self.home = self.root / "home"
         self.working = self.root / "private"
-        self.hf, self.lm, _, self.ollama, self.openagents = [path for _, path in cache.roots(self.home)]
+        self.hf, self.lm, _, self.ollama, self.openagents, *_ = [path for _, path in cache.roots(self.home)]
         for path in (self.hf, self.lm, self.ollama, self.openagents):
             path.mkdir(parents=True)
         self.hf = self.hf / "models--studio--test/blobs"
@@ -100,6 +100,18 @@ class CacheSeeding(unittest.TestCase):
         (self.hf / "blob").write_bytes(b"after")
         self.assertEqual((staging / record(b"first")["sha256"]).read_bytes(), b"first")
 
+    def test_scan_stops_after_all_requested_snapshots_are_verified(self):
+        data = b"one verified file"
+        entry = record(data)
+        for folder in (self.hf, self.ollama):
+            (folder / "blob").write_bytes(data)
+        self.working.mkdir()
+        with patch.object(hashlib, "file_digest", wraps=hashlib.file_digest) as digest:
+            matches = cache.scan(self.home, {entry["sha256"]: entry}, self.working)
+        self.assertEqual([item["source"] for item in matches], ["Hugging Face"])
+        self.assertEqual((self.working / entry["sha256"]).read_bytes(), data)
+        self.assertEqual(digest.call_count, 1)
+
     def test_scan_skips_unreadable_root(self):
         entry = record(b"other")
         (self.lm / "model.gguf").write_bytes(b"other")
@@ -118,6 +130,38 @@ class CacheSeeding(unittest.TestCase):
                 self.assertEqual(matches, [cache.match_for(entry, "LM Studio")])
                 network.assert_not_called()
                 hub.assert_not_called()
+
+    def test_discover_verified_app_cli_and_openface_downloads_without_staging_files(self):
+        demo, _, selected, payload, _ = archive_fixture(self.root)
+        digest = selected["sha256"]
+        matches = []
+
+        def discover():
+            cache.share(self.root, self.working, demo, None,
+                        lambda _, **data: matches.append([item["source"] for item in data["matches"]]))
+
+        hidden = self.working / "share-old" / digest
+        hidden.parent.mkdir(parents=True)
+        hidden.write_bytes(payload)
+        with patch.object(lt, "session") as network, patch.object(cache, "PublicHub") as hub:
+            discover()
+            self.assertEqual(matches[-1], [])
+            for source, directory in [
+                ("ModelSwarm", self.working / digest / "payload"),
+                ("OpenFace", self.home / ".openface/models/owner--model"),
+                ("ModelSwarm CLI", self.home / ".cache/modelswarm/hub/models--owner--model/blobs"),
+            ]:
+                directory.mkdir(parents=True)
+                candidate = directory / selected["path"]
+                candidate.write_bytes(payload)
+                discover()
+                self.assertEqual(matches[-1], [source])
+                candidate.write_bytes(b"x" * len(payload))
+                discover()
+                self.assertEqual(matches[-1], [])
+                candidate.unlink()
+            network.assert_not_called()
+            hub.assert_not_called()
 
     def test_recheck_before_network(self):
         demo, _, selected, payload, _ = archive_fixture(self.root)

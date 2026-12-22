@@ -6,6 +6,7 @@ import '@fontsource-variable/oxanium/index.css';
 import '@fontsource-variable/red-hat-mono/index.css';
 import './index.css';
 import { App } from './app';
+import { MemoryProvider } from './components/run-setup/memory-controls';
 import { legacyRoute } from './lib/routes';
 
 if (import.meta.env.DEV) void import('./lib/dev-tools');
@@ -23,7 +24,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* Catalogue filters are controlled by the URL. Deferring updates drops rapid keystrokes. */}
     <HashRouter useTransitions={false}>
-      <App />
+      <MemoryProvider>
+        <App />
+      </MemoryProvider>
     </HashRouter>
   </StrictMode>,
 );

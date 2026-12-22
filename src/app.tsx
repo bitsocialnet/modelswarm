@@ -5,7 +5,11 @@ import { Hero } from './sections/hero';
 import { Shelf } from './sections/shelf';
 import { Footer } from './sections/footer';
 import { RouteBones } from './components/bones/route-bones';
+import { isDesktop } from './lib/desktop';
 
+const LocalModels = lazy(() => import('./sections/local-models'));
+const Runs = lazy(() => import('./runs'));
+const Hub = lazy(() => import('./hub'));
 const Catalogue = lazy(() => import('./catalogue'));
 const ModelPage = lazy(() => import('./model'));
 const Release = lazy(() => import('./release'));
@@ -18,6 +22,11 @@ function Home() {
       <Topbar search={false} />
       <main id='main'>
         <Hero />
+        {isDesktop() && window.modelSwarmDesktop?.available && (
+          <Suspense fallback={null}>
+            <LocalModels />
+          </Suspense>
+        )}
         <Shelf />
       </main>
       <Footer />
@@ -28,6 +37,8 @@ function Home() {
 const titles: Record<string, string> = {
   '/': 'Open-weight AI models, peer to peer',
   '/models': 'Models',
+  '/runs': 'Run reports',
+  '/hub': 'Open a model',
   '/how': 'How it works',
   '/release': 'Qwen2.5-0.5B-Instruct',
   '/profile': 'ModelSwarm demo publisher',
@@ -47,20 +58,23 @@ function PagePosition() {
   const { pathname, hash: fragment, search, state } = useLocation();
   // A modal has its own URL, but opening it must leave the page and its focus target in place.
   const hash = pathname === '/how' && fragment.endsWith('-comparison') ? (state?.comparisonOrigin ?? '#compare') : fragment;
-  const model = pathname === '/model' ? search : '';
+  const model = pathname === '/model' || pathname === '/hub' || pathname === '/release' ? search : '';
   useEffect(() => {
     if (pathname !== '/model') document.title = (titles[pathname] ?? 'Page unavailable') + ' · ModelSwarm';
     if (moveToPage(hash) || !hash) return;
-    // The discussion heading arrives after its bundled snapshot.
+    // A publisher badge can require an explicit file selection before the section exists.
+    const awaitsHub = pathname === '/hub' && ['#setup', '#run-reports', '#discussion-title', '#publish'].includes(hash);
     const observer = new MutationObserver(() => {
-      if (moveToPage(hash)) observer.disconnect();
+      if (moveToPage(hash)) stop();
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    const timeout = setTimeout(() => observer.disconnect(), 5000);
-    return () => {
+    let timeout: number | undefined;
+    if (!awaitsHub) timeout = window.setTimeout(stop, 5000);
+    function stop() {
       observer.disconnect();
-      clearTimeout(timeout);
-    };
+      window.clearTimeout(timeout);
+    }
+    return stop;
   }, [pathname, hash, model]);
 
   useEffect(() => {
@@ -124,6 +138,8 @@ export function App() {
         </a>
         <Routes>
           <Route path='/' element={<Home />} />
+          <Route path='/runs' element={<Runs />} />
+          <Route path='/hub' element={<Hub />} />
           <Route path='/models' element={<Catalogue />} />
           <Route path='/model' element={<ModelPage />} />
           <Route path='/release' element={<Release />} />

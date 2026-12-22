@@ -2,6 +2,8 @@
 
 The [curated snapshot](../../src/data/openface.json) lets visitors choose a single GGUF on Hugging Face or use BitTorrent. It adds 20 repositories with 53 single-file options to the separate [Pirate Face preview](../../src/data/pirateface-preview.json). The 2026-12-12 snapshot includes a second swarm on Pirate Face for 13 of these repositories and for the signed Qwen release.
 
+The [delivery metadata](../../cli/src/modelswarm/delivery.json) also covers 160 additional GGUFs in those repositories and the Qwen repository. Including the 54 curated files gives **214 distinct files** across 21 revisions. **Find a fit** can open them offline. The [refresh check](../../catalogue/README.md#check-pinned-download-availability) distinguishes a successful header request from a complete transfer. The CLI and Mac app check the selected file before inference. Only opt into peer assistance if you are willing to share pieces and expose your IP address to peers.
+
 The main download points to a pinned Hugging Face revision. The first choice is Q4_K_M or UD-Q4_K_M. Size filters use this file’s size. Other quantizations and the **total** size of each torrent are visible under the download. A full archive can be hundreds of gigabytes. Select the requested GGUF in the torrent client to avoid downloading the entire repository.
 
 ## How a match works

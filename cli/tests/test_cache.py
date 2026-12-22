@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import threading
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -40,12 +41,30 @@ class CacheTests(unittest.TestCase):
         snapshot = materialize(self.cache, manifest, self.digest, verified)
         self.assertEqual(snapshot, self.cache / "models--owner--model" / "snapshots" / ("a" * 40))
         self.assertEqual((snapshot / "nested/weights.gguf").read_bytes(), b"GGUF-test")
-        self.assertTrue((snapshot / "config.json").is_symlink())
         blob = self.cache / "models--owner--model" / "blobs" / manifest["files"][0]["sha256"]
+        self.assertTrue((snapshot / "config.json").samefile(blob))
+        if os.name != "nt":
+            self.assertTrue((snapshot / "config.json").is_symlink())
         inode = blob.stat().st_ino
         self.assertEqual(materialize(self.cache, manifest, self.digest, verified), snapshot)
         self.assertEqual(blob.stat().st_ino, inode)
         self.assertFalse((snapshot.parent.parent / "refs").exists())
+
+    def test_windows_without_symlink_privilege_accepts_only_its_own_blob_links(self):
+        manifest, verified = self.fixture({"nested/model.gguf": b"GGUF-test"})
+        denied = PermissionError("A required privilege is not held by the client")
+        denied.winerror = 1314
+        windows = SimpleNamespace(**(vars(os) | {"name": "nt"}))
+        with patch("modelswarm.cache.os", windows), patch.object(Path, "symlink_to", side_effect=denied):
+            snapshot = materialize(self.cache, manifest, self.digest, verified)
+            link = snapshot / "nested/model.gguf"
+            self.assertFalse(link.is_symlink())
+            self.assertTrue(link.samefile(snapshot.parent.parent / "blobs" / manifest["files"][0]["sha256"]))
+            self.assertEqual(materialize(self.cache, manifest, self.digest, verified), snapshot)
+            link.unlink()
+            link.write_bytes(b"GGUF-test")
+            with self.assertRaisesRegex(ValueError, "expected blob link"):
+                cached_files(self.cache, manifest, self.digest)
 
     def test_safe_subset_then_full_selection(self):
         manifest, verified = self.fixture({"config.json": b"{}", "model.py": b"print('never executed')"})

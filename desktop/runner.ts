@@ -1,17 +1,22 @@
+import { sameTarget } from './target.mjs';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { existsSync, realpathSync, statSync } from 'node:fs';
+import { lstat, readFile, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { CacheActivity, CacheMatch, CacheSelection, DesktopAction, DesktopState, RunMetrics } from './api';
+import type { CacheActivity, CacheMatch, CacheSelection, DesktopAction, DesktopState, RunMetrics, RunSettings, RunVerdict } from './api';
 
 type Operation = 'status' | 'run' | 'pull' | 'swarm' | 'seed' | 'download' | 'scan-cache' | 'share-cache';
+type RunInput = { prompt: string; settings?: RunSettings; reuse: boolean; expectedRoot?: string };
 type Update =
   | { event: 'file'; digest: string; name: string }
   | { event: 'status'; phase: 'idle' | 'paused' | 'ready' }
-  | { event: 'progress'; completed: number; total: number }
+  | { event: 'progress'; completed: number; total: number; unit?: 'pieces' | 'bytes' }
+  | { event: 'identity'; digest: string; root: string }
+  | { event: 'source'; source: string }
   | { event: 'running' }
-  | { event: 'result'; answer: string; metrics: RunMetrics }
+  | { event: 'result'; answer: string; metrics: RunMetrics; verdict?: RunVerdict }
   | { event: 'seed'; uploaded: number }
   | ({ event: 'shared'; uploaded: number } & CacheActivity)
   | { event: 'matches'; matches: CacheMatch[] };
@@ -41,6 +46,47 @@ export class Runner {
     this.update = update;
   }
 
+  // Only check named payloads inside this app. The renderer cannot supply a
+  // path. A matching size is a shortcut to setup, never permission to run.
+  async available(saved: unknown): Promise<Record<string, number>> {
+    const digest = /^[0-9a-f]{64}$/;
+    if (!Array.isArray(saved) || saved.length > 64 || saved.some((id) => typeof id !== 'string' || !digest.test(id))) throw new Error('Invalid saved files');
+    type Weight = { sha256: string; path: string; bytes: number };
+    const { demo, entries }: { demo: Weight; entries: { files: Weight[] }[] } = JSON.parse(await readFile(join(this.native, 'openface.json'), 'utf8'));
+    const expected = new Map([demo, ...entries.flatMap(({ files }) => files)].map((file) => [file.sha256, file]));
+    // The worker stores Hub-only downloads under a fixed name. Never use
+    // filenames or local paths from the renderer to discover files.
+    const variants: Pick<Weight, 'sha256' | 'bytes'>[] = JSON.parse(await readFile(join(this.native, 'modelswarm/delivery.json'), 'utf8'));
+    for (const { sha256, bytes } of variants) {
+      if (!expected.has(sha256)) expected.set(sha256, { sha256, bytes, path: 'weights.gguf' });
+    }
+    const present: Record<string, number> = {};
+    try {
+      if (!(await lstat(this.cache)).isDirectory() || (await realpath(this.cache)) !== this.cache) return present;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return present;
+      throw error;
+    }
+    await Promise.all(
+      [...new Set([...expected.keys(), ...saved])].map(async (id) => {
+        const file = expected.get(id);
+        const name = file?.path ?? 'weights.gguf';
+        if (!digest.test(id) || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.gguf$/i.test(name)) return;
+        const folder = join(this.cache, id);
+        const payload = join(folder, 'payload');
+        const path = join(payload, name);
+        try {
+          if (!(await lstat(folder)).isDirectory() || !(await lstat(payload)).isDirectory()) return;
+          const info = await lstat(path);
+          if (info.isFile() && info.nlink === 1 && info.size > 0 && (!file || info.size === file.bytes) && (await realpath(path)) === path) present[id] = info.size;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+      }),
+    );
+    return present;
+  }
+
   subscribe() {
     if (this.closing) return;
     // Seeding outlives navigation. Surface its failure only on Qwen and
@@ -48,7 +94,12 @@ export class Runner {
     const { id, error, sharing, seed } = this.state;
     const snapshot = id === 'demo' && this.seedError && !error ? { ...this.state, error: this.seedError } : this.state;
     if (sharing?.phase === 'ready' && (seed !== 'off' || this.peerTransfer)) {
-      const reason = seed !== 'off' ? 'Stop seeding on the Qwen page before sharing cached models.' : 'Pause the Qwen peer download before sharing cached models.';
+      const reason =
+        seed !== 'off'
+          ? 'Stop seeding on the Qwen page before sharing cached models.'
+          : id === 'demo'
+            ? 'Pause the Qwen peer download before sharing cached models.'
+            : 'Pause the peer download before sharing cached models.';
       this.update({ ...snapshot, sharing: { ...sharing, blocked: true, error: reason } });
     } else this.update(snapshot);
   }
@@ -66,16 +117,18 @@ export class Runner {
           this.invalidate();
         }
         break;
-      case 'select':
-        if (this.task || (request.id === this.state.id && this.state.phase !== 'unavailable')) return;
+      case 'select': {
+        if (this.task || (request.id === this.state.id && sameTarget(request.target, this.state.target) && this.state.phase !== 'unavailable')) return;
         this.file = undefined;
-        if (request.id !== 'demo' && !existsSync(join(this.native, 'weights', request.id + '.json'))) {
-          this.change({ id: request.id, phase: 'unavailable', result: undefined, error: 'This file is missing from your desktop build.' });
+        const selected = { id: request.id, target: request.target, completed: 0, total: 0, result: undefined, piecesRoot: undefined, unit: undefined, source: undefined };
+        if (!request.target && request.id !== 'demo' && !existsSync(join(this.native, 'weights', request.id + '.json'))) {
+          this.change({ ...selected, phase: 'unavailable', error: 'This file is missing from your desktop build.' });
           return;
         }
-        this.change({ id: request.id, phase: 'checking', completed: 0, total: 0, result: undefined, error: undefined });
+        this.change({ ...selected, phase: 'checking', error: undefined });
         this.start('status');
         break;
+      }
       case 'download':
         if (this.task || request.id !== this.state.id || !['idle', 'paused'].includes(this.state.phase)) return;
         this.change({ phase: 'downloading', error: undefined });
@@ -83,16 +136,30 @@ export class Runner {
         break;
       case 'run': {
         if (this.task || request.id !== this.state.id || !['idle', 'paused', 'ready'].includes(this.state.phase)) return;
-        if (request.id !== 'demo' && this.state.phase !== 'ready') return;
+        if (request.id !== 'demo' && this.state.phase !== 'ready' && !request.download) return;
+        if (request.peers && this.state.target && !request.expectedRoot) return;
         const local = this.state.phase === 'ready';
-        if (!local && request.peers && this.cacheWorker && this.state.sharing?.selection) {
+        if (!local && request.peers && (this.seeder || (this.cacheWorker && this.state.sharing?.selection))) {
           this.change({ error: 'Stop sharing on the Models page or uncheck BitTorrent to use HTTPS.' });
           return;
         }
         this.peerTransfer = !local && request.peers;
         // Only the worker may acknowledge that the file was reverified for this run.
-        this.change({ phase: local ? 'checking' : 'downloading', error: undefined, result: undefined });
-        this.start(local ? 'run' : this.peerTransfer ? 'swarm' : 'pull', request.prompt.trim());
+        this.change({
+          phase: local ? 'checking' : 'downloading',
+          error: undefined,
+          result: undefined,
+          source: local ? 'Local file' : undefined,
+          unit: undefined,
+          completed: 0,
+          total: 0,
+        });
+        this.start(local ? 'run' : this.peerTransfer ? 'swarm' : 'pull', {
+          prompt: request.prompt.trim(),
+          settings: request.settings,
+          reuse: request.reuse === true,
+          expectedRoot: request.expectedRoot,
+        });
         break;
       }
       case 'pause':
@@ -122,7 +189,7 @@ export class Runner {
           selection.preserve = preserve === true;
         }
         this.change({ sharing: { phase: 'checking', matches: sharing.matches, uploaded: 0, selection } });
-        this.start('share-cache', JSON.stringify(selection));
+        this.start('share-cache', selection);
         break;
       }
       case 'stop-cache':
@@ -184,12 +251,17 @@ export class Runner {
     this.subscribe();
   }
 
-  private start(operation: Operation, prompt = '') {
-    const child = spawn(join(this.native, 'python/bin/python3.11'), ['-IBS', join(this.native, 'worker.py'), operation, this.cache, this.state.id], {
-      cwd: this.native,
-      env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8' },
-      stdio: ['pipe', 'pipe', 'ignore'],
-    });
+  private start(operation: Operation, request?: CacheSelection | RunInput) {
+    const input = operation !== 'share-cache' && operation !== 'scan-cache' && operation !== 'seed';
+    const child = spawn(
+      join(this.native, 'python/bin/python3.11'),
+      ['-IBS', join(this.native, 'worker.py'), operation, this.cache, this.state.id, ...(input ? ['--request'] : [])],
+      {
+        cwd: this.native,
+        env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8' },
+        stdio: ['pipe', 'pipe', 'ignore'],
+      },
+    );
     if (operation === 'seed') this.seeder = child;
     else if (operation === 'scan-cache' || operation === 'share-cache') this.cacheWorker = child;
     else this.task = child;
@@ -201,7 +273,7 @@ export class Runner {
     child.stdin.on('error', () => {
       /* The close handler reports workers that exit before consuming stdin. */
     });
-    child.stdin.end(prompt);
+    child.stdin.end(JSON.stringify(input ? { target: this.state.target, ...request } : request));
     child.on('error', () => {
       /* spawn errors are followed by close. */
     });
@@ -224,8 +296,14 @@ export class Runner {
             this.file = join(this.cache, update.digest, 'payload', update.name);
           }
           break;
+        case 'identity':
+          if ((this.state.id === 'demo' || this.state.id === update.digest) && /^[a-f0-9]{64}$/.test(update.root)) this.change({ piecesRoot: update.root });
+          break;
+        case 'source':
+          this.change({ source: update.source });
+          break;
         case 'progress':
-          this.change({ completed: update.completed, total: update.total });
+          this.change({ completed: update.completed, total: update.total, unit: update.unit ?? 'pieces' });
           break;
         case 'status':
           status = update.phase;
@@ -236,7 +314,7 @@ export class Runner {
           if (this.state.phase !== 'pausing') this.change({ phase: 'running' });
           break;
         case 'result':
-          result = { run: ++this.completedRuns, answer: update.answer, metrics: update.metrics };
+          result = { run: ++this.completedRuns, answer: update.answer, metrics: update.metrics, verdict: update.verdict };
           break;
         case 'matches':
           matches = update.matches;
@@ -299,6 +377,16 @@ export class Runner {
       } else if (code === 0 && status) {
         if (status !== 'ready' && this.state.id === 'demo' && this.seeder) this.dispatch({ action: 'seed', enabled: false });
         this.change({ phase: status, error: operation === 'run' ? 'The local file changed. Download again to repair it.' : undefined });
+      } else if (code === 65 || code === 66) {
+        this.change({
+          phase: 'unavailable',
+          result: undefined,
+          piecesRoot: undefined,
+          error:
+            code === 65
+              ? 'This public file is unavailable or requires access. Check the repository and choose a public GGUF.'
+              : 'File verification failed. Check the original revision, SHA-256 and signed release before trying again.',
+        });
       } else if (this.state.phase === 'checking') {
         this.invalidate();
       } else if (code === 28) {

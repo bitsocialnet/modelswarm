@@ -1,6 +1,8 @@
 """Offline checks for the metadata bridge. Requires the CLI's pinned libtorrent."""
 
 import hashlib
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -36,6 +38,48 @@ def hybrid(name):
 
 
 class SourceTests(unittest.TestCase):
+    def test_extra_variants_need_exact_archive_and_hub_metadata(self):
+        from check_delivery import other_variants
+        from modelswarm import packing
+
+        repo = {"name": NAME, "revision": REVISION, "path": PATH, "bytes": len(CONTENTS), "sha256": DIGEST}
+        extra = "test-Q5_K_M.gguf"
+
+        def archive(folder, suffix):
+            files = {}
+            for name in [PATH, extra, "mmproj-Q8_0.gguf"]:
+                files[name] = folder / name
+                files[name].write_bytes(CONTENTS if name == PATH else b"GGUF" + suffix * 16384)
+            raw, info = packing.build("demo", files, "indexed")
+            identity = packing.identity(info)
+            return raw, {"source": "openface", "v1": identity["infohash_v1"], "v2": identity["infohash_v2"]}
+
+        with tempfile.TemporaryDirectory() as d:
+            raw, pin = archive(Path(d).resolve(), b"a")
+            other, conflict = archive(Path(d).resolve(), b"b")
+        key = DIGEST, len(CONTENTS), PATH
+        pins = {key: {"swarms": [pin]}}
+        row = {"size": 16388, "lfs": {"size": 16388, "sha256": hashlib.sha256(b"GGUF" + b"a" * 16384).hexdigest()}}
+        rows = [{**row, "rfilename": name} for name in [extra, "mmproj-Q8_0.gguf", "missing.gguf"]]
+        source = {**SOURCE, "siblings": [*SOURCE["siblings"], *rows]}
+        with patch.object(openface, "get_json", return_value=source), patch.object(openface, "read_torrent", return_value=raw) as read:
+            added, = other_variants(repo, pins)
+            self.assertEqual(added["path"], extra)
+            self.assertEqual(added["swarms"], [pin])
+            self.assertEqual(added["sha256"], row["lfs"]["sha256"])
+            self.assertEqual(added["piecesRoot"], lt.bdecode(raw)[b"info"][b"file tree"][extra.encode()][b""][b"pieces root"].hex())
+            read.return_value = other
+            with self.assertRaises(ValueError):
+                list(other_variants(repo, pins))
+            read.side_effect = [raw, other]
+            with self.assertRaisesRegex(ValueError, "Conflicting"):
+                list(other_variants(repo, {key: {"swarms": [pin, conflict]}}))
+            read.side_effect = None
+            read.return_value = raw
+            rows[0]["size"] += 1
+            with self.assertRaisesRegex(ValueError, "Invalid weight metadata"):
+                list(other_variants(repo, pins))
+
     def test_two_swarms_can_refer_to_one_gguf_but_must_not_swap_infohashes(self):
         first, h1, h2 = hybrid(b"test-a")
         second, b1, b2 = hybrid(b"test-b")

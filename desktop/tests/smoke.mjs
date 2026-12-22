@@ -1,5 +1,5 @@
 import { _electron as electron } from 'playwright-core';
-import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
@@ -60,8 +60,28 @@ try {
     });
   });
   await page.reload({ waitUntil: 'networkidle' });
-  await page.locator('#run-reports').waitFor();
+  await page.getByRole('heading', { name: 'Find a model for this Mac' }).waitFor();
+  assert.equal(await page.evaluate(() => location.hash), '#/');
   assert.deepEqual(await client.evaluate(() => [...globalThis.remoteOrigins]), []);
+  const local = page.getByRole('region', { name: 'On this Mac' });
+  await local.getByRole('link', { name: new RegExp(weights.path) }).waitFor();
+  if (process.env.SMOLLM_FILE) await local.getByText(smol.files[0].path).waitFor();
+  await page.screenshot({ path: 'build/home-smoke.png' });
+  await page.getByRole('button', { name: 'Detect my Mac' }).click();
+  const capacity = page.getByRole('spinbutton', { name: 'Total GiB' });
+  await page.waitForFunction(() => Number(document.querySelector('main input[type=number]')?.value) > 0);
+  assert.equal(await page.evaluate(() => location.hash), '#/runs?view=fit');
+  const detected = Number(await capacity.inputValue());
+  assert.ok(detected > 0);
+  await page.locator('main tbody tr').first().waitFor();
+  await page.getByRole('banner').getByRole('link', { name: 'ModelSwarm home' }).click();
+  await page.getByRole('link', { name: 'Find models for this Mac' }).waitFor();
+  await page.getByRole('link', { name: 'Try Qwen' }).waitFor();
+  await local.getByRole('link', { name: new RegExp(weights.path) }).click();
+  await page.locator('#run-reports').waitFor();
+  await page.waitForFunction(() => Number(document.querySelector('#setup input[type=number]')?.value) > 0);
+  assert.equal(Number(await capacity.inputValue()), detected);
+  assert.ok((await page.getByRole('combobox', { name: 'Memory', exact: true }).inputValue()) === 'unified');
   await page.getByRole('button', { name: 'Run on this Mac' }).click();
   const answer = await page.getByRole('link', { name: 'Review run report before sharing' }).locator('..').innerText();
   assert.match(answer, /Jupiter/i);
@@ -87,6 +107,10 @@ try {
   assert.equal(report.file.sha256, weights.sha256);
   assert.ok(report.report.generation_tokens_per_second > 0);
   assert.equal(report.report.verdict, 'works');
+  assert.equal(report.report.profile.workload, 'planet-v1');
+  assert.equal(report.report.profile.sample_match, true);
+  assert.ok(report.report.profile.prompt_tokens > 0);
+  assert.equal(report.report.profile.temperature, 0);
   assert.ok(!JSON.stringify(report).includes('Jupiter'));
   assert.equal(await page.locator('#run-report-hardware').inputValue(), report.report.hardware);
   assert.equal(await page.locator('#run-report-runtime').inputValue(), report.report.runtime);
@@ -94,13 +118,49 @@ try {
   assert.equal(await page.evaluate(() => location.hash), '#/release#run-reports');
   await page.locator('#desktop-prompt').fill('This is a different question.');
   assert.equal(await page.getByRole('link', { name: 'Review run report before sharing' }).count(), 0);
-  // Save an answer in the native process and verify it is not attached to a new prompt after navigation.
+  // Browse a different model while the first worker finishes. Only an
+  // explicit return may display the old answer alongside another prompt.
   await page.locator('#desktop-prompt').fill('Which is the largest planet?');
   await page.getByRole('button', { name: 'Run on this Mac' }).click();
+  await page.evaluate((row) => {
+    location.hash = '#/model?m=' + encodeURIComponent(row.name) + '&hash=' + row.infohash;
+  }, smol);
+  const viewResult = page.getByRole('link', { name: 'View result' });
+  await viewResult.waitFor();
+  await page.locator('#desktop-prompt:enabled').waitFor();
+  assert.equal(await page.getByRole('link', { name: /^Review run report/ }).count(), 0);
+  assert.ok(!(await page.evaluate(() => JSON.stringify([sessionStorage, localStorage, history.state, location.href]).includes('Which is the largest planet?'))));
+  await viewResult.click();
+  await page.getByText('Last run · Custom prompt').waitFor();
+  assert.match(await page.locator('#last-run').innerText(), /Jupiter/i);
   await page.getByRole('link', { name: 'Review run report before sharing' }).waitFor();
+  await page.getByRole('button', { name: 'Hide', exact: true }).click();
+  assert.equal(await viewResult.count(), 0);
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Run on this Mac' }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Review run report before sharing' }).count(), 0);
+  await page.locator('#setup').getByRole('combobox', { name: 'Context limit' }).selectOption('512');
+  await page.getByLabel('Test prompt', { exact: true }).selectOption('inventory-v1');
+  await page.getByRole('button', { name: 'Run on this Mac' }).click();
+  await page.getByText(/The prompt is too long/).waitFor();
+  await page.getByRole('link', { name: 'Review run report before sharing' }).click();
+  assert.equal(await page.locator('#run-report-verdict').inputValue(), 'context-limit');
+  assert.equal(await page.locator('#run-report-context').inputValue(), '512');
+  assert.equal(await page.locator('#run-report-generation-speed').inputValue(), '');
+  await page.getByRole('button', { name: 'Save on this device' }).click();
+  await page
+    .getByRole('cell', { name: /Prompt too long/ })
+    .first()
+    .waitFor();
+  await page.getByRole('link', { name: 'Compare saved runs' }).click();
+  const mine = page.getByRole('table', { name: 'Your run reports' });
+  await mine.getByText('Prompt too long', { exact: true }).waitFor();
+  assert.equal(await mine.locator('tbody tr').count(), 1);
+  await mine.getByRole('link', { name: /^Use settings/ }).click();
+  await page.locator('#setup').getByRole('combobox', { name: 'Context limit' }).waitFor();
+  assert.equal(await page.locator('#setup').getByRole('combobox', { name: 'Context limit' }).inputValue(), '512');
+  assert.equal(await page.getByLabel('Test prompt', { exact: true }).inputValue(), 'inventory-v1');
+  console.log('Reopened the saved context failure with the exact settings and no invented speed.');
   const open = async (entry) =>
     page.evaluate((row) => {
       location.hash = '#/model?m=' + encodeURIComponent(row.name) + '&hash=' + row.infohash;
@@ -110,16 +170,26 @@ try {
   const dropdown = page.getByRole('combobox', { name: /Choose a file/ });
   await dropdown.selectOption({ index: 1 });
   await page.getByText(multiple.files[1].path, { exact: true }).first().waitFor();
-  await page.getByRole('button', { name: /^Download [0-9]/ }).waitFor();
-  assert.equal(await page.locator('#desktop-prompt').count(), 0);
+  await page.getByRole('button', { name: /^Download & run · [0-9]/ }).waitFor();
+  assert.equal(await page.locator('#desktop-prompt').count(), 1);
   await open(smol);
   if (process.env.SMOLLM_FILE) {
     await page.locator('#desktop-prompt').fill('What is the capital of France? Give the city only.');
+    // Older speed-only observations have no replayable settings.
+    const sampleFilter = page.getByRole('combobox', { name: 'Test prompt filter' });
+    await sampleFilter.selectOption('planet-v1');
+    const firstDetails = page.getByRole('button', { name: /^Show details for/ }).first();
+    await firstDetails.click();
+    const preset = page.getByRole('link', { name: 'Use these settings' }).first();
+    await preset.waitFor();
     // Capture the actual generating state even on a Mac that answers before Playwright polls.
     await page.evaluate(() => {
       const observer = new MutationObserver(() => {
         if (!document.querySelector('#desktop-prompt:disabled')) return;
-        window.fileLocked = document.querySelector('#weight')?.disabled && !document.querySelector('nav[aria-label="Filter run reports by quantization"] a');
+        window.fileLocked =
+          document.querySelector('#weight')?.disabled &&
+          !document.querySelector('nav[aria-label="Filter run reports by quantization"] a') &&
+          !document.querySelector('#run-reports a[href$="#setup"]');
         observer.disconnect();
       });
       observer.observe(document.getElementById('main'), { attributes: true, attributeFilter: ['disabled'], childList: true, subtree: true });
@@ -127,8 +197,10 @@ try {
     await page.getByRole('button', { name: 'Run on this Mac' }).click();
     await page.getByText('Paris', { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => window.fileLocked), true);
+    await preset.waitFor();
+    await sampleFilter.selectOption('');
     assert.ok(await dropdown.isEnabled());
-    assert.equal(await dropdown.inputValue(), smol.files[0].sha256);
+    assert.equal(await dropdown.inputValue(), smol.files[0].path);
     await page.getByRole('navigation', { name: 'Filter run reports by quantization' }).waitFor();
     await page.getByRole('link', { name: 'Review run report', exact: true }).click();
     await page.locator('#run-report-hardware').waitFor();
@@ -140,10 +212,14 @@ try {
     assert.equal(saved.files[0].sha256, smol.files[0].sha256);
     assert.equal(saved.files[0].pieces_root, smol.files[0].piecesRoot);
     assert.ok(saved.generation_tokens_per_second > 0);
+    assert.equal(saved.schema, 'modelswarm.run-report.v1');
+    assert.equal(saved.profile.workload, undefined);
+    assert.equal(saved.profile.sample_match, undefined);
+    assert.ok(saved.profile.generation_steps > 0);
     assert.doesNotMatch(JSON.stringify(saved), /Paris|capital of France/);
     console.log('Ran SmolLM2 and saved a private measurement for that file.');
   } else {
-    await page.getByRole('button', { name: /Download 270.6 MB/ }).waitFor();
+    await page.getByRole('button', { name: /Download & run · 270.6 MB/ }).waitFor();
   }
   await page.screenshot({ path: 'build/curated-smoke.png' });
   await page.setViewportSize({ width: 375, height: 810 });
@@ -156,7 +232,8 @@ try {
   const cached = panel.getByRole('checkbox', { name: /Ollama/ });
   await cached.waitFor();
   assert.equal(await cached.isChecked(), false);
-  assert.equal(await panel.getByRole('checkbox').count(), 1);
+  assert.equal(await panel.getByRole('checkbox').count(), process.env.SMOLLM_FILE ? 2 : 1);
+  if (process.env.SMOLLM_FILE) assert.equal(await panel.getByRole('checkbox', { name: /ModelSwarm/ }).isChecked(), false);
   const start = panel.getByRole('button', { name: 'Start sharing' });
   assert.equal(await start.isEnabled(), false);
   await cached.check();
@@ -189,6 +266,7 @@ try {
   // verified matches can start a peer session, so this stays entirely offline.
   await preserve.uncheck();
   renameSync(blobs, join(profile, 'offline-fixture'));
+  renameSync(join(profile, 'models'), join(profile, 'offline-downloads'));
   await panel.getByRole('button', { name: 'Scan again' }).click();
   await panel.getByText(/No matching files found/).waitFor();
   await automatic.check();
@@ -199,6 +277,49 @@ try {
   await panel.getByText(/Sharing stopped/).waitFor();
   assert.ok(await panel.getByRole('radio', { name: 'Choose files' }).isChecked());
   console.log('Passed preservation preview, separate opt-in, automatic worker start and stop.');
+  // Repeat a cold open using only a model that belongs to a separate runtime.
+  renameSync(join(profile, 'offline-fixture'), blobs);
+  if (process.env.RELEASE_BUNDLE) {
+    await page.evaluate(() => {
+      location.hash = '#/hub';
+    });
+    await page.getByLabel('Open signed release').setInputFiles(resolve(process.env.RELEASE_BUNDLE));
+    await page.getByText(/Signature and manifest match/).waitFor();
+    await page.getByRole('link', { name: weights.path, exact: true }).click();
+    await page.locator('#run-reports').waitFor();
+  } else {
+    await page.evaluate(() => {
+      location.hash = '#/release';
+    });
+  }
+  const reuse = page.getByRole('checkbox', { name: /Check local ModelSwarm/ });
+  await reuse.waitFor();
+  assert.equal(await reuse.isChecked(), false);
+  await reuse.check();
+  const optIn = page.getByRole('checkbox', { name: /Use BitTorrent/ });
+  if (await optIn.count()) assert.equal(await optIn.isChecked(), false);
+  await page.getByRole('button', { name: /^Download & run/ }).click();
+  if (process.env.RELEASE_BUNDLE) {
+    await page.getByRole('banner').getByRole('link', { name: 'ModelSwarm home' }).click();
+    await page.getByRole('link', { name: 'View result' }).click();
+    await page.getByText(/Signature checked/).waitFor();
+  }
+  await page.getByText(/Ollama cache · File verified/).waitFor();
+  await page.getByText(/Answer contains the expected text/).waitFor();
+  const original = statSync(join(blobs, 'sha256-' + weights.sha256));
+  const reused = statSync(join(payload, weights.path));
+  assert.equal(reused.size, original.size);
+  assert.notEqual(reused.ino, original.ino);
+  assert.equal(reused.nlink, 1);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  if (process.env.RELEASE_BUNDLE) {
+    await page.getByRole('link', { name: 'Review run report', exact: true }).click();
+    await page.locator('#run-report-hardware').waitFor();
+    assert.match(await page.evaluate(() => location.hash), /[?&]release=Qm/);
+    assert.equal(await page.locator('#run-report-verdict').inputValue(), 'works');
+    console.log('Verified a signed publisher release, reused the cache and reviewed the report offline.');
+  }
+  console.log('Reused a verified private file from a separate Ollama cache.');
   await page.evaluate(() => {
     location.hash = '#/release';
   });

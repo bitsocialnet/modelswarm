@@ -10,7 +10,7 @@ export function Roadmap() {
         <SectionHead
           source='roadmap.md'
           id='roadmap-title'
-          lede='The CLI, the local endpoint and signed publishing work as prototypes. Next comes what users need first. The desktop client, BSIPs, datasets, scanners, .bso names and a treasury wait. Estimates are focused work, not dates.'
+          lede='The Mac app and CLI are local builds. The next tests cover first runs, real downloads and independent feedback.'
         >
           What gets built, in order
         </SectionHead>
@@ -24,9 +24,7 @@ export function Roadmap() {
               <h3 className={styles.title}>{step.title}</h3>
               <p className={styles.body}>{step.body}</p>
               <span className={styles.estimate}>{step.estimate}</span>
-              {i + 1 === USEFUL_ALONE_AFTER && (
-                <p className={styles.milestone}>From here the tool is useful to one person with no publishers and no hubs: any model, verified, in their own runtime.</p>
-              )}
+              {i + 1 === USEFUL_ALONE_AFTER && <p className={styles.milestone}>You can choose and run a supported file before anyone posts a report.</p>}
             </li>
           ))}
         </ol>

@@ -6,6 +6,8 @@ import { Footer } from './sections/footer';
 import { ModelSources } from './components/model-sources/model-sources';
 import { isDesktop } from './lib/desktop';
 import { BrowserRun } from './components/browser-run/browser-run';
+import { RunSetup } from './components/run-setup/run-setup';
+import pinned from './data/openface.json';
 import { DesktopRun } from './components/desktop/desktop-run';
 import { CheckIcon, FileIcon, KeyIcon, DownloadIcon } from './components/icons/icons';
 import { demoEntry, formatBytes } from './data/catalogue';
@@ -16,6 +18,8 @@ import { Bones } from './components/bones/bones';
 import releaseHead from './bones/release-head.bones.json';
 import styles from './model-page.module.css';
 
+const { demo } = pinned;
+const gguf = { ...demo, https: demoModel.https, quantization: demoModel.quantization };
 const reportFile = { path: release.weights.path, sha256: release.weights.sha256, pieces_root: demoModel.piecesRoot, quantization: demoModel.quantization };
 
 function CommandBlock({ command, label, copyLabel }: { command: string; label: string; copyLabel: string }) {
@@ -53,7 +57,7 @@ export default function Release() {
   const desktop = isDesktop();
   return (
     <>
-      <Topbar current='release' />
+      <Topbar />
       <main className={`wrap ${styles.main}`} id='main'>
         <Bones name='release-head' bones={releaseHead} loading={false} label='Opening the release…'>
           <header className={styles.intro}>
@@ -98,7 +102,11 @@ export default function Release() {
           </header>
         </Bones>
         <div className={styles.flow}>
-          {desktop && <DesktopRun />}
+          {desktop && (
+            <RunSetup curated repo={demo.name} revision={demo.revision} file={gguf} files={[gguf]} page='#/release'>
+              {(settings, onSample) => <DesktopRun settings={settings} onSample={onSample} />}
+            </RunSetup>
+          )}
           <ReleaseDiscussion
             publisher={release.publisher}
             releaseCid={release.release_cid}
@@ -128,6 +136,9 @@ export default function Release() {
                     Open the downloaded GGUF in a local app such as LM Studio. If you use <a href='https://github.com/ggml-org/llama.cpp'>llama.cpp</a>, open a terminal
                     in the download folder and run this command.
                   </p>
+                  <RunSetup curated repo={demo.name} revision={demo.revision} file={gguf} files={[gguf]} page='#/release'>
+                    {() => null}
+                  </RunSetup>
                   <CommandBlock command={run.command} label='llama.cpp command' copyLabel='Copy' />
                   {hasMeasuredRun && (
                     <p className={styles.note}>

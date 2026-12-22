@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron';
-import type { IpcMainEvent } from 'electron';
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
+import { cpus, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assetPath, documentUrl, isAppPage, validAction, webLink } from './policy';
@@ -20,7 +21,7 @@ async function openClient() {
     headers.set('Referrer-Policy', 'no-referrer');
     headers.set(
       'Content-Security-Policy',
-      "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://127.0.0.1:* ws://localhost:* https://ipfs.filebase.io https://delegated-ipfs.dev https://159.195.210.230:4402",
+      "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://127.0.0.1:* ws://localhost:* https://ipfs.filebase.io https://delegated-ipfs.dev https://159.195.210.230:4402 https://huggingface.co",
     );
     return new Response(response.body, { headers, status: response.status });
   });
@@ -33,7 +34,7 @@ async function openClient() {
     webPreferences: { preload: join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true },
   });
   const view = win.webContents;
-  const allowed = (event: IpcMainEvent) => event.sender === view && event.senderFrame === view.mainFrame && isAppPage(view.mainFrame.url);
+  const allowed = (event: IpcMainEvent | IpcMainInvokeEvent) => event.sender === view && event.senderFrame === view.mainFrame && isAppPage(view.mainFrame.url);
   const runner = new Runner(
     join(process.resourcesPath, 'native'),
     join(app.getPath('userData'), 'models'),
@@ -42,6 +43,14 @@ async function openClient() {
     },
     (file) => shell.showItemInFolder(file),
   );
+  ipcMain.handle('models:available', (event, saved: unknown) => {
+    if (!allowed(event)) throw new Error('Open ModelSwarm first.');
+    return runner.available(saved);
+  });
+  ipcMain.handle('models:hardware', (event) => {
+    if (!allowed(event)) throw new Error('Open ModelSwarm first.');
+    return { chip: cpus()[0]?.model || 'Apple Silicon', gib: Math.round(totalmem() / 2 ** 30) };
+  });
   ipcMain.on('models:subscribe', (event) => {
     if (allowed(event)) runner.subscribe();
   });
@@ -80,7 +89,7 @@ async function openClient() {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  await win.loadURL(documentUrl + '#/release');
+  await win.loadURL(documentUrl + '#/');
 }
 
 if (app.requestSingleInstanceLock()) {

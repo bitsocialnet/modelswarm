@@ -20,6 +20,7 @@ type ComposerProps = {
   identity: string | null;
   privateKey: string;
   text: string;
+  question?: { citation: string; confirmed: boolean; online: boolean; checkPeers: boolean };
   phase: DiscussionPhase;
   challenge: DiscussionChallengeForm | null;
   replyInput: RefObject<HTMLTextAreaElement | null>;
@@ -43,6 +44,7 @@ export function DiscussionComposer({
   identity,
   privateKey,
   text,
+  question,
   phase,
   challenge,
   replyInput,
@@ -74,10 +76,10 @@ export function DiscussionComposer({
   if (scope === 'report' && !active) return null;
   return (
     <div className={styles.composer}>
-      {scope === 'reply' && canPost && (
+      {scope === 'reply' && (canPost || question) && (
         <div className={styles.actions}>
           <button type='button' className='button' aria-expanded={mode === 'reply'} onClick={() => onModeChange(mode === 'reply' ? null : 'reply')} disabled={busy}>
-            {mode === 'reply' ? 'Close reply' : 'Reply'}
+            {question ? 'Close question' : mode === 'reply' ? 'Close reply' : 'Reply'}
           </button>
         </div>
       )}
@@ -95,10 +97,16 @@ export function DiscussionComposer({
           )}
         </p>
       )}
-      {mode === 'reply' && canPost && (
+      {mode === 'reply' && (canPost || question) && (
         <form className={styles.replyForm} method='post' onSubmit={(event) => void onPublish(event)} aria-label='Reply to this release'>
           <div className={styles.field}>
-            <label htmlFor='discussion-reply'>Your reply</label>
+            {question && (
+              <>
+                <p>This question will be public in the release discussion. The author may not receive a notification.</p>
+                <code className={styles.identity}>{question.citation}</code>
+              </>
+            )}
+            <label htmlFor='discussion-reply'>{question ? 'Your public question' : 'Your reply'}</label>
             <textarea
               ref={replyInput}
               id='discussion-reply'
@@ -111,10 +119,19 @@ export function DiscussionComposer({
               disabled={busy}
               aria-describedby='discussion-reply-help'
             />
-            <p id='discussion-reply-help'>Up to 4,096 UTF-8 bytes.</p>
+            <p id='discussion-reply-help'>
+              Up to 4,096 UTF-8 bytes{question ? ' including the author and report reference' : ''}.
+              {question &&
+                !sharedGateway &&
+                (!question.online
+                  ? question.checkPeers
+                    ? ' “Check live replies” verifies the report before posting. Peers can see your IP address.'
+                    : ' Connect in discussion settings to verify the report before posting.'
+                  : !question.confirmed && ' This report is missing from the live discussion. Refresh to check again.')}
+            </p>
           </div>
-          <button className='button button-create' type='submit' disabled={busy || identity === null}>
-            {phase === 'posting' ? 'Publishing…' : 'Publish reply'}
+          <button className='button button-create' type='submit' disabled={busy || !canPost || identity === null || question?.confirmed === false}>
+            {phase === 'posting' ? 'Publishing…' : question ? 'Publish question' : 'Publish reply'}
           </button>
         </form>
       )}

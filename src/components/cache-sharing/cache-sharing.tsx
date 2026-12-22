@@ -104,7 +104,7 @@ function CacheOptions({ sharing }: { sharing: CacheSharing }) {
       </fieldset>
       {automatic ? (
         <p>
-          Check all four caches every minute and share verified matches while space remains, including files you add later.
+          Check the listed folders every minute and share verified matches while space remains, including files you add later.
           {preserve && ' If a check falls during a download, it waits until that file finishes.'}
         </p>
       ) : (
@@ -251,7 +251,10 @@ export function CacheSharingPanel() {
           {busy ? (
             <p>{sharing.phase === 'scanning' ? 'Scanning stays offline.' : 'Stop here or quit the app to end this session. Sharing won’t restart automatically.'}</p>
           ) : (
-            <p>Scan this Mac’s default Hugging Face, LM Studio, Ollama and OpenAgents folders offline. Then choose files or set up automatic sharing.</p>
+            <p>
+              Check ModelSwarm downloads and the default ModelSwarm CLI, Hugging Face, OpenFace, LM Studio, Ollama and OpenAgents folders on this Mac. The scan stays
+              offline.
+            </p>
           )}
         </div>
         {busy ? (

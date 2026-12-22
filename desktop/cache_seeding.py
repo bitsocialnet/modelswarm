@@ -13,6 +13,7 @@ import time
 
 import libtorrent as lt
 from modelswarm import packing
+from modelswarm.swarm import upload_params
 from modelswarm.cache import ensure_directory
 from modelswarm.formats import validate_file_format
 from modelswarm.upstream import PublicHub, UpstreamError
@@ -26,6 +27,8 @@ def roots(home):
         ("LM Studio", home / ".cache/lm-studio/models"),
         ("Ollama", home / ".ollama/models/blobs"),
         ("OpenAgents", home / ".openagents/models"),
+        ("OpenFace", home / ".openface/models"),
+        ("ModelSwarm CLI", home / ".cache/modelswarm/hub"),
     )
 
 
@@ -74,12 +77,17 @@ def cache_files(root):
         return
 
 
-def scan(home, records, staging=None, room=None, misses=None):
+def scan(home, records, staging=None, room=None, misses=None, downloads=None):
     if not records:
         return []
     sizes = {entry["bytes"] for entry in records.values()}
     matches = {}
-    for source, root in roots(home):
+    locations = roots(home)
+    if downloads is not None:
+        # A scan must never adopt temporary preservation or sharing clones.
+        locations += tuple(("ModelSwarm", downloads / key / "payload") for key in records
+                           if re.fullmatch(r"[a-f0-9]{64}", key))
+    for source, root in locations:
         for _, _, names, directory in cache_files(root):
             for name in names:
                 if os.getppid() == 1:
@@ -119,6 +127,8 @@ def scan(home, records, staging=None, room=None, misses=None):
                         if room is not None:
                             room -= entry["bytes"]
                         matches[digest] = match_for(entry, source)
+                        if len(matches) == len(records):
+                            return list(matches.values())
                 except OSError:
                     # An inaccessible or disappearing cache entry is not a match.
                     continue
@@ -148,33 +158,6 @@ def rebuild_torrent(plan, archive, files, staging):
             if hashes["infohash_v1"] == plan["infohash"] and hashes["infohash_v2"] == archive:
                 return lt.bencode({b"info": info, b"piece layers": lt.bdecode(encoded)[b"piece layers"]})
     return None
-
-
-def upload_params(raw, files, staging, archive):
-    info = lt.torrent_info(raw)
-    if str(info.info_hashes().v2) != archive or info.priv():
-        raise ValueError("Unexpected swarm")
-    storage = info.layout()
-    params = lt.add_torrent_params()
-    params.ti = info
-    params.save_path = str(staging)
-    params.flags &= ~(lt.torrent_flags.auto_managed | lt.torrent_flags.paused)
-    params.flags |= (lt.torrent_flags.upload_mode | lt.torrent_flags.disable_lsd | lt.torrent_flags.disable_pex
-                     | lt.torrent_flags.override_trackers | lt.torrent_flags.override_web_seeds)
-    # No archive-supplied paths reach disk. Leave everything else at zero
-    # priority and keep upload_mode on even if an archive is only partly held.
-    aliases = {i: f"{archive}.{i}.unused" for i in range(info.num_files())}
-    priorities = [0] * info.num_files()
-    for entry in files:
-        index, = (i for i in range(info.num_files()) if str(storage.root(i)) == entry["piecesRoot"]
-                  and storage.file_size(i) == entry["bytes"] and storage.file_name(i) == entry["path"])
-        if storage.file_offset(index) % info.piece_length():
-            raise ValueError("Weight must start on a piece boundary")
-        aliases[index] = entry["sha256"]
-        priorities[index] = 4
-    params.renamed_files = aliases
-    params.file_priorities = priorities
-    return params
 
 
 def preserve(entry, destination, progress, *, allow_probe):
@@ -311,7 +294,7 @@ class Sharing:
             self.report(scanning=True)
             candidates = {key: entry for key, entry in self.records.items()
                           if key not in self.active and entry["bytes"] <= self.room}
-            self.adopt(scan(Path.home(), candidates, self.staging, self.room, self.misses))
+            self.adopt(scan(Path.home(), candidates, self.staging, self.room, self.misses, self.staging.parent))
             self.next_scan = time.monotonic() + 60
         self.report()
 
@@ -357,7 +340,7 @@ class Sharing:
 def share(native, root, demo, request, emit):
     records = catalogue(native, demo)
     if request is None:
-        emit("matches", matches=scan(Path.home(), records))
+        emit("matches", matches=scan(Path.home(), records, downloads=root))
         return
     if not isinstance(request, dict) or request.keys() - {"ids", "uploadMiB", "storageGiB", "auto", "preserve"}:
         raise ValueError("Unexpected cache sharing options")
@@ -380,7 +363,7 @@ def share(native, root, demo, request, emit):
                 if rescue:
                     sharing.rescue()
             else:
-                matches = scan(Path.home(), chosen, sharing.staging, budget)
+                matches = scan(Path.home(), chosen, sharing.staging, budget, downloads=root)
                 if len(matches) != len(chosen):
                     raise ValueError("Selected files missing or unavailable")
                 sharing.adopt(matches)

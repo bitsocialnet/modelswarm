@@ -48,7 +48,7 @@ def bridge(request, timeout=120):
         raise ValueError("PKC timeout must be finite and between 0 and 3600 seconds")
     executable = os.environ.get("MODELSWARM_NODE") or shutil.which("node")
     if not executable or not (BRIDGE.parent / "node_modules" / "@pkcprotocol" / "pkc-js").exists():
-        raise ValueError("install Node and the pinned PKC bridge dependencies; see cli/RELEASES.md")
+        raise ValueError("install Node and Corepack, then run modelswarm setup-bridge; see cli/RELEASES.md")
     environment = {key: value for key, value in os.environ.items()
                    if key not in ("DEBUG", "PKC_LOG_LEVEL", "NODE_OPTIONS")}
     # CLI startup resolves profiles before serve installs its own signal handlers.
@@ -67,14 +67,17 @@ def bridge(request, timeout=120):
     try:
         process = subprocess.Popen([executable, "--max-old-space-size=512", str(BRIDGE)],
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                   text=True, env=environment, start_new_session=True)
+                                   text=True, encoding="utf-8", env=environment, start_new_session=True)
         output, _ = process.communicate(json.dumps({**request, "timeout": timeout}), timeout=timeout + 8)
     except (subprocess.TimeoutExpired, KeyboardInterrupt):
         raise ValueError("PKC operation interrupted or timed out; a publish or renewal may have succeeded; check before retrying")
     finally:
         if process is not None and process.poll() is None:
             try:
-                os.killpg(process.pid, signal.SIGKILL)
+                if os.name == "nt":
+                    process.kill()
+                else:
+                    os.killpg(process.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
             process.communicate()
@@ -92,7 +95,7 @@ def bridge(request, timeout=120):
 
 
 def keygen(args):
-    output = args.output.absolute()
+    output = args.output.expanduser().absolute()
     output = output.parent.resolve() / output.name
     if output.exists() or output.is_symlink():
         raise ValueError("key output already exists; refusing to replace it")
@@ -108,6 +111,7 @@ def keygen(args):
 
 
 def read_key(path):
+    path = path.expanduser()
     before = path.lstat()
     if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > 4096:
         raise ValueError("key must be a small private regular file, not a symlink or hardlink")
@@ -224,24 +228,31 @@ def resolve(value, *, rpc=None, timeout=120, allow_local=False):
                               "release_uri": release_uri(result["publisher"], release, result["cid"])}
 
 
+def read_card(path, private_key):
+    if not path:
+        return ""
+    with path.open("rb") as stream:
+        raw = stream.read(24 * 1024 + 1)
+    if len(raw) > 24 * 1024:
+        raise ValueError("model card exceeds 24 KiB")
+    card = raw.decode("utf-8")
+    if private_key in card or KEY_SCHEMA in card:
+        raise ValueError("the model card cannot include a signing key")
+    return card
+
+
 def publish(args):
     manifest, digest = load_manifest(args.manifest)
     if args.manifest_url.startswith("ipfs://") and args.manifest.stat().st_size > MAX_IPFS_MANIFEST_BYTES:
         raise ValueError("IPFS manifests are limited to 1 MiB by the pinned PKC SDK; use an HTTPS manifest URL")
     rpc = rpc_url(args.rpc)
     private_key = read_key(args.key)
+    card = read_card(args.card, private_key)
     # Fetch and validate before publishing a public pointer, including exact bytes.
     reference = {"url": args.manifest_url, "sha256": digest}
     remote, _ = manifest_from_reference(reference, rpc=rpc, timeout=args.rpc_timeout, allow_local=args.allow_local_sources)
     if remote != manifest:
         raise ValueError("manifest URL does not serve the input manifest")
-    card = ""
-    if args.card:
-        with args.card.open("rb") as stream:
-            raw = stream.read(24 * 1024 + 1)
-        if len(raw) > 24 * 1024:
-            raise ValueError("model card exceeds 24 KiB")
-        card = raw.decode("utf-8")
     release = {"schema": "modelswarm/release/v0", "name": manifest["name"], "version": manifest["version"],
                "manifest": reference, "modelCard": card}
     result = bridge({"op": "publish", "rpc": rpc, "privateKey": private_key, "release": release}, args.rpc_timeout)

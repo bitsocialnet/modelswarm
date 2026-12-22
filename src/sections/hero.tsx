@@ -1,3 +1,6 @@
+import { useNavigate } from 'react-router-dom';
+import { isDesktop } from '../lib/desktop';
+import { useDeviceMemory } from '../components/run-setup/memory-controls';
 import { ModelSearch } from '../components/model-search/model-search';
 import { KeyAvatar } from '../components/key-avatar/key-avatar';
 import { CheckIcon, ArrowRightIcon } from '../components/icons/icons';
@@ -13,18 +16,61 @@ const quick = [
   ...['Qwen', 'Gemma', 'MiniCPM', 'SmolLM'].map((label) => ({ label, href: catalogueSearch(label) })),
 ];
 
+function MacFit() {
+  const navigate = useNavigate();
+  const { detect, chip, memory } = useDeviceMemory();
+  if (chip && memory)
+    return (
+      <p className={styles.match}>
+        <a className='button button-small' href='#/runs?view=fit'>
+          Find models for this Mac <ArrowRightIcon size={14} />
+        </a>
+        <span>
+          {chip} · {memory.gib} GiB
+        </span>
+      </p>
+    );
+  return (
+    <div className={styles.match}>
+      <button
+        type='button'
+        className='button button-small'
+        aria-describedby='detect-info'
+        onClick={() => {
+          void detect();
+          void navigate('/runs?view=fit');
+        }}
+      >
+        Detect my Mac
+      </button>
+      <span id='detect-info'>
+        Check chip and memory locally or <a href='#/runs?view=fit'>enter memory manually</a>.
+      </span>
+    </div>
+  );
+}
+
 export function Hero() {
+  const mac = isDesktop();
   return (
     <section className={styles.hero} aria-labelledby='hero-title'>
       <div className={`wrap ${styles.grid}`}>
         <div className={styles.copy}>
           <h1 id='hero-title' className={styles.title}>
-            Find, discuss and download <span className={styles.nowrap}>open-weight</span> AI models, peer to peer
+            {mac ? (
+              'Find a model for this Mac'
+            ) : (
+              <>
+                Find an <span className={styles.nowrap}>open-weight</span> AI model that fits your hardware
+              </>
+            )}
           </h1>
-          <p className={styles.lede}>Compare real runs on hardware like yours, then get the exact file directly or from a BitTorrent swarm.</p>
+          {mac ? <MacFit /> : <p className={styles.lede}>Compare measured runs, choose a file for your memory budget, and download it directly or peer to peer.</p>}
         </div>
-        <ModelSearch id='hero-search' size='large' placeholder='Search models' className={styles.search} />
+        <ModelSearch id='hero-search' size='large' className={styles.search} />
         <nav className={styles.quick} aria-label='Quick searches'>
+          {!mac && <a href='#/runs?view=fit'>Find a fit</a>}
+          <a href='#/hub'>Open a release</a>
           {quick.map(({ label, href }) => (
             <a key={label} href={href}>
               {label}
@@ -54,7 +100,7 @@ export function Hero() {
             </div>
           )}
           <div className={styles.links}>
-            <a className='button button-primary button-small' href={demoModel.page}>
+            <a className='button button-primary button-small' href={mac ? demoModel.page + '#setup' : demoModel.page}>
               Try Qwen <ArrowRightIcon size={15} />
             </a>
             <a href='#/release#run-reports'>Run reports</a>

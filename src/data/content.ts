@@ -17,12 +17,12 @@ export const FAQ: Question[] = [
   },
   {
     q: 'Which file should I download?',
-    a: 'Start with the signed Qwen file. It runs here on your device. Q4_K_M is a compact four-bit version. Other versions trade size, speed and quality. Check that your app supports the model.',
-    more: { label: 'Try Qwen · 491 MB', href: '#/release' },
+    a: 'Enter your memory and context length for a file suggestion. Leave room for other apps. Check that your runtime supports the model. For a first browser run, try the signed Qwen file.',
+    more: { label: 'Find a fit', href: '#/runs?view=fit' },
   },
   {
     q: 'Do I need a torrent client?',
-    a: 'Direct downloads work in your browser. For a magnet or a .torrent file, use a compatible BitTorrent client. The signed Qwen torrent needs BitTorrent v2 support, such as qBittorrent with libtorrent 2.x.',
+    a: 'You can download directly in your browser. The Mac app and CLI have built-in peer support for selected files. To open a magnet or .torrent yourself, use a compatible client. The signed Qwen torrent needs BitTorrent v2 support.',
   },
   {
     q: 'Why are some torrents so large?',
@@ -31,7 +31,12 @@ export const FAQ: Question[] = [
   {
     q: 'What is a run report?',
     a: 'A person records their hardware, app, settings and result. The signature identifies the key that shared the observation. It cannot guarantee the numbers or that your computer will perform the same way.',
-    more: { label: 'Read Qwen reports', href: '#/release#run-reports' },
+    more: { label: 'Compare runs', href: '#/runs' },
+  },
+  {
+    q: 'Can I sign a model I already host?',
+    a: 'Yes. Choose a public Hugging Face file and sign it on your computer with the CLI. Share the .modelswarm file, your publisher ID and the results badge on your model card. You can keep hosting the weights where they are.',
+    more: { label: 'Sign a release', href: '#/hub#publish' },
   },
   {
     q: 'What does a signature prove?',
@@ -57,29 +62,32 @@ export type Step = {
 
 export const STEPS: Step[] = [
   {
-    title: 'One-line install',
-    body: 'The CLI on PyPI with prebuilt wheels, so one command installs it on macOS, Linux and Windows.',
-    estimate: '~1 week',
+    title: 'Choose a file',
+    body: 'Paste a public Hugging Face URL or pick a bundled GGUF for your memory and context length.',
+    estimate: 'Web, Mac and CLI',
+    complete: true,
   },
   {
-    title: 'Any Hugging Face model, in your tools',
-    body: 'Pull any public Hugging Face model by name, verified and resumable, then hand it to Ollama, LM Studio or llama.cpp.',
-    estimate: '1–2 weeks',
+    title: 'Run verified weights',
+    body: 'Use the local Mac build or hand a GGUF to llama.cpp, Ollama or LM Studio from the CLI.',
+    estimate: 'Local builds',
+    complete: true,
   },
   {
-    title: 'Mirror hub and live catalogue',
-    body: 'A bot lists popular Hugging Face models so the catalogue starts full. Seeders add mirror records. Search and model pages go live, read straight from the hubs, and each release ships the site for anyone to host.',
-    estimate: '3–4 weeks',
+    title: 'Compare and share',
+    body: 'Repeat measured settings. Review a private report before posting to a verified discussion. Sign a release and share a hardware results badge.',
+    estimate: 'Available locally',
+    complete: true,
   },
   {
-    title: 'Run reports and discussion',
-    body: 'Connect more verified releases to public threads and collect results from people using different hardware.',
-    estimate: '2–3 weeks',
+    title: 'Test first runs',
+    body: 'Check installation on clean machines, test recovery from a second network and observe people choosing files on their own hardware.',
+    estimate: 'Next',
   },
   {
-    title: 'Publishing without a node',
-    body: 'Hosted publisher profiles, publishing a model already on Hugging Face with one command, and sponsor links in every release.',
-    estimate: '2–3 weeks',
+    title: 'Follow up with publishers',
+    body: 'Test whether users return for a second model and whether reports lead independent publishers to change their builds.',
+    estimate: 'After first runs',
   },
 ];
 

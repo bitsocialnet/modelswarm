@@ -31,6 +31,19 @@
   line-height: 1.62;
   text-wrap: pretty;
 }
+.match {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  margin-top: 1.25rem;
+}
+.match span {
+  flex: 1 1 15rem;
+  color: var(--dim);
+  font-size: 0.875rem;
+  text-wrap: pretty;
+}
 .search {
   grid-area: search;
   margin-top: 1.7rem;

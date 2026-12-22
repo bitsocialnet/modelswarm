@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from modelswarm import __version__
 from modelswarm.upstream import PublicHub, UpstreamError
 
 
@@ -29,6 +30,10 @@ class FixtureState:
     metadata_error_code: str = "RepoNotFound"
     body_delay: float = 0
     headers_delay: float = 0
+    ranges: str = "accept"
+    truncate_once: int = 0
+    truncate_first_range: int = 0
+    deny_from: int | None = None
 
     def metadata(self):
         siblings = []
@@ -71,7 +76,7 @@ def public_hub_fixture(files=None, lfs_paths=()):
                             time.sleep(state.body_delay)
                     else:
                         self.wfile.write(payload)
-            except (BrokenPipeError, ConnectionResetError):
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 pass
 
         def serve(self, body):
@@ -110,7 +115,34 @@ def public_hub_fixture(files=None, lfs_paths=()):
                 payload = state.payload_overrides.get(relative, state.files[relative])
                 record = next(item for item in state.metadata()["siblings"] if item["rfilename"] == relative)
                 digest = record.get("lfs", {}).get("sha256", record["blobId"])
-                self.reply(200, payload, {"ETag": f'"{digest}"', "X-Repo-Commit": state.commit}, body)
+                headers = {"ETag": f'"{digest}"', "X-Repo-Commit": state.commit}
+                if state.truncate_once:
+                    end, state.truncate_once = state.truncate_once, 0
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload[:end])
+                    return
+                requested = self.headers.get("Range")
+                if requested and state.ranges != "ignore":
+                    first, _, end = requested.removeprefix("bytes=").partition("-")
+                    start, last = int(first), int(end) if end else len(payload) - 1
+                    if state.deny_from == start:
+                        self.reply(403, headers={"X-Error-Code": "GatedRepo"}, body=body)
+                        return
+                    if state.ranges == "first-only" and start > 0:
+                        self.reply(200, payload, headers, body)
+                        return
+                    position = start + (state.ranges == "mismatch")
+                    headers["Content-Range"] = f"bytes {position}-{last}/{len(payload)}"
+                    if start == 0 and state.truncate_first_range:
+                        end, state.truncate_first_range = state.truncate_first_range, 0
+                        self.reply(206, payload[start:last+1], headers, body=False)
+                        self.wfile.write(payload[:end])
+                        return
+                    self.reply(206, payload[start:last+1], headers, body)
+                    return
+                self.reply(200, payload, headers, body)
                 return
             self.reply(404, headers={"X-Error-Code": "RepoNotFound"}, body=body)
 
@@ -187,12 +219,15 @@ class UpstreamTests(unittest.TestCase):
                 hub = PublicHub(self.root, url)
                 hub.obtain(state.repo, state.commit, "config.json")
             for request in state.requests:
+                self.assertEqual(request["headers"]["User-Agent"], f"modelswarm/{__version__}")
                 self.assertNotIn("Authorization", request["headers"])
                 self.assertNotIn("Cookie", request["headers"])
                 self.assertNotIn("Proxy-Authorization", request["headers"])
 
     def test_missing_invalid_and_colliding_metadata_is_rejected(self):
         mutations = [
+            lambda data: data.update(id="other/model"),
+            lambda data: data.update(id=None),
             lambda data: data["siblings"][0].pop("blobId"),
             lambda data: data["siblings"][0].update(size=-1),
             lambda data: data["siblings"][0].update(size=True),
@@ -297,6 +332,18 @@ class UpstreamTests(unittest.TestCase):
             self.assertEqual(raised.exception.status, 504)
             self.assertLess(time.monotonic() - started, 1)
 
+    def test_pauses_between_reads_keep_partial_data(self):
+        payload = b"keep every byte." * 3
+        with public_hub_fixture({"file.txt": payload}) as (url, state):
+            hub = PublicHub(self.root, url, timeout=5)
+            hub.metadata(state.repo)
+            state.headers_delay = state.body_delay = 0.2
+            path, _ = hub.obtain(state.repo, state.commit, "file.txt")
+            self.assertEqual(path.read_bytes(), payload)
+
+    # On Windows, shutdown from a second thread can leave the reader
+    # blocked until the server sends data. Exercise that case on all hosts.
+    @patch("socket.socket.shutdown", lambda *_: None)
     def test_cancel_interrupts_header_wait(self):
         with public_hub_fixture() as (url, state):
             cancel = threading.Event()

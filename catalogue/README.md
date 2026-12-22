@@ -114,3 +114,24 @@ cli/.venv/bin/python catalogue/community.py wire-curated COMMUNITY POST_CID
 The exporter verifies the crosspost and signed announcement, fetches the manifest by its signed digest and checks its name and version. Only GGUFs with the exact path, size, SHA-256 and BitTorrent pieces root in the curated catalogue qualify. The catalogue supplies the quantization. A third party can sign a copy, so check the signing key separately from the upstream repository. Each refresh replaces only that crosspost and preserves other threads.
 
 The default export writes an ignored development preview in `src/data/curated-threads.local.json`. To include an **already public** thread in static builds, run the command again with `--public`. This writes `src/data/curated-threads.json` after a complete scan. Review the identifiers and reply text before distributing a build. No RPC credentials or signing keys belong in snapshots.
+
+## Check pinned download availability
+
+From the repository root, use the [CLI environment](../cli/README.md) to refresh the dated observations used by the website and CLI.
+
+```sh
+cli/.venv/bin/python catalogue/check_delivery.py --output cli/src/modelswarm/delivery.json
+cli/.venv/bin/python -m unittest discover -s catalogue -p 'test_*.py'
+```
+
+The probe requests the first 16 KiB of each pinned GGUF over HTTPS. It checks the linked revision, digest, size, response range and GGUF magic. This shows that a particular source served a prefix at the stated time. A full transfer still requires verification. A failed probe leaves availability unconfirmed. It says nothing about peers or other mirrors.
+
+The 54 curated files remain the starting choices. For a full listing, the generator also matches standalone GGUFs at the same 21 revisions against the original hybrid archives. It checks file paths and lengths against the pinned public metadata, takes SHA-256 from the Hub and requires agreement on the BitTorrent pieces root across matching archives. This gives 214 exact files for memory estimates, offline imports and opt-in CLI recovery. The same generator records both infohashes for matching hybrid archives from OpenFace, Pirate Face and the matched NostrFace listings. It makes no peer connections. A matching archive may have no reachable seeders. The CLI uses these pins to verify first-use offline imports for full commit URLs. On a cache miss, [opt-in swarm delivery](../cli/README.md#download-from-peers-and-https-together) checks the public repository before fetching any weights. A missing or unreachable origin permits a peer-only attempt for that exact pin. Access denials and metadata conflicts stop the transfer.
+
+The reader stops at the end of the prefix, after 128 fields or at an unsupported array. It accepts flat arrays with up to 512 entries, including per-layer head counts and attention patterns. F16 keys and values cost two bytes each. The estimates assume one text sequence and the defaults in the bundled llama.cpp b13171.
+
+- Full-attention layers use the KV head count and key and value widths. [Nanbeige](https://github.com/ggml-org/llama.cpp/blob/b13171/src/models/nanbeige.cpp) repeats the physical layers for each loop.
+- [Qwen3.5](https://github.com/ggml-org/llama.cpp/blob/b13171/src/models/qwen35.cpp) separates full attention from [fixed recurrent state](https://github.com/ggml-org/llama.cpp/blob/b13171/src/llama-hparams.cpp). Quantizing the KV cache leaves that state in F32.
+- [Gemma 4](https://github.com/ggml-org/llama.cpp/blob/b13171/src/models/gemma4.cpp) can share earlier layers’ caches. Local attention uses the smaller of the context limit and the [window plus one 512-token micro-batch](https://github.com/ggml-org/llama.cpp/blob/b13171/src/llama-kv-cache-iswa.cpp). The runtime [rounds cache lengths](https://github.com/ggml-org/llama.cpp/blob/b13171/src/llama-context.cpp) up to a multiple of 256.
+
+The CLI and site use a labelled rough allowance for unsupported architectures, missing fields or unknown pins. Cache estimates exclude model weights, which are counted separately. The runtime overhead and headroom are planning allowances. Actual peak memory depends on the machine, runtime and workload.

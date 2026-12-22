@@ -14,6 +14,12 @@ import styles from './bones.module.css';
 export function RouteBones() {
   const { pathname } = useLocation();
   switch (pathname) {
+    case '/runs':
+      return (
+        <Page current='runs' padded>
+          <p role='status'>Opening run reports…</p>
+        </Page>
+      );
     case '/models':
       return (
         <Page current='models' search={false}>
@@ -30,7 +36,7 @@ export function RouteBones() {
       );
     case '/release':
       return (
-        <Page current='release' padded>
+        <Page padded>
           <Bones name='release-head' bones={releaseHead} label='Opening the release…' loading />
         </Page>
       );

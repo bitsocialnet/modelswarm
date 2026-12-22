@@ -2,6 +2,8 @@
 
 Open **Run reports** on the signed Qwen release at `#/release#run-reports`. The [bundled discussion](../../src/data/qwen-thread.json) gives every mirror an initial copy. The app waits for you to choose **Check live replies** before requesting updates. Public peers can see your IP address when you connect. Anyone serving the same release and hub crosspost can show the same conversation.
 
+Open a saved or signed report’s details and choose **Ask author**. Type a question offline, then check live replies. ModelSwarm allows publication only when the live discussion contains the same report CID and author for that file. **Publish question** signs a public reply to the release with the author’s address and the report CID. The author may see it when reading the thread. There is no private messaging or notification service. Each question draft stays in memory until you leave the file.
+
 ### Curated GGUFs
 
 On a curated model page, choose a file or follow a quantization link under **Run reports**. **Copy report link** identifies the torrent and exact GGUF by hash. Private drafts stay on this device. You can filter by hardware, runtime, peak memory and outcome. A peak memory limit excludes results without a measurement. It does not predict how much RAM your computer needs.
@@ -9,6 +11,14 @@ On a curated model page, choose a file or follow a quantization link under **Run
 The three [SmolLM2 project runs](../../src/data/smollm2-runs.json) used the Mac worker on 14 December 2026. Each file was checked against its pinned SHA-256. We ran each once with the same short explanation prompt, a 2,048-token context, a 128-token output limit and temperature zero. Memory is peak process resident size. These observations are a starting point for comparison. They are separate from signed community reports.
 
 The default curated pages support local saves. An operator can [link a verified discussion](../../catalogue/README.md#connect-a-curated-file-to-a-signed-discussion) for each matching file. The release signer may be a mirror. Check the key when you want the original publisher.
+
+### Compare and replay measurements
+
+In **Run reports**, compare [the project trials](../run-evaluation.md) for one device and public sample. **Use settings** opens the matching file. Review the context and runtime options before starting. The sample check only looks for expected text. A file can run successfully and miss the check.
+
+Open the same file and choose **Compare reports from another device** to inspect a [local CLI report](../../cli/README.md#compare-a-local-measurement). The app accepts the original v0 reports and [v1 with settings or additional failure types](../../how-it-could-work.md#discussion-and-run-reports). Imported JSON has no verified author. The settings link excludes your private text.
+
+For a [portable release](../../cli/RELEASES.md#share-a-portable-release), open the matching `.modelswarm` file to verify the signature on this device. Compare the public key with the publisher’s own page. A badge can include the community and crosspost. Connecting verifies the discussion before a report can be published. Signing a bundle by itself creates no public thread.
 
 ## Share a result
 

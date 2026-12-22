@@ -1,0 +1,83 @@
+name: CLI wheel
+
+on:
+  pull_request:
+    paths:
+      - 'cli/**'
+      - 'desktop/**/*.py'
+      - 'src/data/openface.json'
+      - '.github/workflows/cli-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Build wheel with the native transfer dependency
+        run: python -m pip wheel --only-binary libtorrent --wheel-dir cli/dist ./cli
+      - name: Install from wheels
+        run: python -m pip install --no-index --find-links cli/dist modelswarm-cli
+      - name: Check the installed executable
+        run: modelswarm run --help
+      - name: Test public and offline model commands with loopback fixtures
+        run: python -m unittest discover -s cli/tests -p "test_hub*.py" -v
+      - name: Check the public Hub client
+        run: python -m unittest discover -s cli/tests -p test_upstream.py -v
+      - name: Test Mac worker recovery and cache sharing over loopback
+        if: runner.os == 'macOS'
+        working-directory: desktop
+        run: python -B -m unittest discover -s tests -p "*_test.py" -v
+      - name: Exercise local hardware estimates
+        run: python -m unittest discover -s cli/tests -p test_fit.py -v
+      - name: Check report privacy and measurements
+        run: python -m unittest discover -s cli/tests -p test_reports.py -v
+      - name: Check a non-aligned GGUF in a locally generated manifest
+        run: |
+          python -c "import pathlib, struct; p = pathlib.Path('fixture'); p.mkdir(); (p / 'tiny.gguf').write_bytes(b'GGUF' + struct.pack('<IQQ', 3, 0, 0) + bytes(65537))"
+          modelswarm make fixture --name fixture/model --license MIT -o test-manifest.json
+          modelswarm verify test-manifest.json fixture
+      - name: Check file format policy
+        run: python -m unittest discover -s cli/tests -p test_formats.py -v
+      - name: Check portable release paths and input validation
+        run: python -m unittest discover -s cli/tests -p test_portable.py -k BundleInputTests -v
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.24.0'
+          package-manager-cache: false
+      - name: Install the wheel's optional signing bridge
+        run: modelswarm setup-bridge
+      - name: Sign and verify a local fixture with a disposable key
+        shell: python
+        run: |
+          import json, os, subprocess, tempfile
+          from pathlib import Path
+
+          manifest = Path('test-manifest.json').resolve()
+          with tempfile.TemporaryDirectory() as temp:
+              home = Path(temp).resolve()
+              env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), MODELSWARM_RPC='disabled')
+              def cli(*args):
+                  return json.loads(subprocess.check_output(['modelswarm', *args], cwd=home, env=env))
+
+              key = '~/.config/modelswarm/test.key'
+              owner = cli('keygen', '-o', key)
+              assert Path(owner['key_file']) == home / '.config/modelswarm/test.key'
+              (home / 'card.md').write_text('Résumé · こんにちは', encoding='utf-8')
+              signed = cli('sign', manifest, '--key', key, '--card', 'card.md', '-o', 'tiny.modelswarm')
+              checked = cli('inspect', 'tiny.modelswarm', '--publisher', owner['publisher'], '--manifest-out', 'copy.json')
+              assert signed['published'] is False and signed['record_cid'] == checked['record_cid']
+              assert (home / 'copy.json').read_bytes() == manifest.read_bytes()

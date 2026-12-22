@@ -2,7 +2,7 @@
 
 What is built, what is next, what each step waits on, and where each decision is written down. Update this file in the same change that finishes or reshapes an item.
 
-Last reviewed 14 December 2026. The current priority is repeat use by people running models and the publishers who make their files.
+Last reviewed 21 December 2026. The current priority is repeat use by people running models and the publishers who make their files.
 
 ## Built
 
@@ -21,6 +21,10 @@ Last reviewed 14 December 2026. The current priority is repeat use by people run
 - [x] [NostrFace source matching](docs/reference/model-sources.md) with signature checks, shared torrents and an extra Qwen source.
 - [x] [Model Packing Standard v1.1](cli/interop/README.md) for standalone hybrid torrents alongside signed v0 releases. The Mac app can rebuild missing torrents from complete sets of selected catalogue files. Verified matching infohashes and bidirectional transfers with Pirate Face and NostrFace over loopback.
 - [x] [Opt-in Mac cache sharing](desktop/README.md#share-models-you-already-have) with automatic rescans, multiple swarms per file, dated seeder counts and optional capped preservation downloads.
+- [x] **Choose and run.** [Install the CLI from a checkout or wheel](cli/README.md#install-locally). Open a public Hub URL, estimate a file and context from a manual budget or local detection, then use llama.cpp, Ollama or LM Studio. The Mac app can reopen verified downloads. The build produces a [local disk image](desktop/PACKAGING.md) with optional Developer ID signing.
+- [x] **Recover a file.** [214 pinned GGUFs](catalogue/README.md#check-pinned-download-availability) have memory data, dated header checks and matching torrent identities. Private source-loss tests used real OpenFace and Pirate Face torrents. HTTPS can resume several ranges. New public model links also work outside the bundled set.
+- [x] **Repeat a measurement.** Compare the [96 Mac and Linux trials](docs/run-evaluation.md), view settings and speed on the same public sample, then try it on this machine. Inspect a private report or share it with a verified thread. Ask a report author a question in that thread.
+- [x] **Sign without a server.** A [portable bundle](cli/RELEASES.md#share-a-portable-release) and file-specific badge work alongside an existing model card. A publisher can also crosspost through a compatible provider without running a profile.
 
 ## Next
 
@@ -30,22 +34,23 @@ Use the [30-day product plan](docs/pmf-plan.md) to decide what earns another mon
 
 - [ ] Observe five new users. Can each choose a file, complete a local run, understand the report and recover from an interrupted transfer without coaching?
 - [ ] Test the Apple Silicon app on a clean machine without development tools. Verify provenance of every bundled binary, include required notices and corresponding source, sign and notarize the installer, and verify a rollback before offering a public download.
-- [ ] Prove cached inference works with the network blocked. Test the public thread with a second host, one provider offline, and two independent readers. Keep signing, sending a report and uploading pieces explicit.
+- [x] Verify cached CLI inference on the Mac with networking blocked and offline reuse after a restart in the packaged app.
+- [ ] Test the public thread with a second host, one provider offline, and two independent readers. Keep signing, sending a report and uploading pieces explicit.
 - [ ] Verify the portable site at an independent pin and gateway. Point `modelswarm.eth` at a verified release under owner control, document key recovery and test an upgrade from the previous copy. A name by itself provides no storage.
 
 ### 2. Turn real reports into better file choices
 
-- [ ] Bring the Qwen flow to the first five independent quantizers. Have each publish from their own key, confirm the release in a hub and link to it from a page they control. Keep third-party mirrors clearly attributed.
-- [ ] Follow actual model requests. Confirm successful single-file delivery across twenty useful models with variants. Show availability per source and record the last check. Preserve byte-identical mirrors without merging different torrent swarms.
+- [ ] Bring the Qwen flow to the first five independent quantizers. Have each sign with their own key, link a badge and bundle from a page they control, and confirm their release in a hub. Keep third-party mirrors clearly attributed.
+- [ ] Follow actual model requests. Confirm successful single-file delivery across twenty useful models with variants. Repeat the header checks and compare them with completed downloads and real peer availability. Preserve byte-identical mirrors without merging different torrent swarms.
 - [ ] Collect successes, out-of-memory failures and slow runs. Match exact file hashes and a voluntary hardware selection locally. Include context, backend, memory, prompt and generation speeds. Keep raw reports visible and label self-reported numbers. Test how a reader handles conflicting or misleading reports.
 - [ ] Show changes from publishers a reader follows, with a way to export follows and signing identities deliberately. Support moderators and recovery from abusive traffic. No paid ranking.
 
 ### 3. Expand only where people return
 
 - [ ] Extend the desktop transfer queue, per-file limits and disk management. Measure real availability from a second network and the age of seeder counts before expanding automatic preservation. Test native clients on Linux and Windows before claiming support.
-- [ ] Make a signed publisher release possible without operating a node. Keep Forge RPC an optional default for hosted workflows, allow another compatible provider or self-hosting, and test migration with the publisher's key. Add signed sponsor links with the stable release format.
+- [ ] Test hosted profile provisioning separately from portable signing. Keep Forge RPC an optional default for hosted workflows, allow another compatible provider or self-hosting, and test migration with the publisher's key. Add signed sponsor links with the stable release format.
 - [ ] Add a live, selectable catalogue of hubs with the static fallback. Use indexers only for search. Test a mirror hub that indexes existing files, attributes the upstream repository, and reconciles signed records with matching file hashes.
-- [ ] Package the CLI for a one-line install. Support `pull owner/repo` and test hand-offs to Ollama, LM Studio and llama.cpp. Retain the local Hugging Face endpoint and distinguish SDK compatibility from support for each downstream app.
+- [ ] Test the installed wheel on native Windows and Linux with representative GPU drivers and real installed runtimes. Verify the upgrade path before publishing a package. Track SDK compatibility separately from support for each app.
 
 ## What blocks what
 

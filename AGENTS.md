@@ -8,7 +8,7 @@ Use judgment for routine implementation choices and continue authorized work. As
 
 ## Product and source of truth
 
-ModelSwarm is an experimental hub for open-weight AI models shared by a swarm of peers. Keep the meaning of the name visible in the README, site and repository description. Publishers sign releases with Bitsocial keys. Attribute third-party imports separately. Only the Qwen release currently supports the integrated signed report flow. Keep product claims consistent with the [README](README.md), [adoption plan](docs/pmf-plan.md), [roadmap](roadmap.md), [design](how-it-could-work.md) and [open questions](open-questions.md). Describe the [Mac alpha](desktop/README.md) as a local build until an installer has been published.
+ModelSwarm is an experimental hub for open-weight AI models shared by a swarm of peers. Keep the meaning of the name visible in the README, site and repository description. Publishers sign releases with Bitsocial keys. Attribute third-party imports separately. Qwen is the bundled public discussion. Other signed releases support public run reports when connected to a verified community crosspost. Keep product claims consistent with the [README](README.md), [adoption plan](docs/pmf-plan.md), [roadmap](roadmap.md), [design](how-it-could-work.md) and [open questions](open-questions.md). Describe the [Mac alpha](desktop/README.md) as a local build until an installer has been published.
 The static app at the repository root serves modelswarm.org and portable copies. Keep the website useful to people finding and running models. Engineering plans belong in the repository.
 Vercel deploys it to modelswarm.org from every push to `master`, so pushing `master` publishes the site.
 

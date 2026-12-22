@@ -34,19 +34,22 @@ export default function How() {
                 <article>
                   <h2>Pick your file</h2>
                   <p>
-                    GGUF files work with apps such as LM Studio and llama.cpp. A smaller version usually needs less memory. A file’s size alone won’t tell you whether it
-                    fits.
+                    Use <a href='#/runs?view=fit'>Find a fit</a> to choose a GGUF for your memory and context length. Or paste a public Hugging Face model URL into
+                    search.
                   </p>
                 </article>
                 <article>
                   <h2>Check a real run</h2>
                   <p>
-                    Read <a href='#/release#run-reports'>the Qwen reports</a> for the exact file. Compare memory, speed and settings. You can share failures too.
+                    <a href='#/runs'>Compare runs</a> on the same machine and prompt. Check the answer as well as speed and peak memory. Use the same settings to try it
+                    yourself.
                   </p>
                 </article>
                 <article>
                   <h2>Choose a source</h2>
-                  <p>Download a single file directly or open a torrent to get pieces from peers. If you’re allowed to share it, keep seeding to help the next person.</p>
+                  <p>
+                    Download one file directly or open a torrent. On supported files, the Mac app and CLI can use peers alongside HTTPS. Peers can see your IP address.
+                  </p>
                 </article>
               </div>
             </div>

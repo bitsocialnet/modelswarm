@@ -1,0 +1,2425 @@
+{
+  "date": "2026-12-21",
+  "runs": [
+    {
+      "file": {
+        "path": "Qwen3.5-4B-Q4_K_M.gguf",
+        "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+        "pieces_root": "9fba997be182e0bea6a1daed042eef9e4ad395334eb107ce5f9b4035c152cda8",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "peak_memory_gib": 2.846,
+          "prompt_tokens_per_second": 442.66,
+          "generation_tokens_per_second": 87.59,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "peak_memory_gib": 2.842,
+          "prompt_tokens_per_second": 462.33,
+          "generation_tokens_per_second": 87.06,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "peak_memory_gib": 2.843,
+          "prompt_tokens_per_second": 459.59,
+          "generation_tokens_per_second": 87.67,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "Qwen3.5-4B-Q4_K_M.gguf",
+        "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+        "pieces_root": "9fba997be182e0bea6a1daed042eef9e4ad395334eb107ce5f9b4035c152cda8",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 3.044,
+          "prompt_tokens_per_second": 1269.98,
+          "generation_tokens_per_second": 85.93,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 3.047,
+          "prompt_tokens_per_second": 1288.07,
+          "generation_tokens_per_second": 84.96,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 3.047,
+          "prompt_tokens_per_second": 1278.0,
+          "generation_tokens_per_second": 82.4,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "Qwen3.5-4B-Q6_K.gguf",
+        "sha256": "fdedd781c9ce676ab66b018ca247ff78e8a33c98098a822c1e2d5075e7718f66",
+        "pieces_root": "165c77791f20746c27a15f693d4a8552508e61b3e3ed40ef1795b6d4de5a65dc",
+        "quantization": "Q6_K"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "peak_memory_gib": 3.575,
+          "prompt_tokens_per_second": 464.98,
+          "generation_tokens_per_second": 75.27,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "peak_memory_gib": 3.575,
+          "prompt_tokens_per_second": 470.0,
+          "generation_tokens_per_second": 77.23,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "peak_memory_gib": 3.574,
+          "prompt_tokens_per_second": 460.2,
+          "generation_tokens_per_second": 71.52,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "Qwen3.5-4B-Q6_K.gguf",
+        "sha256": "fdedd781c9ce676ab66b018ca247ff78e8a33c98098a822c1e2d5075e7718f66",
+        "pieces_root": "165c77791f20746c27a15f693d4a8552508e61b3e3ed40ef1795b6d4de5a65dc",
+        "quantization": "Q6_K"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 3.779,
+          "prompt_tokens_per_second": 1175.61,
+          "generation_tokens_per_second": 67.22,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 3.778,
+          "prompt_tokens_per_second": 1176.89,
+          "generation_tokens_per_second": 68.85,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 3.781,
+          "prompt_tokens_per_second": 1187.76,
+          "generation_tokens_per_second": 67.38,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "Qwen3.5-4B-Q8_0.gguf",
+        "sha256": "10cc391b403021dd11c614679d2fd92f611c3681d29e29651b717316965d61e1",
+        "pieces_root": "c2bc03ce19d12a4c69547975286cce9fffac2423ac9f2fed7dad205badb0ebb4",
+        "quantization": "Q8_0"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "peak_memory_gib": 4.467,
+          "prompt_tokens_per_second": 476.47,
+          "generation_tokens_per_second": 66.18,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "peak_memory_gib": 4.464,
+          "prompt_tokens_per_second": 479.83,
+          "generation_tokens_per_second": 65.03,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "peak_memory_gib": 4.464,
+          "prompt_tokens_per_second": 467.4,
+          "generation_tokens_per_second": 63.32,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "Qwen3.5-4B-Q8_0.gguf",
+        "sha256": "10cc391b403021dd11c614679d2fd92f611c3681d29e29651b717316965d61e1",
+        "pieces_root": "c2bc03ce19d12a4c69547975286cce9fffac2423ac9f2fed7dad205badb0ebb4",
+        "quantization": "Q8_0"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 4.666,
+          "prompt_tokens_per_second": 1284.38,
+          "generation_tokens_per_second": 61.16,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 4.668,
+          "prompt_tokens_per_second": 1303.01,
+          "generation_tokens_per_second": 64.4,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 4.668,
+          "prompt_tokens_per_second": 1278.77,
+          "generation_tokens_per_second": 61.39,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+        "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+        "pieces_root": "462868d271e23102b4955c6d8b6a051a7aefa4ca89c968d06a1a8028d9dea985",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 23,
+            "generation_steps": 13
+          },
+          "peak_memory_gib": 0.629,
+          "prompt_tokens_per_second": 1455.7,
+          "generation_tokens_per_second": 291.93,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 23,
+            "generation_steps": 13
+          },
+          "peak_memory_gib": 0.631,
+          "prompt_tokens_per_second": 2039.91,
+          "generation_tokens_per_second": 317.91,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 23,
+            "generation_steps": 13
+          },
+          "peak_memory_gib": 0.632,
+          "prompt_tokens_per_second": 2038.46,
+          "generation_tokens_per_second": 320.05,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+        "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+        "pieces_root": "462868d271e23102b4955c6d8b6a051a7aefa4ca89c968d06a1a8028d9dea985",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2039,
+            "generation_steps": 13
+          },
+          "peak_memory_gib": 0.71,
+          "prompt_tokens_per_second": 10289.2,
+          "generation_tokens_per_second": 289.99,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2039,
+            "generation_steps": 13
+          },
+          "peak_memory_gib": 0.708,
+          "prompt_tokens_per_second": 10634.41,
+          "generation_tokens_per_second": 280.07,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2039,
+            "generation_steps": 13
+          },
+          "peak_memory_gib": 0.708,
+          "prompt_tokens_per_second": 10679.42,
+          "generation_tokens_per_second": 311.78,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
+        "sha256": "16c7f1667fea34bacad196a57b548effcb37614db4ab5677a20c8c7b823b9e63",
+        "pieces_root": "a6eb5a5d4d95e07f79d8e1820ad1d49a53ec1d453d137b2c115e3fcf5355d81d",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 24,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 0.449,
+          "prompt_tokens_per_second": 1541.33,
+          "generation_tokens_per_second": 318.63,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 24,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 0.451,
+          "prompt_tokens_per_second": 1244.3,
+          "generation_tokens_per_second": 319.33,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 24,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 0.453,
+          "prompt_tokens_per_second": 1895.29,
+          "generation_tokens_per_second": 339.09,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
+        "sha256": "16c7f1667fea34bacad196a57b548effcb37614db4ab5677a20c8c7b823b9e63",
+        "pieces_root": "a6eb5a5d4d95e07f79d8e1820ad1d49a53ec1d453d137b2c115e3fcf5355d81d",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2201,
+            "generation_steps": 13
+          },
+          "peak_memory_gib": 0.694,
+          "prompt_tokens_per_second": 10309.81,
+          "generation_tokens_per_second": 320.62,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2201,
+            "generation_steps": 13
+          },
+          "peak_memory_gib": 0.695,
+          "prompt_tokens_per_second": 10343.77,
+          "generation_tokens_per_second": 321.23,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2201,
+            "generation_steps": 13
+          },
+          "peak_memory_gib": 0.694,
+          "prompt_tokens_per_second": 10312.8,
+          "generation_tokens_per_second": 328.25,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q6_K.gguf",
+        "sha256": "228455ecf8de8093ec793c5f458b995e68d90d1a6b4864441f026719312d08ed",
+        "pieces_root": "033348286ec0db226943fce5218fc36d9cbbe779c8961ff23315279273a39024",
+        "quantization": "Q6_K"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "peak_memory_gib": 0.541,
+          "prompt_tokens_per_second": 2105.08,
+          "generation_tokens_per_second": 310.22,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "peak_memory_gib": 0.54,
+          "prompt_tokens_per_second": 1989.39,
+          "generation_tokens_per_second": 338.03,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "peak_memory_gib": 0.542,
+          "prompt_tokens_per_second": 1949.48,
+          "generation_tokens_per_second": 321.29,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q6_K.gguf",
+        "sha256": "228455ecf8de8093ec793c5f458b995e68d90d1a6b4864441f026719312d08ed",
+        "pieces_root": "033348286ec0db226943fce5218fc36d9cbbe779c8961ff23315279273a39024",
+        "quantization": "Q6_K"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 0.784,
+          "prompt_tokens_per_second": 10341.54,
+          "generation_tokens_per_second": 297.5,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 0.783,
+          "prompt_tokens_per_second": 10737.58,
+          "generation_tokens_per_second": 273.54,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 0.781,
+          "prompt_tokens_per_second": 10582.49,
+          "generation_tokens_per_second": 291.97,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q8_0.gguf",
+        "sha256": "fcb111da119fa42ab856d491088a844b290579e9810bd0792252297d8c6cd7a8",
+        "pieces_root": "dee500abfdaa93c9ad05d984443962b4f7b898e62228932870f73b62c77f90a1",
+        "quantization": "Q8_0"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "peak_memory_gib": 0.557,
+          "prompt_tokens_per_second": 1627.56,
+          "generation_tokens_per_second": 333.19,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "peak_memory_gib": 0.557,
+          "prompt_tokens_per_second": 2118.64,
+          "generation_tokens_per_second": 330.2,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "peak_memory_gib": 0.559,
+          "prompt_tokens_per_second": 2042.9,
+          "generation_tokens_per_second": 325.75,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q8_0.gguf",
+        "sha256": "fcb111da119fa42ab856d491088a844b290579e9810bd0792252297d8c6cd7a8",
+        "pieces_root": "dee500abfdaa93c9ad05d984443962b4f7b898e62228932870f73b62c77f90a1",
+        "quantization": "Q8_0"
+      },
+      "trials": [
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 0.801,
+          "prompt_tokens_per_second": 9620.47,
+          "generation_tokens_per_second": 278.89,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 0.803,
+          "prompt_tokens_per_second": 10796.36,
+          "generation_tokens_per_second": 313.53,
+          "verdict": "works"
+        },
+        {
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "peak_memory_gib": 0.801,
+          "prompt_tokens_per_second": 10866.61,
+          "generation_tokens_per_second": 321.59,
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
+        "sha256": "16c7f1667fea34bacad196a57b548effcb37614db4ab5677a20c8c7b823b9e63",
+        "pieces_root": "a6eb5a5d4d95e07f79d8e1820ad1d49a53ec1d453d137b2c115e3fcf5355d81d",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 202.59,
+          "generation_tokens_per_second": 141.4,
+          "peak_memory_gib": 0.482
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 211.62,
+          "generation_tokens_per_second": 137.35,
+          "peak_memory_gib": 0.483
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 211.63,
+          "generation_tokens_per_second": 139.54,
+          "peak_memory_gib": 0.482
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
+        "sha256": "16c7f1667fea34bacad196a57b548effcb37614db4ab5677a20c8c7b823b9e63",
+        "pieces_root": "a6eb5a5d4d95e07f79d8e1820ad1d49a53ec1d453d137b2c115e3fcf5355d81d",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 13
+          },
+          "prompt_tokens_per_second": 172.17,
+          "generation_tokens_per_second": 48.83,
+          "peak_memory_gib": 0.731
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 13
+          },
+          "prompt_tokens_per_second": 170.94,
+          "generation_tokens_per_second": 47.11,
+          "peak_memory_gib": 0.731
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 13
+          },
+          "prompt_tokens_per_second": 169.7,
+          "generation_tokens_per_second": 46.58,
+          "peak_memory_gib": 0.731
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q6_K.gguf",
+        "sha256": "228455ecf8de8093ec793c5f458b995e68d90d1a6b4864441f026719312d08ed",
+        "pieces_root": "033348286ec0db226943fce5218fc36d9cbbe779c8961ff23315279273a39024",
+        "quantization": "Q6_K"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "prompt_tokens_per_second": 635.32,
+          "generation_tokens_per_second": 194.71,
+          "peak_memory_gib": 0.808
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "prompt_tokens_per_second": 641.78,
+          "generation_tokens_per_second": 193.93,
+          "peak_memory_gib": 0.808
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "prompt_tokens_per_second": 620.56,
+          "generation_tokens_per_second": 189.41,
+          "peak_memory_gib": 0.81
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q6_K.gguf",
+        "sha256": "228455ecf8de8093ec793c5f458b995e68d90d1a6b4864441f026719312d08ed",
+        "pieces_root": "033348286ec0db226943fce5218fc36d9cbbe779c8961ff23315279273a39024",
+        "quantization": "Q6_K"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 371.73,
+          "generation_tokens_per_second": 51.03,
+          "peak_memory_gib": 1.057
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 368.72,
+          "generation_tokens_per_second": 52.77,
+          "peak_memory_gib": 1.057
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 374.78,
+          "generation_tokens_per_second": 53.04,
+          "peak_memory_gib": 1.057
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q8_0.gguf",
+        "sha256": "fcb111da119fa42ab856d491088a844b290579e9810bd0792252297d8c6cd7a8",
+        "pieces_root": "dee500abfdaa93c9ad05d984443962b4f7b898e62228932870f73b62c77f90a1",
+        "quantization": "Q8_0"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "prompt_tokens_per_second": 730.3,
+          "generation_tokens_per_second": 212.04,
+          "peak_memory_gib": 0.846
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "prompt_tokens_per_second": 746.78,
+          "generation_tokens_per_second": 225.87,
+          "peak_memory_gib": 0.846
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 27
+          },
+          "prompt_tokens_per_second": 748.69,
+          "generation_tokens_per_second": 226.45,
+          "peak_memory_gib": 0.844
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q8_0.gguf",
+        "sha256": "fcb111da119fa42ab856d491088a844b290579e9810bd0792252297d8c6cd7a8",
+        "pieces_root": "dee500abfdaa93c9ad05d984443962b4f7b898e62228932870f73b62c77f90a1",
+        "quantization": "Q8_0"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 406.71,
+          "generation_tokens_per_second": 55.51,
+          "peak_memory_gib": 1.095
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 408.05,
+          "generation_tokens_per_second": 55.22,
+          "peak_memory_gib": 1.095
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 408.18,
+          "generation_tokens_per_second": 52.82,
+          "peak_memory_gib": 1.095
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "Qwen3.5-4B-Q4_K_M.gguf",
+        "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+        "pieces_root": "9fba997be182e0bea6a1daed042eef9e4ad395334eb107ce5f9b4035c152cda8",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 38.55,
+          "generation_tokens_per_second": 17.17,
+          "peak_memory_gib": 3.642
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 37.77,
+          "generation_tokens_per_second": 17.3,
+          "peak_memory_gib": 3.644
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 27,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 38.8,
+          "generation_tokens_per_second": 17.52,
+          "peak_memory_gib": 3.648
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "Qwen3.5-4B-Q4_K_M.gguf",
+        "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+        "pieces_root": "9fba997be182e0bea6a1daed042eef9e4ad395334eb107ce5f9b4035c152cda8",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 40.9,
+          "generation_tokens_per_second": 14.58,
+          "peak_memory_gib": 3.654
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 41.17,
+          "generation_tokens_per_second": 14.27,
+          "peak_memory_gib": 3.647
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2204,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 40.98,
+          "generation_tokens_per_second": 14.1,
+          "peak_memory_gib": 3.647
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "gemma-4-E2B-it-Q4_K_M.gguf",
+        "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+        "pieces_root": "47f62ade1d40b3bb4b94a21a050a90fa405ca42dbf65c6021dfd1ab132b06154",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 12,
+            "offloaded_layers": 36,
+            "backend": "Metal",
+            "prompt_tokens": 24,
+            "generation_steps": 10
+          },
+          "prompt_tokens_per_second": 1018.42,
+          "generation_tokens_per_second": 130.81,
+          "peak_memory_gib": 3.135,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 12,
+            "offloaded_layers": 36,
+            "backend": "Metal",
+            "prompt_tokens": 24,
+            "generation_steps": 10
+          },
+          "prompt_tokens_per_second": 1056.2,
+          "generation_tokens_per_second": 128.32,
+          "peak_memory_gib": 3.137,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 12,
+            "offloaded_layers": 36,
+            "backend": "Metal",
+            "prompt_tokens": 24,
+            "generation_steps": 10
+          },
+          "prompt_tokens_per_second": 1114.88,
+          "generation_tokens_per_second": 121.2,
+          "peak_memory_gib": 3.137,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "gemma-4-E2B-it-Q4_K_M.gguf",
+        "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+        "pieces_root": "47f62ade1d40b3bb4b94a21a050a90fa405ca42dbf65c6021dfd1ab132b06154",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "effective_context": 8192,
+            "threads": 12,
+            "offloaded_layers": 36,
+            "backend": "Metal",
+            "prompt_tokens": 2121,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 6409.25,
+          "generation_tokens_per_second": 123.65,
+          "peak_memory_gib": 3.216,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "effective_context": 8192,
+            "threads": 12,
+            "offloaded_layers": 36,
+            "backend": "Metal",
+            "prompt_tokens": 2121,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 6290.74,
+          "generation_tokens_per_second": 118.02,
+          "peak_memory_gib": 3.219,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": true,
+            "effective_context": 8192,
+            "threads": 12,
+            "offloaded_layers": 36,
+            "backend": "Metal",
+            "prompt_tokens": 2121,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 6423.55,
+          "generation_tokens_per_second": 125.17,
+          "peak_memory_gib": 3.218,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q5_K_M.gguf",
+        "sha256": "0d3040f47b83cd279fc653877059829cbd6e17f972f82a03f686f7d5f3834440",
+        "pieces_root": "b6b47f0849b6cea3fe308e044015d681c87df2e1cfaf7067f41cdfc1cbd6c63f",
+        "quantization": "Q5_K_M"
+      },
+      "trials": [
+        {
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 12,
+            "offloaded_layers": 33,
+            "backend": "Metal",
+            "prompt_tokens": 24,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 1516.78,
+          "generation_tokens_per_second": 312.8,
+          "peak_memory_gib": 0.469,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 12,
+            "offloaded_layers": 33,
+            "backend": "Metal",
+            "prompt_tokens": 24,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 1603.53,
+          "generation_tokens_per_second": 305.9,
+          "peak_memory_gib": 0.465,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 12,
+            "offloaded_layers": 33,
+            "backend": "Metal",
+            "prompt_tokens": 24,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 1598.93,
+          "generation_tokens_per_second": 301.97,
+          "peak_memory_gib": 0.468,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q5_K_M.gguf",
+        "sha256": "0d3040f47b83cd279fc653877059829cbd6e17f972f82a03f686f7d5f3834440",
+        "pieces_root": "b6b47f0849b6cea3fe308e044015d681c87df2e1cfaf7067f41cdfc1cbd6c63f",
+        "quantization": "Q5_K_M"
+      },
+      "trials": [
+        {
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 12,
+            "offloaded_layers": 33,
+            "backend": "Metal",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 7614.34,
+          "generation_tokens_per_second": 285.79,
+          "peak_memory_gib": 0.71,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 12,
+            "offloaded_layers": 33,
+            "backend": "Metal",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 10130.72,
+          "generation_tokens_per_second": 328.99,
+          "peak_memory_gib": 0.71,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 12,
+            "offloaded_layers": 33,
+            "backend": "Metal",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 10097.12,
+          "generation_tokens_per_second": 329.59,
+          "peak_memory_gib": 0.714,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q5_K_M.gguf",
+        "sha256": "0d3040f47b83cd279fc653877059829cbd6e17f972f82a03f686f7d5f3834440",
+        "pieces_root": "b6b47f0849b6cea3fe308e044015d681c87df2e1cfaf7067f41cdfc1cbd6c63f",
+        "quantization": "Q5_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 174.04,
+          "generation_tokens_per_second": 110.07,
+          "peak_memory_gib": 0.507
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 177.22,
+          "generation_tokens_per_second": 115.85,
+          "peak_memory_gib": 0.507
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 24,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 177.61,
+          "generation_tokens_per_second": 115.1,
+          "peak_memory_gib": 0.507
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "SmolLM2-360M-Instruct-Q5_K_M.gguf",
+        "sha256": "0d3040f47b83cd279fc653877059829cbd6e17f972f82a03f686f7d5f3834440",
+        "pieces_root": "b6b47f0849b6cea3fe308e044015d681c87df2e1cfaf7067f41cdfc1cbd6c63f",
+        "quantization": "Q5_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 150.12,
+          "generation_tokens_per_second": 46.52,
+          "peak_memory_gib": 0.754
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 146.67,
+          "generation_tokens_per_second": 45.92,
+          "peak_memory_gib": 0.754
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2201,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 150.02,
+          "generation_tokens_per_second": 46.61,
+          "peak_memory_gib": 0.754
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "Qwen3VL-2B-Instruct-Q4_K_M.gguf",
+        "sha256": "089d75c52f4b7ffc56ba998ffc50aae89fcafc755f9e7208aacca281dca6c2ae",
+        "pieces_root": "0b355ed719ebb4f2680f3c0fc3ed7c7a22d6a7478c4e7387fc44573c002f777a",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 12,
+            "offloaded_layers": 29,
+            "backend": "Metal",
+            "prompt_tokens": 23,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 248.65,
+          "generation_tokens_per_second": 186.14,
+          "peak_memory_gib": 1.399,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 12,
+            "offloaded_layers": 29,
+            "backend": "Metal",
+            "prompt_tokens": 23,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 1114.18,
+          "generation_tokens_per_second": 187.61,
+          "peak_memory_gib": 1.399,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 12,
+            "offloaded_layers": 29,
+            "backend": "Metal",
+            "prompt_tokens": 23,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 1078.09,
+          "generation_tokens_per_second": 186.37,
+          "peak_memory_gib": 1.399,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "Qwen3VL-2B-Instruct-Q4_K_M.gguf",
+        "sha256": "089d75c52f4b7ffc56ba998ffc50aae89fcafc755f9e7208aacca281dca6c2ae",
+        "pieces_root": "0b355ed719ebb4f2680f3c0fc3ed7c7a22d6a7478c4e7387fc44573c002f777a",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 12,
+            "offloaded_layers": 29,
+            "backend": "Metal",
+            "prompt_tokens": 2039,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 2843.7,
+          "generation_tokens_per_second": 116.78,
+          "peak_memory_gib": 2.069,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 12,
+            "offloaded_layers": 29,
+            "backend": "Metal",
+            "prompt_tokens": 2039,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 3290.15,
+          "generation_tokens_per_second": 165.08,
+          "peak_memory_gib": 2.068,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        },
+        {
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": "auto",
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 12,
+            "offloaded_layers": 29,
+            "backend": "Metal",
+            "prompt_tokens": 2039,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 3299.5,
+          "generation_tokens_per_second": 165.21,
+          "peak_memory_gib": 2.069,
+          "hardware": "Apple M3 Max · 48 GiB unified memory",
+          "runtime": "llama.cpp b13171 · macOS 27.0.1",
+          "verdict": "works"
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "Qwen3VL-2B-Instruct-Q4_K_M.gguf",
+        "sha256": "089d75c52f4b7ffc56ba998ffc50aae89fcafc755f9e7208aacca281dca6c2ae",
+        "pieces_root": "0b355ed719ebb4f2680f3c0fc3ed7c7a22d6a7478c4e7387fc44573c002f777a",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 23,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 99.93,
+          "generation_tokens_per_second": 45.64,
+          "peak_memory_gib": 2.339
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 23,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 100.02,
+          "generation_tokens_per_second": 46.76,
+          "peak_memory_gib": 2.339
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 2048,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "planet-v1",
+            "sample_match": true,
+            "effective_context": 2048,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 23,
+            "generation_steps": 11
+          },
+          "prompt_tokens_per_second": 99.58,
+          "generation_tokens_per_second": 46.49,
+          "peak_memory_gib": 2.339
+        }
+      ]
+    },
+    {
+      "file": {
+        "path": "Qwen3VL-2B-Instruct-Q4_K_M.gguf",
+        "sha256": "089d75c52f4b7ffc56ba998ffc50aae89fcafc755f9e7208aacca281dca6c2ae",
+        "pieces_root": "0b355ed719ebb4f2680f3c0fc3ed7c7a22d6a7478c4e7387fc44573c002f777a",
+        "quantization": "Q4_K_M"
+      },
+      "trials": [
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2039,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 96.06,
+          "generation_tokens_per_second": 18.94,
+          "peak_memory_gib": 3.06
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2039,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 96.46,
+          "generation_tokens_per_second": 17.59,
+          "peak_memory_gib": 3.06
+        },
+        {
+          "hardware": "Linux ARM64 VM · 2 vCPUs · 3.8 GiB RAM · Apple M3 Max host",
+          "runtime": "llama.cpp b13171 · Linux",
+          "verdict": "works",
+          "context_tokens": 8192,
+          "profile": {
+            "gpu_layers": 0,
+            "cache_type": "f16",
+            "temperature": 0,
+            "max_tokens": 128,
+            "reasoning": "off",
+            "workload": "inventory-v1",
+            "sample_match": false,
+            "effective_context": 8192,
+            "threads": 2,
+            "backend": "CPU",
+            "prompt_tokens": 2039,
+            "generation_steps": 12
+          },
+          "prompt_tokens_per_second": 97.85,
+          "generation_tokens_per_second": 19.91,
+          "peak_memory_gib": 3.06
+        }
+      ]
+    }
+  ]
+}

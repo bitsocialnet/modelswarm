@@ -6,9 +6,9 @@ The [adoption plan](docs/pmf-plan.md) defines the first group of users, the evid
 
 The hardest question is not technical. Publishers already have their audience on Hugging Face, and its tools are the default everywhere.
 
-The [roadmap](roadmap.md) no longer waits on publishers: `pull owner/repo` and the mirror hub make ModelSwarm useful with none. Publishers are still what makes it more than a mirror.
+The [current client](cli/README.md) can choose and run a public GGUF without any ModelSwarm publisher. [Portable releases](cli/RELEASES.md#share-a-portable-release) let a quantizer sign weights hosted on Hugging Face and share a hardware results badge. The [adoption plan](docs/pmf-plan.md) starts with independent quantizers.
 
-- Why would a publisher sign releases here as well? Candidates: the release survives a takedown, their identity is a key they hold, sponsor links nobody can swap, run reports from real hardware, and `publish --from-hf` making it one command next to their existing upload.
+- Will publishers put a badge and bundle on their own model cards? How often do reported failures influence the next quantization or default settings?
 - Which publishers come first: the quantizers who publish most of the GGUF files people run, fine-tuners whose models hosts are likeliest to restrict, or labs? Which have had models removed or gated?
 - Would projects that train models on decentralized networks, such as Bittensor subnets, publish here first? They already release open weights and have an audience used to peer-to-peer tools.
 - Does a model author ever publish here, or is the network mostly mirror records by third parties? The design has to be useful in both cases.
@@ -62,12 +62,12 @@ The design is in [how-it-could-work.md](how-it-could-work.md#models-that-are-onl
 
 ## Run Reports
 
-Decided 12 December 2026. Share only after review and an explicit publish action. Start with local drafts and exact SHA-256, pieces root and quantization checks on Qwen. A public key identifies an assertion. Comparing speeds still needs a consistent protocol.
+Updated 21 December 2026. Share only after review and an explicit publish action. A native report matches the SHA-256, pieces root and quantization. A public key identifies an assertion. Keep project trials, outside benchmarks and signed user reports separate. [Local comparisons](docs/run-evaluation.md) use fixed prompts, output limits and runtime settings. Compare answers as well as speed. Memory budgets come from the user or optional local detection.
 
 The design is in [how-it-could-work.md](how-it-could-work.md#discussion-and-run-reports).
 
-- How is speed measured so that numbers from different machines compare: a fixed prompt and output length, the runtime's own benchmark such as `llama-bench`, or whatever the reporter ran?
-- What is a hardware class: the exact GPU and memory, or buckets such as "24 GB of VRAM"? How does a web page learn the reader's hardware without fingerprinting them?
+- Which additional workloads predict real use? How much do runtime version, prompt caching, warm-up and power settings affect comparisons?
+- When are two devices similar enough for one person's result to help another? Test exact hardware and memory groups separately.
 - Keys are free. How does a reader tell honest reports from fake ones: the hub's challenge, the reporter's history, the number of reports that agree?
 - A report reveals its author's hardware. Should the CLI offer a separate key for reports?
 - Can a hub require the structured format, or reject reports without numbers?
@@ -92,7 +92,7 @@ Decided on 2026-12-07 and revised on 2026-12-11: the website is a static app tha
 
 ## Names and Impersonation
 
-The prototype requires a full publisher Peer ID and explicit version, with optional immutable CID pinning. It checks that the requested key signed the release in its own profile; this prevents another key from claiming that namespace but does not prove ownership of a human-readable name. Version scans can detect observed conflicts, not feed completeness/freshness.
+A `pkc://` link requires a full publisher Peer ID and explicit version, with optional immutable CID pinning. Portable bundles carry their own signed record. Readers still need a trusted source for the expected publisher ID. It checks that the requested key signed the release in its own profile; this prevents another key from claiming that namespace but does not prove ownership of a human-readable name. Version scans can detect observed conflicts, not feed completeness/freshness.
 
 - Existing tools ask for `organization/model`. What does that resolve to: a publisher's `.bso` name, a name in a list the reader chose, or a mapping kept by each hub?
 - Anyone can publish a release called `llama-4`. How does a reader tell the real publisher from an imitator before `.bso` names are common?
@@ -115,7 +115,7 @@ The [CLI policy](cli/README.md#select-files-and-formats) implements conservative
 The [SDK endpoint prototype](cli/ENDPOINT.md) answers model info/tree and HEAD/GET/range requests. Explicitly registered local names own their entire namespace; missing local files/revisions never fall back upstream. Fallback is public-only and never forwards client credentials. Complete bytes are verified before serving. These provisional choices leave the broader product questions below open.
 
 - Which requests do `huggingface_hub`, `transformers`, llama.cpp and Ollama actually make, and how stable are they between versions?
-- Ollama does not read `HF_ENDPOINT`. For the planned hand-off, is creating a local Ollama model from the verified files enough, or does it need a registry-style route?
+- The CLI creates a local Ollama model from a verified GGUF. Does that fit how people manage their library, or would they benefit from a registry route?
 - When a name exists both on ModelSwarm and on Hugging Face with different files, which one does the endpoint serve, and how is the user told?
 - Gated and private models need a Hugging Face token. Does the endpoint pass requests through for those, or refuse them?
 

@@ -25,11 +25,11 @@ ModelSwarm uses [Bitsocial](https://bitsocial.net) for two jobs:
 | | Hugging Face | Pirate Face | Bit Face | OpenFace | NostrFace | ModelSwarm |
 |---|---|---|---|---|---|---|
 | If the site goes down | Use cached files | Use the cached magnet index | Use saved torrents or magnets | Search the local index or query the DHT | Reach relays from another client | Search the catalogue, read saved reports and run Qwen with local weights |
-| Find a model | Hub search and model cards | Torrent directory and a local index | Search by model or creator | Archive mirrors and signed DHT records | Signed listings on Nostr relays | Bundled catalogue and Bitsocial communities |
-| Get the files | Download from the Hub | BitTorrent and web seeds | v1 or v2 torrent files and magnet links | BitTorrent and web seeds | BitTorrent and web seeds | Direct download or BitTorrent. The Mac alpha can share cached files across swarms. |
+| Find a model | Hub search and model cards | Torrent directory and a local index | Search by model or creator | Archive mirrors and signed DHT records | Signed listings on Nostr relays | Bundled catalogue, public Hub URLs and signed releases |
+| Get the files | Download from the Hub | BitTorrent and web seeds | v1 or v2 torrent files and magnet links | BitTorrent and web seeds | BitTorrent and web seeds | Resumable HTTPS with optional BitTorrent recovery and Mac cache sharing |
 | Check the source | Repository owner and commit | Upstream checksums and verified handles | Hugging Face revision and SHA-256 when available | File hashes and signed archive attestations | Nostr signer and published file hashes | Bitsocial signing key on releases. Imports show their source |
-| Run locally | Launch a supported local app | Download into the Hugging Face cache | Open the downloaded files in a compatible app | Launch a compatible runtime with openface run | Launch an installed runtime with nf run | Try Qwen in the browser or run selected GGUFs in the Mac alpha |
-| Hardware results | Memory estimates by quantization | Check model comments | File sizes for planning a download | Memory fit estimates | Check listing comments | Compare speed, memory and failures for an exact file |
+| Run locally | Launch a supported local app | Download into the Hugging Face cache | Open the downloaded files in a compatible app | Launch a compatible runtime with openface run | Launch an installed runtime with nf run | Qwen in the browser, GGUFs in the Mac app or installed runtimes via the CLI |
+| Hardware results | Memory estimates by quantization | Check model comments | File sizes for planning a download | Memory fit estimates | Check listing comments | Estimate fit at a chosen context and repeat file-specific runs, including failures |
 | Who serves replies | Hugging Face | Pirate Face | Upstream repository for model questions | Upstream project for model questions | Nostr relays | Bitsocial community node and peers with copies |
 
 The [interactive comparison](https://modelswarm.org/#/how#compare) groups four torrent catalogues for the overview. Choose a project for a side-by-side comparison with sources. A check marks a strength, a cross marks a limitation and a dash describes a neutral difference. The [Qwen demo](https://modelswarm.org/#/release) has a public thread. The Apple Silicon app is a local build.
@@ -86,7 +86,7 @@ Each publisher has a profile: an author community ([BSIP-14](https://bsips.bitso
 - **Only the publisher posts.** The profile's challenge rejects every other author.
 - **The profile is the canonical place for a release.** Hubs can carry it or drop it; the publisher's signed copy stays where the publisher put it.
 - **It stays small.** A profile holds one publisher's releases, not a share of the whole catalogue. A catalogue the size of Hugging Face cannot live in one Bitsocial community, and it does not have to: it is the sum of many small profiles and hubs, made searchable by indexers.
-- **It needs an always-online node, or a host.** Today a publisher runs their own node. Hosted profiles on Forge RPC or another compatible provider are planned so that publishers need no node; self-hosting remains an option.
+- **Keeping a profile reachable requires a host.** Publishers can operate their own node or use a compatible provider. Signing and sharing a portable release works without a profile. Hosted profile provisioning and migration remain separate work.
 
 A signature proves that the same key published a series of releases. It does not prove who holds the key. A publisher ties the key to their name the way projects publish a GPG key: on their website, their GitHub organization, their Hugging Face model card or a `.bso` name. See [open-questions.md](open-questions.md#names-and-impersonation).
 
@@ -94,7 +94,7 @@ A signature proves that the same key published a series of releases. It does not
 
 The experimental CLI implements [manifest v0](cli/MANIFEST.md) with complete per-file v2 metadata and explicit sources. A local manifest is trusted input. The [signed release prototype](cli/RELEASES.md) authenticates its exact SHA-256 through an owner-signed post in a PKC author profile. Readers independently verify the record CID, native Ed25519 signature, publisher/community identity and manifest name/version before downloading. The richer lineage/schema sketch below remains future design.
 
-A release is a post in the publisher's profile. In the prototype its signed content is a JSON envelope containing the model card, name/version and manifest URL/digest. The manifest is fetched separately from HTTPS or IPFS and checked against that authenticated digest.
+There are two ways to carry the same signed announcement. A live profile hosts the post and readers fetch the manifest from HTTPS or IPFS. A portable [`.modelswarm` bundle](cli/RELEASES.md#share-a-portable-release) includes the announcement and canonical manifest. It can be checked offline without operating a node. Neither contains model weights. The hardware badge identifies a release and file. Readers still need the matching bundle to verify the publisher. A shared discussion also needs a reachable community and public manifest location.
 
 A manifest could look like this:
 
@@ -210,19 +210,23 @@ A **run report** is a structured reply that says how a model ran on one machine.
 | Peak memory | 6.1 GB |
 | Verdict | works, works slowly, does not fit or crashes, with a note |
 
-The Qwen browser form publishes a JSON comment with schema `modelswarm.run-report.v0`. Its single `files` entry records `path`, `pieces_root` and `sha256`. The page displays a report when both hashes and the quantization match the bundled GGUF. Hardware, runtime (including version and backend) and verdict are self-reported. The optional numeric fields are `context_tokens`, `prompt_tokens_per_second`, `generation_tokens_per_second` and `peak_memory_gib`. A failed run can omit all four. Other clients can read these replies as ordinary text.
+Clients accept `modelswarm.run-report.v0` and `modelswarm.run-report.v1` comments. Both identify one GGUF by path, SHA-256, BitTorrent v2 pieces root and quantization. To compare results, the client matches the two hashes and quantization. A renamed file can still match. A signature identifies the key that posted a result. The measurements and hardware remain the author's claims.
 
-- **Tied to the bytes.** A report names the `pieces_root` and `sha256` of each file it ran. The same file has the same roots in every release, mirror record and hub, so a report follows the file wherever it is listed, and a report on one quantization never mixes with another. The CLI computes both hashes for files it has downloaded, so reports on models that are only listed by the mirror hub carry pieces roots too.
-- **Signed by its author.** A report is a comment, signed like any other. A reader can see every report one key has written.
-- **Filled in by the CLI.** `modelswarm report` would read the hardware, the runtime version and the file identity from the machine and the verified cache, so the author adds only the numbers and the verdict. How speed is measured, so that numbers from different machines compare, is [open](open-questions.md#run-reports).
-- **Hardware matching is planned.** A model page would group reports by hardware class and show the ones closest to the reader's machine first. The reader's hardware comes from the reader, through a picker on the page or the CLI on their machine, and the matching happens in the reader's client, so the page does not send it anywhere.
-- **Works before the author arrives.** Reports and discussion attach to mirror-hub listings as well as to releases, so a model can collect reports before its author ever publishes on ModelSwarm.
+- **v0** records hardware, runtime and a verdict. Context, prompt speed, generation speed and peak memory are optional. A failure can be useful without timings.
+- **v1** supports a validated run profile and additional failure reasons, including a context limit, a timeout, missing output or a runtime error. The profile separates the requested context and GPU layers from the allocation and offload the runtime actually reported. It can carry cache type, generation limits, backend, threads, token counts and a public sample ID. A completed run can miss the expected text. [Sample matches](docs/run-evaluation.md#what-the-answers-mean) and runtime outcomes are separate.
+- **Repeat a run.** Use **Run reports** to compare the same sample on the same device. **Use settings** carries the file, compatible settings and an optional public sample. It never supplies a custom prompt or starts a download by itself. Check runtime version and hardware before comparing the numbers.
+- **Contribute a result.** The [Mac app](desktop/README.md) and [CLI](cli/README.md#compare-a-local-measurement) can measure a local run. With llama-completion, `modelswarm run … --sample planet-v1 --report result.json` writes a private report. Compare the JSON on another device. The export omits prompt and answer. Check the hardware label and any notes before posting.
+- **Ask a question.** **Ask author** prepares a public reply. The client checks the original author, report and thread against the live discussion before sending. Each message requires confirmation and can face a community challenge.
+
+The web app uses memory you enter. The Mac app and CLI can detect hardware on request. Model and file choices use local estimates with [GGUF header data](catalogue/README.md#check-pinned-download-availability) when available. [Cross-device measurement and trust](open-questions.md#run-reports) remain open questions.
 
 ## Models That Are Only on Hugging Face
 
 Most models will have no publisher on ModelSwarm for a long time.
 
-**Downloading.** `modelswarm pull owner/repo` would read the repository's metadata from Hugging Face, pin a revision, and download the files, verified against the SHA-256 that Hugging Face publishes for large files and the Git blob SHA-1 for small files kept in Git, such as `config.json`. Where a swarm with a matching infohash is known, such as one listed in the Pirate Face index, the client joins it too. No Bitsocial record is needed. Today the local endpoint does this for the Hugging Face SDK.
+**Downloading.** Paste a public repository or file URL into search to select a standalone GGUF. **Check Hugging Face** fetches the listing only. The CLI also accepts `modelswarm pull owner/repo` for supported public data files. It pins a revision, checks large files against the published SHA-256 and checks small Git files against their Git blob SHA-1. It skips private and gated repositories. [Supported types and limits](cli/README.md#download-and-run-a-public-model) also apply to repository downloads.
+
+For a large GGUF, the CLI and Mac app can resume up to four HTTPS ranges in parallel. When a pinned file has a matching torrent, the user can opt into peer recovery. Only the selected file is requested. The [dated source checks](catalogue/README.md#check-pinned-download-availability) record what was reachable, and the [recovery trials](docs/run-evaluation.md#transfer-and-recovery) distinguish loopback recovery from public availability. A file on a public website alone carries no Bitsocial publisher signature.
 
 ### The Mirror Hub
 
@@ -275,9 +279,16 @@ A name such as `example/example-7b` has to resolve to one publisher's release. T
 The [Python CLI](cli/README.md) supports local manifests and [signed publisher releases](cli/RELEASES.md), with nested files, format checks, checkpoint recovery and verified snapshots. Current command shapes are:
 
 ```text
+modelswarm fit OWNER/MODEL --detect
+modelswarm pull OWNER/MODEL --file FILE
+modelswarm run OWNER/MODEL --fit auto --sample planet-v1 --report result.json
 modelswarm make DIR -o MANIFEST --name OWNER/MODEL --version VERSION --license LICENSE
 modelswarm verify MANIFEST DIR
+modelswarm setup-bridge
 modelswarm keygen -o KEY
+modelswarm sign --hub OWNER/MODEL --revision COMMIT --file FILE --license LICENSE --key KEY -o BUNDLE
+modelswarm inspect BUNDLE --publisher PUBLISHER
+modelswarm share BUNDLE --community COMMUNITY --key KEY --rpc RPC_URL
 modelswarm profile-init --key KEY --rpc RPC_URL
 modelswarm profile-start PUBLISHER --rpc RPC_URL
 modelswarm profile-renew --key KEY --minter MINTER --rpc RPC_URL
@@ -287,14 +298,9 @@ modelswarm pull pkc://PUBLISHER/OWNER/MODEL@VERSION#CID --rpc RPC_URL
 modelswarm serve --release pkc://PUBLISHER/OWNER/MODEL@VERSION#CID --rpc RPC_URL
 ```
 
-Local manifest commands need no Bitsocial node. Publisher commands require a compatible RPC node; `publish` posts a signed reference to already-hosted manifest bytes and does not upload weights. Profiles persist across restarts, including a killed node restarted at once; `profile-start` asks a node to host a profile again and `profile-renew` renews delegation to the same minter. See the [restart and cross-machine evidence](cli/PERSISTENCE-EVALUATION.md).
+Local manifests and portable release signing and inspection need no Bitsocial node. Use a compatible provider for `share` or live profile commands. `publish` posts a signed reference to an already hosted manifest. `profile-start` asks a node to host a profile again and `profile-renew` renews delegation to the same minter. See the [restart and cross-machine evidence](cli/PERSISTENCE-EVALUATION.md).
 
-Possible additions after the first [adoption milestones](roadmap.md) include the following.
-
-- `pull OWNER/MODEL` for any public Hugging Face model, with a hand-off to Ollama, LM Studio and llama.cpp;
-- seeding after a pull exits, which publishes a mirror record;
-- `report`, which posts a run report;
-- `publish --from-hf OWNER/MODEL`, which turns a model already on Hugging Face into a signed release on a hosted profile.
+The [runtime guide](cli/README.md#runtime-options) covers llama.cpp, Ollama and LM Studio. The CLI records reports locally. Direct CLI posting of results, persistent seeding with mirror records and automatic profile hosting are possible additions after the [adoption milestones](roadmap.md).
 
 Bare-name lookup, migration and key revocation remain future work.
 

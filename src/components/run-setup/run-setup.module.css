@@ -1,0 +1,312 @@
+.setup {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  color: var(--dim);
+  min-width: 0;
+  width: 100%;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.setup fieldset {
+  min-width: 0;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.setup legend {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 650;
+  padding: 0;
+}
+.controls,
+.tools,
+.copy,
+.variant {
+  display: flex;
+  gap: 0.65rem 1rem;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.controls {
+  margin-block: 0.65rem;
+}
+.controls label,
+.tools label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.setup select,
+.setup input:not([type='checkbox']) {
+  display: block;
+  background: var(--console);
+  color: var(--text);
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  min-height: 2.75rem;
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.setup select {
+  appearance: none;
+  padding-inline-end: 2rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1rem) center,
+    calc(100% - 0.7rem) center;
+  background-size: 0.32rem 0.32rem;
+  background-repeat: no-repeat;
+}
+@media (forced-colors: active) {
+  .setup select {
+    appearance: auto;
+    background-image: none;
+  }
+}
+.setup input[type='number'] {
+  width: 8rem;
+}
+.setup summary {
+  cursor: pointer;
+  color: var(--text);
+  width: fit-content;
+  padding-block: 0.35rem;
+}
+.setup strong,
+.setup a:not(:global(.button-primary)) {
+  color: var(--text);
+}
+.advice > span {
+  display: block;
+}
+.advice {
+  max-width: var(--measure);
+  overflow-wrap: anywhere;
+}
+.advice .warning {
+  color: var(--fault);
+}
+.pick {
+  border: 0;
+  cursor: pointer;
+  background: none;
+  color: var(--text);
+  padding: 0;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  overflow-wrap: anywhere;
+}
+.variant {
+  align-items: center;
+  margin-top: 0.65rem;
+}
+.tools,
+.copy {
+  align-items: center;
+}
+.tools details[open] {
+  flex-basis: 100%;
+}
+.tools label {
+  margin-block: 0.75rem;
+  width: fit-content;
+}
+.tools .swarm {
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0.5rem;
+  max-width: var(--measure);
+  cursor: pointer;
+}
+.swarm input {
+  accent-color: var(--accent);
+}
+.tools code {
+  display: block;
+  color: var(--text);
+  font-size: 0.8125rem;
+  padding: 0.75rem 1rem;
+  background: var(--console);
+  margin-block: 0.5rem;
+  border: 1px solid var(--rule);
+  user-select: all;
+}
+.fileCheck {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.fileCheck p {
+  max-width: var(--measure);
+  margin-block: 0.45rem;
+  color: var(--dim);
+}
+.fileCheck input {
+  font: inherit;
+  max-width: 100%;
+  margin: 0.35rem 0;
+}
+.fileCheck input::file-selector-button {
+  background: var(--console);
+  border: 1px solid var(--rule-strong);
+  color: var(--text);
+  padding: 0.65rem 1rem;
+  margin-right: 0.75rem;
+  cursor: pointer;
+}
+.probe {
+  font-size: 0.8125rem;
+}
+@media (max-width: 40rem) {
+  .controls {
+    align-items: start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7rem;
+  }
+  .controls label:nth-child(n + 3),
+  .controls button {
+    grid-column: 1/-1;
+  }
+  .setup select,
+  .setup input:not([type='checkbox']) {
+    font-size: 1rem;
+  }
+  .controls select,
+  .variant select,
+  .setup select {
+    appearance: none;
+    padding-inline-end: 2rem;
+    background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+    background-position:
+      calc(100% - 1rem) center,
+      calc(100% - 0.7rem) center;
+    background-size: 0.32rem 0.32rem;
+    background-repeat: no-repeat;
+  }
+  @media (forced-colors: active) {
+    .setup select {
+      appearance: auto;
+      background-image: none;
+    }
+  }
+  .setup input[type='number'] {
+    width: 100%;
+  }
+  .tools {
+    align-items: start;
+    flex-flow: column nowrap;
+  }
+  .tools details[open] {
+    flex-basis: auto;
+    width: 100%;
+  }
+}
+
+.layout,
+.primary {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+}
+.compare {
+  border-block: 1px solid var(--rule-strong);
+  padding-block: 1rem;
+  display: grid;
+  align-self: start;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.compare h3 {
+  font: 650 1.35rem/1.2 var(--font-display);
+  color: var(--text);
+}
+.compare p {
+  font-size: 0.8125rem;
+}
+.testDevice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+.testDevice select {
+  flex: auto;
+}
+.compare table {
+  width: 100%;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+.compare th,
+.compare td {
+  text-align: right;
+  font-weight: 400;
+  padding: 0.7rem 0.35rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.compare th:first-child {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.compare thead th {
+  font-size: 0.8rem;
+}
+.compare tbody tr {
+  border-block-start: 1px solid var(--rule);
+  color: var(--text);
+}
+.compare tbody tr[data-active] {
+  background: var(--rule);
+}
+.compare button {
+  background: none;
+  border: none;
+  padding: 0.4rem 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.compare button[aria-pressed='true'] {
+  font-weight: 650;
+  text-decoration: none;
+}
+.compare button:disabled {
+  cursor: default;
+}
+.over {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--fault);
+}
+@container (min-width:58rem) {
+  .layout:has(.compare) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    column-gap: clamp(2rem, 6cqi, 5rem);
+  }
+}
+@container (max-width:27rem) {
+  .compare th,
+  .compare td {
+    padding: 0.45rem 0.18rem;
+    font-size: 0.8rem;
+  }
+  .compare thead th {
+    font-size: 0.75rem;
+  }
+}
