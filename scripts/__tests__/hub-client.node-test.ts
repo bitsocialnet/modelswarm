@@ -111,6 +111,23 @@ test('text a hub changed is replaced by the signed record or left out', async (t
   assert.deepEqual([missing.threads, missing.skipped], [[], [question.cid]]);
 });
 
+test('a thread says when the hub has more replies than were read', async (t) => {
+  browserStorage(t);
+  const { thread, target } = await makeDiscussionFixture();
+  const reply = await signedReply('Works here', target);
+  const comments = [{ cid: reply.cid, raw: { comment: reply.comment } }];
+  const partial = async (replies: object | undefined) => {
+    const [hub] = await read(mockPkc(() => hubWith({ new: { comments: [{ cid: thread.cid, raw: { comment: thread.comment }, replies }] } })));
+    assert.equal(hub.complete, !hub.threads[0].partial);
+    return [hub.threads[0].replies.length, hub.threads[0].partial];
+  };
+  assert.deepEqual(await partial(undefined), [0, undefined]);
+  assert.deepEqual(await partial({ pages: { new: { comments } } }), [1, undefined]);
+  assert.deepEqual(await partial({ pages: { new: { comments, nextCid: 'older' } } }), [1, true]);
+  assert.deepEqual(await partial({ pages: {}, pageCids: { new: 'not carried' } }), [0, true]);
+  assert.deepEqual(await partial({ pages: { new: { comments: Array.from({ length: 65 }, () => comments[0]) } } }), [64, true]);
+});
+
 test('the newest posts are read, whatever order the hub carries them in', async (t) => {
   browserStorage(t);
   const [older, newer] = [await record(reader, { content: 'Older' }, 0), await record(reader, { content: 'Newer', timestamp: 1730000001 }, 0)];

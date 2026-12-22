@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { savedHubs } from '../../src/data/hubs.ts';
-import { accepts, feedItems, ranOn, repliesTo, upvotesAfter, withReplies, withSaved, type HubSnapshot } from '../../src/lib/hub-feed.ts';
+import { accepts, allReplies, feedItems, ranOn, repliesTo, unlisted, upvotesAfter, withReplies, withSaved, type HubSnapshot } from '../../src/lib/hub-feed.ts';
 
 const author = '12D3KooWAnQ5KXPm4KsJznawGTHHSoB2p8rUb1wGR8N3uQa8jyHG';
 const you = '12D3KooWPScxBcVT3CadVmLrbCKnWg3Ciputo9MYWAz2dU9BEvmJ';
@@ -67,6 +67,20 @@ test('saved copies stand in only for posts the hub still lists', () => {
   assert.equal(withSaved(read, undefined), read);
 });
 
+test('a partial read keeps the saved replies it did not reach, and a full read drops what the hub removed', () => {
+  const [thread] = saved.threads;
+  const [older, other] = thread.replies;
+  const fresh = reply('new', 'Works here');
+  const ids = (replies: readonly { cid: string }[]) => replies.map(({ cid }) => cid);
+  const read = { ...thread, replies: [fresh, older] };
+  assert.deepEqual(ids(allReplies({ ...read, partial: true }, thread.replies)), ['new', older.cid, other.cid]);
+  assert.deepEqual(ids(allReplies(read, thread.replies)), ['new', older.cid]);
+  assert.deepEqual(ids(allReplies({ replies: [], partial: true }, thread.replies)), ids(thread.replies));
+  // The feed does the same, and shows a reply once when the hub also reports it as skipped.
+  const merged = withSaved({ ...saved, threads: [{ ...read, partial: true }], skipped: [other.cid] }, saved);
+  assert.deepEqual([ids(merged.threads[0].replies), merged.skipped], [['new', older.cid, other.cid], []]);
+});
+
 test('a vote is counted once, whether or not the hub has counted it yet', () => {
   const vote = { on: true, before: 3, after: 4 };
   assert.deepEqual(
@@ -84,4 +98,15 @@ test('a reply sent from this page stays in the feed until the hub lists it, then
   const count = (hub: HubSnapshot) => withReplies(hub, posted).threads[0].replies.filter(({ cid }) => cid === 'new').length;
   assert.equal(count(saved), 1);
   assert.equal(count(withReplies(saved, posted)), 1);
+});
+
+test('a reply the hub has listed and then removed does not come back', () => {
+  const thread = saved.threads[0].cid;
+  const { upvotes: _, ...mine } = reply('new', 'Works here', you);
+  const posted = [{ thread, reply: mine }];
+  assert.deepEqual(unlisted(posted, saved), posted);
+  assert.deepEqual(unlisted(posted, { ...saved, threads: [{ ...saved.threads[0], cid: 'another thread', replies: [{ ...mine, upvotes: 0 }] }] }), posted);
+  const listed = withReplies(saved, posted);
+  assert.deepEqual(unlisted(posted, listed), []);
+  assert.equal(withReplies(saved, unlisted(posted, listed)), saved);
 });

@@ -10,6 +10,7 @@ import type { ReleaseDiscussionSnapshot } from '../../data/catalogue';
 import type { DiscussionClient, DiscussionTarget } from '../../lib/discussion-client';
 import { bundledByHash } from '../../lib/bundled-hub';
 import { isSharedGatewayPath } from '../../lib/discussion-origin';
+import { allReplies } from '../../lib/hub-feed';
 import { addReply, canReadHubs, refreshAddress, useHubs } from '../../lib/hub-reader';
 import { socialState, useSocialState, watchSocialState } from '../../lib/social-store';
 import { LiveNotice } from '../feed/live-status';
@@ -575,7 +576,12 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
 
   // The feed may have read this thread already, with newer replies than the saved copy.
   const recent = selected && read(selected.community)?.threads.find(({ cid }) => cid === selected.postCid);
-  const { rows, posts } = splitThread(live, selected && { ...selected, replies: recent?.replies ?? selected.replies }, releaseCid, reportFile);
+  const { rows, posts } = splitThread(
+    live,
+    selected && { ...selected, replies: recent ? allReplies(recent, selected.replies) : selected.replies },
+    releaseCid,
+    reportFile,
+  );
   if (saved) rows.push({ key: 'saved-run', report: saved, source: sharedGateway ? 'Private, in memory' : 'Private, on this device', origin: 'private' });
   const reply = prepareReply(text, question, live ? rows : []);
   const composer = {

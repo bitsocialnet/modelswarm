@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { savedHubs } from '../data/hubs';
 import type { DiscussionReply } from './discussion-client-protocol';
-import { feedItems, repliesTo, withReplies, withSaved, type HubSnapshot, type Vote } from './hub-feed';
+import { feedItems, repliesTo, unlisted, withReplies, withSaved, type HubSnapshot, type Posted, type Vote } from './hub-feed';
 import { identityStorageKey, savedAddress } from './identity';
 import { defaultHub, withUpvote } from './social-state';
 import { socialState, updateSocialState, useSocialState, watchSocialState } from './social-store';
@@ -15,7 +15,7 @@ type Reading = {
   startedAt: number;
   checkedAt?: number;
   /** Replies published from this page. A hub takes a while to list them, so they are added to what it returns. */
-  posted: { thread: string; reply: DiscussionReply }[];
+  posted: Posted[];
   /** Votes sent since the page opened, by post, with the totals to show. */
   votes: Record<string, Vote>;
   /** The public key saved in this browser, if there is one. */
@@ -80,7 +80,11 @@ export async function checkHubs(): Promise<void> {
   const missing = new Set(hubs);
   const found = (hub: HubSnapshot) => {
     missing.delete(hub.address);
-    change({ live: { ...reading.live, [hub.address]: hub }, readAt: { ...reading.readAt, [hub.address]: Date.now() } });
+    change({
+      live: { ...reading.live, [hub.address]: hub },
+      readAt: { ...reading.readAt, [hub.address]: Date.now() },
+      posted: unlisted(reading.posted, hub),
+    });
   };
   change({ phase: 'checking', startedAt: Date.now() });
   try {

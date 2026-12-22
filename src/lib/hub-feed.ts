@@ -3,7 +3,12 @@ import { parseRunReport, type RunReportFile, type RunReportInput } from './run-r
 import type { Machine } from './social-state.ts';
 
 export type HubReply = DiscussionReply & { upvotes: number };
-export type HubThread = HubPost & { upvotes: number; replies: HubReply[] };
+export type HubThread = HubPost & {
+  upvotes: number;
+  replies: HubReply[];
+  /** The hub has more replies than were read. */
+  partial?: boolean;
+};
 export type HubSnapshot = {
   address: string;
   title?: string;
@@ -35,21 +40,35 @@ export function accepts(challenges: readonly Challenge[], kind: 'post' | 'reply'
   );
 }
 
+/** A thread's replies, with the saved ones a partial read did not reach. A full read leaves out what the hub removed. */
+export function allReplies<T extends { cid: string }>(thread: { replies: readonly T[]; partial?: boolean }, saved: readonly T[]): T[] {
+  if (!thread.partial) return [...thread.replies];
+  const read = new Set(thread.replies.map(({ cid }) => cid));
+  return [...thread.replies, ...saved.filter(({ cid }) => !read.has(cid))];
+}
+
 /** A hub with the saved copies of posts it still lists but that could not be read this time. */
 export function withSaved(hub: HubSnapshot, saved: HubSnapshot | undefined): HubSnapshot {
-  if (!saved || !hub.skipped.length) return hub;
+  if (!saved || !(hub.skipped.length || hub.threads.some(({ partial }) => partial))) return hub;
   const lost = new Set(hub.skipped);
   const restore = <T extends { cid: string }>(posts: readonly T[]) => posts.filter(({ cid }) => lost.delete(cid));
   const threads = hub.threads.map((thread) => {
-    const replies = restore(saved.threads.find(({ cid }) => cid === thread.cid)?.replies ?? []);
-    return replies.length ? { ...thread, replies: [...thread.replies, ...replies] } : thread;
+    const before = saved.threads.find(({ cid }) => cid === thread.cid)?.replies ?? [];
+    const read = allReplies(thread, before);
+    for (const { cid } of read) lost.delete(cid);
+    return { ...thread, replies: [...read, ...restore(before)] };
   });
   threads.push(...restore(saved.threads));
   return { ...hub, threads, skipped: [...lost] };
 }
 
+export type Posted = { thread: string; reply: DiscussionReply };
+/** The replies a hub has not listed yet. Once it has, only the hub says whether they are still up. */
+export const unlisted = (posted: readonly Posted[], hub: HubSnapshot) =>
+  posted.filter(({ thread, reply }) => !hub.threads.some(({ cid, replies }) => cid === thread && replies.some((listed) => listed.cid === reply.cid)));
+
 /** A hub with the replies it has not listed yet. */
-export function withReplies(hub: HubSnapshot, posted: readonly { thread: string; reply: DiscussionReply }[]): HubSnapshot {
+export function withReplies(hub: HubSnapshot, posted: readonly Posted[]): HubSnapshot {
   if (!posted.length) return hub;
   const threads = hub.threads.map((thread) => {
     const missing = posted.filter((entry) => entry.thread === thread.cid && !thread.replies.some(({ cid }) => cid === entry.reply.cid));

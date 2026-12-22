@@ -29,7 +29,7 @@ type PageComment = {
   deleted?: boolean;
   pendingApproval?: boolean;
   upvoteCount?: number;
-  replies?: { pages?: Partial<Record<string, Page>> };
+  replies?: { pages?: Partial<Record<string, Page>>; pageCids?: Partial<Record<string, string>> };
 };
 type Page = { comments: readonly PageComment[]; nextCid?: string };
 
@@ -97,10 +97,11 @@ async function readHub(pkc: Awaited<ReturnType<typeof startPkc>>, address: strin
       if (!post) continue;
       const replies: HubThread['replies'] = [];
       const answers = newest(item.replies?.pages);
-      if (answers?.nextCid) complete = false;
+      let partial = answers ? Boolean(answers.nextCid) : Object.keys(item.replies?.pageCids ?? {}).length > 0;
       const target = { community: address, postCid: post.cid, releaseCid: post.cid, publisher: address };
       for (const answer of listed(answers)) {
         if (replyCount >= maxReplies) {
+          partial = true;
           skipped.push(answer.cid);
           continue;
         }
@@ -109,7 +110,8 @@ async function readHub(pkc: Awaited<ReturnType<typeof startPkc>>, address: strin
         replyCount++;
         replies.push({ ...reply, upvotes: count(answer.upvoteCount) });
       }
-      threads.push({ ...post, upvotes: count(item.upvoteCount), replies });
+      if (partial) complete = false;
+      threads.push({ ...post, upvotes: count(item.upvoteCount), replies, ...(partial && { partial }) });
     }
     let people: HubSnapshot['people'];
     if (hub.statsCid)
