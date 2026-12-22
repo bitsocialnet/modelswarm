@@ -90,6 +90,9 @@ export default async function mockPkc(options: Record<string, unknown>) {
   return nextPkc;
 }
 
+// Stands in for the SDK's own signing of the record that says which node runs a profile.
+export const createAnchorIpnsRecord = async (options: object) => options;
+
 export function connectMockDiscussion(
   pkc: object,
   target: DiscussionTarget,
@@ -108,12 +111,15 @@ const hubURL = new URL('../../src/lib/hub-client.ts', import.meta.url).href;
 export const readMockHubs = (pkc: object, ...args: unknown[]) => invokeMock(hubURL, pkc, 'readHubs', ...args);
 export const sendMockVote = (pkc: object, ...args: unknown[]) => invokeMock(hubURL, pkc, 'sendVote', ...args);
 
+const profileURL = new URL('../../src/lib/profile-client.ts', import.meta.url).href;
+export const callMockProfile = (pkc: object, method: 'hostProfile' | 'readProfile' | 'copyPosts', ...args: unknown[]) => invokeMock(profileURL, pkc, method, ...args);
+
 const invokeMockClient = (pkc: object, method: 'connectDiscussion' | 'readPublicGateway', ...args: unknown[]) => invokeMock(clientURL, pkc, method, ...args);
 
 async function invokeMock(module: string, pkc: object, method: string, ...args: unknown[]) {
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
-      if (context.parentURL === clientURL) {
+      if (context.parentURL === clientURL || context.parentURL === profileURL) {
         if (specifier === '@pkcprotocol/pkc-js') return { url: import.meta.url, shortCircuit: true };
         if (specifier.startsWith('./') && !specifier.endsWith('.ts')) return nextResolve(specifier + '.ts', context);
       }
