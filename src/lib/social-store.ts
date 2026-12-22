@@ -29,7 +29,8 @@ export function updateSocialState(change: Partial<SocialState>) {
   for (const listener of listeners) listener();
 }
 
-function subscribe(listener: () => void) {
+/** Runs after a change here or in another tab. */
+export function watchSocialState(listener: () => void) {
   const changed = (event: StorageEvent) => {
     if (event.key !== null && event.key !== storageKey) return;
     state = undefined;
@@ -43,4 +44,4 @@ function subscribe(listener: () => void) {
   };
 }
 
-export const useSocialState = () => useSyncExternalStore(subscribe, socialState);
+export const useSocialState = () => useSyncExternalStore(watchSocialState, socialState);

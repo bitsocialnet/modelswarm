@@ -1,5 +1,5 @@
 import { savedAt } from '../../data/hubs';
-import { canReadHubs, checkHubs, useHubs } from '../../lib/hub-reader';
+import { canReadHubs, checkHubs, useHubs, useLiveCheck } from '../../lib/hub-reader';
 import { updateSocialState, useSocialState } from '../../lib/social-store';
 import styles from './feed.module.css';
 
@@ -28,21 +28,23 @@ export function LiveNotice() {
   );
 }
 
-// Where the posts on screen come from, and a way to read new ones.
+// Where the posts on screen come from, and a way to read new ones. Showing this is what starts the check on opening.
 export function LiveStatus() {
   const { live } = useSocialState();
-  const { phase, checkedAt, followed, reached } = useHubs();
+  const { phase, checkedAt, readAt, followed, reached } = useHubs();
+  useLiveCheck();
   if (!canReadHubs) return <p className={styles.status}>Saved posts from {day}. This copy works offline.</p>;
   const hubs = followed.length === 1 ? 'your hub' : `${followed.length} hubs`;
+  const shown = readAt ? `Showing posts from ${time.format(readAt)}.` : `Showing posts saved on ${day}.`;
   const status = !followed.length
     ? 'You follow no hubs.'
     : phase === 'checking'
       ? `Checking ${hubs} for new posts…`
-      : phase === 'live'
+      : phase === 'live' && reached
         ? `Live from ${reached < followed.length ? `${reached} of ` : ''}${hubs}. Checked at ${time.format(checkedAt)}.`
         : phase === 'failed'
-          ? `Couldn’t reach ${hubs}. Showing posts saved on ${day}.`
-          : `Showing posts saved on ${day}.`;
+          ? `Couldn’t reach ${hubs}. ${shown}`
+          : shown;
   return (
     <div className={styles.live}>
       <p className={styles.status}>

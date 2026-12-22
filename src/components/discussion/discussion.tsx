@@ -11,7 +11,7 @@ import type { DiscussionClient, DiscussionTarget } from '../../lib/discussion-cl
 import { bundledByHash } from '../../lib/bundled-hub';
 import { isSharedGatewayPath } from '../../lib/discussion-origin';
 import { addReply, canReadHubs, useHubs } from '../../lib/hub-reader';
-import { useSocialState } from '../../lib/social-store';
+import { socialState, useSocialState, watchSocialState } from '../../lib/social-store';
 import { LiveNotice } from '../feed/live-status';
 import { prependPublishedReply, type DiscussionSnapshot } from '../../lib/discussion-snapshot';
 import { DiscussionReplies, splitThread } from './discussion-thread';
@@ -229,6 +229,13 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     const timer = window.setTimeout(checkNow, 500);
     return () => window.clearTimeout(timer);
   }, [checksItself]);
+  // Turning live posts off also leaves the public peers. A node the reader chose, and a post on its way, stay.
+  const leavePeers = useEffectEvent(() => {
+    if (socialState().live || endpoint || sending || (!connected && !busy)) return;
+    clearSession();
+    setStatus('Disconnected. You’re reading the saved copy.');
+  });
+  useEffect(() => watchSocialState(() => leavePeers()), []);
 
   useEffect(() => {
     const review = (event: Event) => reviewRun(event);

@@ -6,6 +6,7 @@ import { CheckIcon } from './components/icons/icons';
 import { demoModel } from './data/demo-model';
 import release from './data/demo-release.json';
 import { feedItems } from './lib/hub-feed';
+import { LiveStatus } from './components/feed/live-status';
 import { useHubs } from './lib/hub-reader';
 import { isProjectReport, personFor } from './lib/people';
 import { isKey, toggled } from './lib/social-state';
@@ -106,6 +107,7 @@ function Person({ publicKey }: { publicKey: string }) {
           </header>
         </Bones>
 
+        <LiveStatus />
         <div className={styles.layout}>
           <section aria-labelledby='posts'>
             <h2 id='posts' className='visually-hidden'>

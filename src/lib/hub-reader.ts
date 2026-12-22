@@ -1,14 +1,17 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { savedHubs } from '../data/hubs';
 import type { DiscussionReply } from './discussion-client-protocol';
-import { feedItems, repliesTo, withReplies, type HubSnapshot } from './hub-feed';
-import { savedAddress } from './identity';
-import { socialState, useSocialState } from './social-store';
+import { feedItems, repliesTo, withReplies, withSaved, type HubSnapshot } from './hub-feed';
+import { identityStorageKey, savedAddress } from './identity';
+import { socialState, useSocialState, watchSocialState } from './social-store';
 
 type Reading = {
   phase: 'saved' | 'checking' | 'live' | 'failed';
   /** Hubs read from the network since the page opened. */
   live: Record<string, HubSnapshot>;
+  /** When each of those was read, and when the latest check began and ended. */
+  readAt: Record<string, number>;
+  startedAt: number;
   checkedAt?: number;
   /** Replies published from this page. A hub takes a while to list them, so they are added to what it returns. */
   posted: { thread: string; reply: DiscussionReply }[];
@@ -16,7 +19,7 @@ type Reading = {
   address?: string;
 };
 
-let reading: Reading = { phase: 'saved', live: {}, posted: [] };
+let reading: Reading = { phase: 'saved', live: {}, readAt: {}, startedAt: 0, posted: [] };
 const listeners = new Set<() => void>();
 function change(next: Partial<Reading>) {
   reading = { ...reading, ...next };
@@ -34,60 +37,85 @@ export const canReadHubs = import.meta.env.VITE_DISCUSSION_OFFLINE !== '1' && !(
 export async function refreshAddress() {
   change({ address: await savedAddress() });
 }
+window.addEventListener('storage', ({ key }) => {
+  if (key === null || key === identityStorageKey) void refreshAddress();
+});
 
 export function addReply(thread: string, reply: DiscussionReply) {
   change({ posted: [...reading.posted, { thread, reply }] });
   void refreshAddress();
 }
 
+// A check that began while live posts were on. Turning them off, here or in another tab, ends it.
+let whileLive: AbortController | undefined;
+let opened = false;
+watchSocialState(() => {
+  if (socialState().live) return;
+  whileLive?.abort();
+  opened = false;
+});
+
 export async function checkHubs(): Promise<void> {
   if (!canReadHubs || reading.phase === 'checking') return;
-  const { hubs } = socialState();
+  const { hubs, live } = socialState();
   if (!hubs.length) return;
+  const { signal } = live ? (whileLive = new AbortController()) : new AbortController();
+  const within = (limit: number) => AbortSignal.any([signal, AbortSignal.timeout(limit)]);
   const missing = new Set(hubs);
   const found = (hub: HubSnapshot) => {
     missing.delete(hub.address);
-    change({ live: { ...reading.live, [hub.address]: hub } });
+    change({ live: { ...reading.live, [hub.address]: hub }, readAt: { ...reading.readAt, [hub.address]: Date.now() } });
   };
-  change({ phase: 'checking' });
+  change({ phase: 'checking', startedAt: Date.now() });
   try {
     const { readHubs } = await import('./hub-client');
     // Peers first. A gateway reads the rest on networks where browsers cannot reach peers directly.
-    await readHubs([...missing], 'peers', AbortSignal.timeout(hubs.length > 1 ? 40_000 : 20_000), found).catch(() => {});
-    if (missing.size) await readHubs([...missing], 'gateway', AbortSignal.timeout(15_000), found).catch(() => {});
+    await readHubs([...missing], 'peers', within(hubs.length > 1 ? 40_000 : 20_000), found).catch(() => {});
+    if (missing.size && !signal.aborted) await readHubs([...missing], 'gateway', within(15_000), found).catch(() => {});
   } catch {
     // The reader's code could not load. The saved posts stay.
   }
-  change(missing.size < hubs.length ? { phase: 'live', checkedAt: Date.now() } : { phase: 'failed' });
-  // A hub followed while this check ran was not part of it.
-  if (socialState().hubs.some((address) => !hubs.includes(address))) return checkHubs();
+  change(missing.size < hubs.length ? { phase: 'live', checkedAt: Date.now() } : { phase: signal.aborted ? 'saved' : 'failed' });
+  // Live posts were turned off and on again, or a hub was followed while this check ran.
+  const now = socialState();
+  if (now.live && (signal.aborted || now.hubs.some((address) => !hubs.includes(address)))) return checkHubs();
 }
 
-let opened = false;
 // Once per visit, after the page has painted. The reader's code is large and the saved posts are already up.
 function checkOnOpen() {
   if (opened || !socialState().live) return;
   opened = true;
   const later = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1000));
-  later(() => void checkHubs());
+  later(() => {
+    if (socialState().live) void checkHubs();
+  });
+}
+
+/** Checks hubs once per visit. Only what shows the notice about live posts calls this, so nothing connects unannounced. */
+export function useLiveCheck() {
+  const { live } = useSocialState();
+  useEffect(() => {
+    if (live) checkOnOpen();
+  }, [live]);
 }
 
 /** The hubs a reader follows, live where they have been read and saved otherwise. */
 export function useHubs() {
-  const { hubs: followed, live: enabled } = useSocialState();
-  const { live, posted, ...state } = useReading();
-  useEffect(() => {
-    void refreshAddress();
-    if (enabled) checkOnOpen();
-  }, [enabled]);
+  const { hubs: followed } = useSocialState();
+  const { live, posted, readAt, startedAt, ...state } = useReading();
+  useEffect(() => void refreshAddress(), []);
   const read = (address: string) => {
-    const hub = live[address] ?? savedHubs.find((saved) => saved.address === address);
+    const saved = savedHubs.find((hub) => hub.address === address);
+    const hub = Object.hasOwn(live, address) ? withSaved(live[address], saved) : saved;
     return hub && withReplies(hub, posted);
   };
+  const times = followed.flatMap((address) => readAt[address] ?? []);
   return {
     ...state,
     followed,
-    reached: followed.filter((address) => Object.hasOwn(live, address)).length,
+    /** How many followed hubs the latest check read, and when one was last read at all. */
+    reached: times.filter((time) => time >= startedAt).length,
+    readAt: times.length ? Math.max(...times) : undefined,
     read,
     hubs: followed.flatMap((address) => read(address) ?? []),
   };

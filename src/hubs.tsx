@@ -12,8 +12,16 @@ import styles from './hubs.module.css';
 
 const name = (address: string, hub?: HubSnapshot) => hub?.title ?? `Hub …${address.slice(-6)}`;
 
+// Follows or unfollows a hub, and says what happens next.
 function follow(address: string) {
-  updateSocialState({ hubs: toggled(socialState().hubs, address) });
+  const { hubs, live } = socialState();
+  const following = hubs.includes(address);
+  if (!following && hubs.length >= maxHubs) return `You can follow up to ${maxHubs} hubs. Unfollow one first.`;
+  updateSocialState({ hubs: toggled(hubs, address) });
+  if (following) return '';
+  if (!live) return 'Added. Press Check now to read its posts.';
+  void checkHubs();
+  return 'Added.';
 }
 
 function facts(hub: HubSnapshot) {
@@ -92,12 +100,9 @@ function AddHub({ followed }: { followed: string[] }) {
           const value = address.trim();
           if (!isKey(value)) setStatus('That is not a hub address. It has 52 characters and starts with 12D3KooW.');
           else if (followed.includes(value)) setStatus('You already follow this hub.');
-          else if (followed.length >= maxHubs) setStatus(`You can follow up to ${maxHubs} hubs. Unfollow one first.`);
           else {
-            follow(value);
-            setAddress('');
-            setStatus('Added. Checking it for posts…');
-            void checkHubs().then(() => setStatus(''));
+            setStatus(follow(value));
+            if (socialState().hubs.includes(value)) setAddress('');
           }
         }}
       >
@@ -116,6 +121,7 @@ function AddHub({ followed }: { followed: string[] }) {
 
 function Hub({ address, hub, followed }: { address: string; hub?: HubSnapshot; followed: boolean }) {
   const items = hub ? feedItems([hub]) : [];
+  const [status, setStatus] = useState('');
   return (
     <>
       <main id='main' className={`wrap ${styles.main}`}>
@@ -134,7 +140,7 @@ function Hub({ address, hub, followed }: { address: string; hub?: HubSnapshot; f
             </ul>
           )}
           <div className={styles.actions}>
-            <button type='button' className={`button button-small ${followed ? '' : 'button-create'}`} aria-pressed={followed} onClick={() => follow(address)}>
+            <button type='button' className={`button button-small ${followed ? '' : 'button-create'}`} aria-pressed={followed} onClick={() => setStatus(follow(address))}>
               {followed ? 'Following' : 'Follow'}
             </button>
             {address !== defaultHub && (
@@ -142,6 +148,7 @@ function Hub({ address, hub, followed }: { address: string; hub?: HubSnapshot; f
                 Open in Seedit
               </a>
             )}
+            <span role='status'>{status}</span>
           </div>
         </header>
         <LiveStatus />
@@ -151,9 +158,13 @@ function Hub({ address, hub, followed }: { address: string; hub?: HubSnapshot; f
             {items.length ? (
               <SignedPosts items={items} label={'Posts in ' + name(address, hub)} />
             ) : (
-              <p className={styles.empty}>{followed ? 'No posts to show yet.' : 'Follow this hub to read its posts.'}</p>
+              <p className={styles.empty}>
+                {hub ? 'No posts to show yet.' : followed ? 'Nothing has been read from this hub yet.' : 'Follow this hub to read its posts.'}
+              </p>
             )}
-            {hub && !hub.complete && <p className={styles.empty}>Some posts are not shown: there are more than fit here, or their signatures could not be checked.</p>}
+            {hub && (!hub.complete || hub.skipped.length > 0) && (
+              <p className={styles.empty}>Some posts are not shown: there are more than fit here, or they could not be checked.</p>
+            )}
           </section>
           <aside className={styles.side}>
             <h2>Posting here</h2>
