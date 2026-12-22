@@ -76,6 +76,9 @@ export function browserStorage(t: TestContext, pathname = '/') {
   return { storage, signalChange: (key: string | null) => win.dispatchEvent(Object.assign(new Event('storage'), { key })) };
 }
 
+// Browser modules use DOM types, which the scripts' TypeScript project leaves out, so tests load them by address.
+export const browserModule = (name: string) => import(new URL('../../src/lib/' + name, import.meta.url).href);
+
 const clientURL = new URL('../../src/lib/discussion-client.ts', import.meta.url).href;
 let nextPkc: object | undefined;
 export let lastPkcOptions: Record<string, unknown> | undefined;
