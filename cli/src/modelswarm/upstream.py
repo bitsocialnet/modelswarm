@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import errno
 import hashlib
 import http.client
+import io
 import ipaddress
 import json
 import os
@@ -146,6 +147,39 @@ def _remaining_storage(file, stream):
     return file.size - allocated
 
 
+class _ResponseReader(io.RawIOBase):
+    """Let HTTPResponse buffer partial headers and body while recv checks cancellation."""
+
+    def __init__(self, sock, remaining):
+        self.sock = sock
+        self.remaining = remaining
+        self.idle_timeout = sock.gettimeout()
+
+    def makefile(self, mode):
+        # HTTPResponse borrows the socket. The one-shot connection owns it.
+        if mode != "rb":
+            raise ValueError("response stream is read-only")
+        return io.BufferedReader(self)
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        # A shutdown in another thread need not wake a Windows reader. Poll
+        # below the buffer so a short socket timeout cannot discard input.
+        idle_deadline = time.monotonic() + self.idle_timeout
+        while True:
+            remaining = self.remaining()
+            idle = idle_deadline - time.monotonic()
+            if idle <= 0:
+                raise TimeoutError("upstream read timed out")
+            self.sock.settimeout(min(0.1, remaining, idle))
+            try:
+                return self.sock.recv_into(buffer)
+            except TimeoutError:
+                continue
+
+
 class PublicHub:
     MAX_TIMEOUT = 3600
 
@@ -253,8 +287,6 @@ class PublicHub:
     def _response(self, url, deadline, *, offset=0, last=None):
         for _ in range(6):
             connection = response = None
-            stop = threading.Event()
-            watcher = None
             try:
                 self._remaining(deadline)
                 try:
@@ -263,17 +295,6 @@ class PublicHub:
                     raise UpstreamError(502, "upstream returned an unsafe redirect", "UnsafeUpstream") from error
                 connection, active_socket = self._connect(parts, deadline)
 
-                def interrupt_io():
-                    while not stop.wait(0.05):
-                        if self.cancel.is_set() or time.monotonic() >= deadline:
-                            try:
-                                active_socket.shutdown(socket.SHUT_RDWR)
-                            except OSError:
-                                pass
-                            return
-
-                watcher = threading.Thread(target=interrupt_io, daemon=True)
-                watcher.start()
                 self._remaining(deadline)
                 target = parts.path or "/"
                 if parts.query:
@@ -283,7 +304,9 @@ class PublicHub:
                 if ranged:
                     headers["Range"] = f"bytes={offset}-" + (str(last) if last is not None else "")
                 connection.request("GET", target, headers=headers)
-                response = connection.getresponse()
+                reader = _ResponseReader(active_socket, lambda: self._remaining(deadline))
+                response = http.client.HTTPResponse(reader, method="GET")
+                response.begin()
                 self._remaining(deadline)
                 if response.status in (301, 302, 303, 307, 308):
                     location = response.getheader("Location")
@@ -316,13 +339,10 @@ class PublicHub:
                 status = 504 if isinstance(error, TimeoutError) else 502
                 raise OriginUnavailable(status, "public upstream connection failed", "UpstreamUnavailable") from error
             finally:
-                stop.set()
                 if response is not None:
                     response.close()
                 if connection is not None:
                     connection.close()
-                if watcher is not None:
-                    watcher.join(timeout=0.2)
         raise UpstreamError(502, "upstream exceeded the redirect limit", "UpstreamUnavailable")
 
     @staticmethod

@@ -76,7 +76,7 @@ def public_hub_fixture(files=None, lfs_paths=()):
                             time.sleep(state.body_delay)
                     else:
                         self.wfile.write(payload)
-            except (BrokenPipeError, ConnectionResetError):
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 pass
 
         def serve(self, body):
@@ -332,6 +332,18 @@ class UpstreamTests(unittest.TestCase):
             self.assertEqual(raised.exception.status, 504)
             self.assertLess(time.monotonic() - started, 1)
 
+    def test_pauses_between_reads_keep_partial_data(self):
+        payload = b"keep every byte." * 3
+        with public_hub_fixture({"file.txt": payload}) as (url, state):
+            hub = PublicHub(self.root, url, timeout=5)
+            hub.metadata(state.repo)
+            state.headers_delay = state.body_delay = 0.2
+            path, _ = hub.obtain(state.repo, state.commit, "file.txt")
+            self.assertEqual(path.read_bytes(), payload)
+
+    # On Windows, shutdown from a second thread can leave the reader
+    # blocked until the server sends data. Exercise that case on all hosts.
+    @patch("socket.socket.shutdown", lambda *_: None)
     def test_cancel_interrupts_header_wait(self):
         with public_hub_fixture() as (url, state):
             cancel = threading.Event()
