@@ -20,6 +20,11 @@ const {existsSync, readFileSync}=require('node:fs');
 if(op==='status'||op==='pull'||op==='swarm') require('node:fs').writeFileSync(op+'.json',readFileSync(0));
 const match={id:'a'.repeat(64),name:'test.gguf',bytes:2**31,source:'Ollama',license:'mit',seeders:0,observedAt:'2026-12-12'};
 if(op==='status') console.log(JSON.stringify({event:'status',phase:existsSync('idle')?'idle':'ready'}));
+if(op==='run') {
+  readFileSync(0);
+  console.log(JSON.stringify({event:'running'}));
+  process.exitCode=1;
+}
 if(op==='pull'||op==='swarm') console.log(JSON.stringify({event:'status',phase:'ready'}));
 if(op==='scan-cache') {
   if(existsSync('fail-scan')) process.exit(1);
@@ -130,6 +135,18 @@ test('a background Qwen seeder failure preserves another model’s error', () =>
     runner.dispatch({ action: 'select', id: 'demo' });
     await until(() => current().phase === 'ready');
     assert.match(current().error, /seed Qwen/);
+  }));
+
+test('a successful recheck after a Qwen seeder failure preserves the foreground run error', () =>
+  withSeed(async ({ runner, dir, until, current }) => {
+    runner.dispatch({ action: 'run', id: 'demo', prompt: 'test', peers: false });
+    await until(() => current().phase === 'ready' && current().error);
+    const error = current().error;
+    assert.match(error, /couldn’t run/);
+    writeFileSync(join(dir, 'fail-seed'), '');
+    await until(() => current().seed === 'off' && current().phase === 'ready');
+    assert.equal(readFileSync(join(dir, 'operations'), 'utf8'), 'status\nseed\nrun\nstatus\n');
+    assert.equal(current().error, error);
   }));
 
 test('cache uploads require a verified match and budget, stop on demand and quit', () =>
