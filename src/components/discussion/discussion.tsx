@@ -10,7 +10,7 @@ import type { ReleaseDiscussionSnapshot } from '../../data/catalogue';
 import type { DiscussionClient, DiscussionTarget } from '../../lib/discussion-client';
 import { bundledByHash } from '../../lib/bundled-hub';
 import { isSharedGatewayPath } from '../../lib/discussion-origin';
-import { addReply, canReadHubs, useHubs } from '../../lib/hub-reader';
+import { addReply, canReadHubs, refreshAddress, useHubs } from '../../lib/hub-reader';
 import { socialState, useSocialState, watchSocialState } from '../../lib/social-store';
 import { LiveNotice } from '../feed/live-status';
 import { prependPublishedReply, type DiscussionSnapshot } from '../../lib/discussion-snapshot';
@@ -395,6 +395,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     setError('');
     try {
       const address = await currentClient.importIdentity(key);
+      void refreshAddress();
       if (generation.current !== current) return;
       setIdentity(address);
       setStatus('Identity imported and saved in this browser. The private key was cleared from the form.');
@@ -425,6 +426,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         if (generation.current !== current) return;
         forgetSavedDiscussionIdentity();
       }
+      void refreshAddress();
       if (generation.current !== current) return;
       setIdentity('');
       setPrivateKey('');

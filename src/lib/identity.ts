@@ -16,8 +16,8 @@ export function savedKey(): string | null {
 export async function savedAddress(): Promise<string | undefined> {
   const key = savedKey();
   if (!key) return;
-  const { addressForKey } = await import('./discussion-client-protocol.ts');
   try {
+    const { addressForKey } = await import('./discussion-client-protocol.ts');
     return addressForKey(key);
   } catch {
     return;

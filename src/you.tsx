@@ -86,7 +86,7 @@ export default function You() {
                 <p>Other peers and public Bitsocial services can see your IP address while it checks. With this off, you see saved posts until you press Check now.</p>
               </>
             )}
-            <BackUp address={address} />
+            <BackUp />
           </aside>
         </div>
       </main>
@@ -95,20 +95,23 @@ export default function You() {
   );
 }
 
-function BackUp({ address }: { address?: string }) {
+function BackUp() {
   const { people, hubs, live } = useSocialState();
   const [status, setStatus] = useState('');
   const input = useRef<HTMLInputElement>(null);
   if (isSharedGatewayPath(window.location.pathname)) return null;
+  // The stored key decides the wording, even before its address is known.
+  const hasKey = savedKey() !== null;
 
   function save() {
-    const url = URL.createObjectURL(new Blob([encodeBackup({ privateKey: savedKey() ?? undefined, people, hubs })], { type: 'application/json' }));
+    const privateKey = savedKey() ?? undefined;
+    const url = URL.createObjectURL(new Blob([encodeBackup({ privateKey, people, hubs })], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'modelswarm-backup.json';
     link.click();
     URL.revokeObjectURL(url);
-    setStatus(address ? 'Saved. Keep the file private: anyone who has it can post as you.' : 'Saved.');
+    setStatus(privateKey ? 'Saved. Keep the file private: anyone who has it can post as you.' : 'Saved.');
   }
 
   async function restore(file: File) {
@@ -134,13 +137,13 @@ function BackUp({ address }: { address?: string }) {
     <>
       <h2>Take it with you</h2>
       <p>
-        {address
+        {hasKey
           ? 'Clearing this browser deletes your key. Save it with your follows, then open the file in another browser or mirror. It is not encrypted.'
           : 'Save your follows to a file and open it in another browser or mirror.'}
       </p>
       <div className={styles.actions}>
         <button type='button' className='button button-small' onClick={save}>
-          {address ? 'Save key and follows' : 'Save follows'}
+          {hasKey ? 'Save key and follows' : 'Save follows'}
         </button>
         <button type='button' className='button button-small button-quiet' onClick={() => input.current?.click()}>
           Open a backup
