@@ -3,12 +3,16 @@ import { initialThread, prepareReply, type ReportReference } from '../../lib/dis
 import { Copy } from '../run-setup/run-setup';
 import { SectionLink } from '../section-head/section-head';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import type { FormEvent, ReactNode } from 'react';
 import { loadCuratedDiscussions, loadReleaseDiscussions } from '../../data/catalogue';
 import type { ReleaseDiscussionSnapshot } from '../../data/catalogue';
 import type { DiscussionClient, DiscussionTarget } from '../../lib/discussion-client';
 import { bundledByHash } from '../../lib/bundled-hub';
 import { isSharedGatewayPath } from '../../lib/discussion-origin';
+import { addReply, canReadHubs, useHubs } from '../../lib/hub-reader';
+import { useSocialState } from '../../lib/social-store';
+import { LiveNotice } from '../feed/live-status';
 import { prependPublishedReply, type DiscussionSnapshot } from '../../lib/discussion-snapshot';
 import { DiscussionReplies, splitThread } from './discussion-thread';
 import { RunReportTable } from './run-report-table';
@@ -126,6 +130,9 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
   const text = drafts[draftKey] ?? '';
   const setText = (value: string) => setDrafts((previous) => ({ ...previous, [draftKey]: value }));
   const [mode, setMode] = useState<ComposerMode>(null);
+  const { hash, key: visit } = useLocation();
+  const { live: checkOnOpen } = useSocialState();
+  const { read, address: you } = useHubs();
   const sharedGateway = isSharedGatewayPath(window.location.pathname);
   const storageKey = reportStorageKey(reportFile.sha256);
   const listed = bundledByHash.get(reportFile.sha256)?.file;
@@ -158,6 +165,8 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
       : null;
   const linked = target !== null;
   const busy = phase !== 'idle';
+  // Reading takes seconds, so writing goes on meanwhile. Only a post or a key change on its way holds the forms.
+  const sending = phase === 'posting' || phase === 'reporting' || phase === 'identity';
   const awaitingChallenge = challenge !== null;
   const online = connected && live !== null;
   const canPost = online && !sharedGateway;
@@ -198,6 +207,26 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
   useEffect(() => {
     if (awaitingChallenge) challengeInput.current?.focus();
   }, [awaitingChallenge]);
+
+  // Links from the feed open a form directly.
+  const openForm = useEffectEvent((form: ComposerMode) => {
+    if (!sending && mode !== form) changeMode(form);
+  });
+  useEffect(() => {
+    if (hash === '#share-run') openForm('report');
+    if (hash === '#write-reply') openForm('reply');
+  }, [hash, visit]);
+
+  // A public thread refreshes itself once, after the page has painted, unless the reader turned that off.
+  const checkNow = useEffectEvent(() => {
+    if (!connected && !live && !busy && !endpoint) void connect();
+  });
+  const checksItself = allowPublic && checkOnOpen && canReadHubs;
+  useEffect(() => {
+    if (!checksItself) return;
+    const timer = window.setTimeout(checkNow, 500);
+    return () => window.clearTimeout(timer);
+  }, [checksItself]);
 
   useEffect(() => {
     const review = (event: Event) => reviewRun(event);
@@ -495,6 +524,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
       });
       if (generation.current !== current) return false;
       setLive((previous) => (previous ? prependPublishedReply(previous, reply) : previous));
+      if (target) addReply(target.postCid, reply);
       setMode(null);
       setPrivateKey('');
       setStatus(kind === 'report' ? 'Run report published and verified.' : 'Reply published and verified.');
@@ -524,7 +554,9 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     setStatus('Checking your challenge answer…');
   }
 
-  const { rows, posts } = splitThread(live, selected, releaseCid, reportFile);
+  // The feed may have read this thread already, with newer replies than the saved copy.
+  const recent = selected && read(selected.community)?.threads.find(({ cid }) => cid === selected.postCid);
+  const { rows, posts } = splitThread(live, selected && { ...selected, replies: recent?.replies ?? selected.replies }, releaseCid, reportFile);
   if (saved) rows.push({ key: 'saved-run', report: saved, source: sharedGateway ? 'Private, in memory' : 'Private, on this device', origin: 'private' });
   const reply = prepareReply(text, question, live ? rows : []);
   const composer = {
@@ -574,7 +606,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     </>
   );
 
-  const addDisabled = canPost ? busy : phase === 'identity';
+  const addDisabled = sending;
 
   function askAuthor(report: ReportReference) {
     changeMode('reply', report);
@@ -635,10 +667,10 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
           addExpanded={mode === 'report'}
           addDisabled={addDisabled}
           onAdd={() => changeMode(mode === 'report' ? null : 'report')}
-          onAsk={busy ? undefined : askAuthor}
+          onAsk={sending ? undefined : askAuthor}
         >
           {mode === 'report' && (
-            <div className={styles.reportForm}>
+            <div className={styles.reportForm} id='share-run'>
               {messages}
               <DiscussionComposer scope='report' {...composer} />
             </div>
@@ -647,6 +679,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
       </Bones>
     </section>
   );
+  const offerCheck = !online && allowPublic && !endpoint && !busy;
   const conversation = linked && (
     <div className={aside ? styles.lead : styles.talk}>
       <section className={styles.discussion} aria-labelledby='discussion-title'>
@@ -671,14 +704,15 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         ) : selected ? (
           <p>
             You’re reading a saved copy{selected.observedAt ? ` from ${selected.observedAt.slice(0, 10)}` : ''}.{' '}
-            {allowPublic ? 'Live replies may have changed.' : 'Choose a node in discussion settings to read new replies.'}
+            {busy ? null : allowPublic ? 'Live replies may have changed.' : 'Choose a node in discussion settings to read new replies.'}
           </p>
         ) : thread && community === thread.community && postCid === thread.post ? (
           <p>Open discussion settings to verify the linked hub post and read its replies.</p>
         ) : (
           <p>No discussion is linked to this copy. Save a private run here or connect to a hub in discussion settings.</p>
         )}
-        {!online && allowPublic && !endpoint && <p id='discussion-privacy'>Checking live replies connects to public peers, who can see your IP address.</p>}
+        {offerCheck && <p id='discussion-privacy'>Checking live replies connects to public peers, who can see your IP address.</p>}
+        {allowPublic && <LiveNotice />}
         {sharedGateway && (
           <p id='discussion-signing-warning'>This gateway shares storage between sites. Open a trusted site or an isolated IPFS subdomain to sign posts.</p>
         )}
@@ -689,7 +723,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
               className={mode === 'reply' ? 'button' : 'button button-create'}
               aria-expanded={mode === 'reply'}
               onClick={() => changeMode(mode === 'reply' ? null : 'reply')}
-              disabled={busy}
+              disabled={sending}
             >
               {mode === 'reply' ? 'Close' : 'Write a reply'}
             </button>
@@ -697,8 +731,8 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
           <button type='button' className='button' onClick={shareRun} disabled={addDisabled}>
             Share your run
           </button>
-          {!online && allowPublic && !endpoint && (
-            <button id='check-live-replies' className='button' type='button' onClick={() => void connect()} disabled={busy} aria-describedby='discussion-privacy'>
+          {offerCheck && (
+            <button id='check-live-replies' className='button' type='button' onClick={() => void connect()} aria-describedby='discussion-privacy'>
               Check live replies
             </button>
           )}
@@ -706,7 +740,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         {mode !== 'report' && messages}
         <DiscussionComposer scope='reply' {...composer} />
         <Bones name='release-posts' bones={releasePosts} loading={snapshots === null} label='Loading replies…'>
-          <DiscussionReplies posts={posts} publisher={target?.publisher} onAsk={busy ? undefined : askAuthor} />
+          <DiscussionReplies posts={posts} publisher={target?.publisher} you={you} onAsk={sending ? undefined : askAuthor} />
         </Bones>
         <DiscussionConnection
           allowCustom={publisher !== undefined}

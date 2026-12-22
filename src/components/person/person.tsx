@@ -9,7 +9,7 @@ export function PersonName({ publicKey, name, href }: Person) {
     <span className={styles.who}>
       {href ? (
         <a className={styles.name} href={href}>
-          {name}
+          {name ?? 'Unnamed'}
         </a>
       ) : (
         <span className={styles.name}>{name ?? 'Unnamed'}</span>

@@ -46,7 +46,7 @@ const shortKey = (value: string) => `${value.slice(0, 12)}…${value.slice(-6)}`
 
 // Who ran it. Only a signed reply has a key; everything else gets the empty mark and says why.
 function reporter({ origin, author, source }: ReportRow): Person & { note?: string } {
-  if (author) return personFor(author, origin === 'project');
+  if (author) return personFor(author, { project: origin === 'project' });
   if (origin === 'external') return { name: source.split(' · ')[0], note: 'External benchmark' };
   if (origin === 'private') return { name: 'You', note: 'Private run' };
   return { name: origin === 'project' ? 'ModelSwarm test' : 'Imported file', note: 'Not signed' };
@@ -98,6 +98,18 @@ export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpa
   return (
     <div className={styles.wrapper}>
       <div className={styles.block}>
+        {rows.length === 0 && (
+          <div className={styles.first}>
+            <KeyAvatar size={40} />
+            <div>
+              <h3>Be the first to run this</h3>
+              <p>Nobody has reported a run of this file yet. Say what happened on your machine, even if it failed.</p>
+            </div>
+            <button type='button' className='button button-create' aria-expanded={addExpanded} onClick={onAdd} disabled={addDisabled}>
+              {addLabel}
+            </button>
+          </div>
+        )}
         {rows.length > 0 && (
           <div className={styles.tools}>
             <label className={styles.search}>
@@ -141,219 +153,219 @@ export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpa
             </span>
           </div>
         )}
-        <div className={styles.scroller}>
-          <table className={styles.table}>
-            <caption className='visually-hidden'>Run reports for {file.path}</caption>
-            <thead>
-              <tr>
-                <th scope='col' className='label'>
-                  Who
-                </th>
-                <th scope='col' className='label'>
-                  Hardware and app
-                </th>
-                <th scope='col' className='label'>
-                  Speed
-                </th>
-                <th scope='col' className='label'>
-                  Prompt
-                </th>
-                <th scope='col' className='label'>
-                  Memory
-                </th>
-                <th scope='col' className='label'>
-                  Context
-                </th>
-                <th scope='col' className='label'>
-                  Result
-                </th>
-                <th scope='col'>
-                  <span className='visually-hidden'>Details</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((row) => {
-                const { key, report, origin, source, sourceUrl, author, cid, date } = row;
-                const { note, ...person } = reporter(row);
-                const expanded = open.has(key);
-                const profile = report.profile;
-                const setup =
-                  profile && report.context_tokens
-                    ? settingsPage(page, { context: report.context_tokens, gpuLayers: profile.gpu_layers, cacheType: profile.cache_type }, profile.workload) + '#setup'
-                    : undefined;
-                const speed = report.generation_tokens_per_second;
-                const detailsId = `report-details-${key}`;
-                return [
-                  <tr key={key} className={styles.row} data-open={expanded || undefined}>
-                    <td className={styles.who}>
-                      <span>
-                        <KeyAvatar value={person.publicKey} size={32} />
+        {rows.length > 0 && (
+          <div className={styles.scroller}>
+            <table className={styles.table}>
+              <caption className='visually-hidden'>Run reports for {file.path}</caption>
+              <thead>
+                <tr>
+                  <th scope='col' className='label'>
+                    Who
+                  </th>
+                  <th scope='col' className='label'>
+                    Hardware and app
+                  </th>
+                  <th scope='col' className='label'>
+                    Speed
+                  </th>
+                  <th scope='col' className='label'>
+                    Prompt
+                  </th>
+                  <th scope='col' className='label'>
+                    Memory
+                  </th>
+                  <th scope='col' className='label'>
+                    Context
+                  </th>
+                  <th scope='col' className='label'>
+                    Result
+                  </th>
+                  <th scope='col'>
+                    <span className='visually-hidden'>Details</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((row) => {
+                  const { key, report, origin, source, sourceUrl, author, cid, date } = row;
+                  const { note, ...person } = reporter(row);
+                  const expanded = open.has(key);
+                  const profile = report.profile;
+                  const setup =
+                    profile && report.context_tokens
+                      ? settingsPage(page, { context: report.context_tokens, gpuLayers: profile.gpu_layers, cacheType: profile.cache_type }, profile.workload) + '#setup'
+                      : undefined;
+                  const speed = report.generation_tokens_per_second;
+                  const detailsId = `report-details-${key}`;
+                  return [
+                    <tr key={key} className={styles.row} data-open={expanded || undefined}>
+                      <td className={styles.who}>
                         <span>
-                          <PersonName {...person} />
-                          {note && <small className={styles.origin}>{note}</small>}
-                        </span>
-                      </span>
-                    </td>
-                    <th scope='row' className={styles.hardware}>
-                      {report.hardware}
-                      <span className={styles.app}>{report.runtime}</span>
-                    </th>
-                    <td className={styles.metric} data-label='Speed'>
-                      <span className={styles.speed}>
-                        <span>{rate(speed)}</span>
-                        {speed !== undefined && fastest > 0 && (
-                          <span className={styles.bar} aria-hidden='true'>
-                            <span style={{ inlineSize: `${Math.max(4, (speed / fastest) * 100)}%` }} />
+                          <KeyAvatar value={person.publicKey} size={32} />
+                          <span>
+                            <PersonName {...person} />
+                            {note && <small className={styles.origin}>{note}</small>}
                           </span>
-                        )}
-                      </span>
-                    </td>
-                    <td className={styles.metric} data-label='Prompt'>
-                      {rate(report.prompt_tokens_per_second)}
-                    </td>
-                    <td className={styles.metric} data-label='Memory'>
-                      {memory(report.peak_memory_gib)}
-                    </td>
-                    <td className={styles.metric} data-label='Context'>
-                      {report.context_tokens === undefined ? '—' : number.format(report.context_tokens)}
-                      {profile?.prompt_tokens !== undefined && <small className={styles.origin}>{number.format(profile.prompt_tokens)} in</small>}
-                    </td>
-                    <td className={styles.result}>
-                      <span className={!passed(report) ? styles.fault : undefined}>
-                        {profile?.sample_match === false ? 'Sample missed' : verdictLabels[report.verdict]}
-                      </span>
-                      <span className={styles.same}>{origin === 'external' ? 'SHA-256 + size' : '✓ same file'}</span>
-                    </td>
-                    <td className={styles.toggle}>
-                      <button
-                        type='button'
-                        aria-expanded={expanded}
-                        aria-controls={expanded ? detailsId : undefined}
-                        aria-label={`${expanded ? 'Hide' : 'Show'} details for ${report.hardware}`}
-                        onClick={() => toggle(key)}
-                      >
-                        <span aria-hidden='true'>{expanded ? '−' : '+'}</span>
-                      </button>
-                    </td>
-                  </tr>,
-                  expanded && (
-                    <tr key={`${key}-details`} id={detailsId} className={styles.detailsRow}>
-                      <td colSpan={8}>
-                        <div className={styles.details}>
-                          <p>{report.note ?? 'No notes.'}</p>
-                          {profile && <p>{describeProfile(profile)}</p>}
-                          {author && cid && (
-                            <p>
-                              <button type='button' className='button button-small' disabled={!onAsk} onClick={() => onAsk?.({ author, cid })}>
-                                Ask author
-                              </button>
-                            </p>
+                        </span>
+                      </td>
+                      <th scope='row' className={styles.hardware}>
+                        {report.hardware}
+                        <span className={styles.app}>{report.runtime}</span>
+                      </th>
+                      <td className={styles.metric} data-label='Speed'>
+                        <span className={styles.speed}>
+                          <span>{rate(speed)}</span>
+                          {speed !== undefined && fastest > 0 && (
+                            <span className={styles.bar} aria-hidden='true'>
+                              <span style={{ inlineSize: `${Math.max(4, (speed / fastest) * 100)}%` }} />
+                            </span>
                           )}
-                          {setup &&
-                            (desktopBusy ? (
-                              <p>Finish the current run to use these settings.</p>
-                            ) : (
+                        </span>
+                      </td>
+                      <td className={styles.metric} data-label='Prompt'>
+                        {rate(report.prompt_tokens_per_second)}
+                      </td>
+                      <td className={styles.metric} data-label='Memory'>
+                        {memory(report.peak_memory_gib)}
+                      </td>
+                      <td className={styles.metric} data-label='Context'>
+                        {report.context_tokens === undefined ? '—' : number.format(report.context_tokens)}
+                        {profile?.prompt_tokens !== undefined && <small className={styles.origin}>{number.format(profile.prompt_tokens)} in</small>}
+                      </td>
+                      <td className={styles.result}>
+                        <span className={!passed(report) ? styles.fault : undefined}>
+                          {profile?.sample_match === false ? 'Sample missed' : verdictLabels[report.verdict]}
+                        </span>
+                        <span className={styles.same}>{origin === 'external' ? 'SHA-256 + size' : '✓ same file'}</span>
+                      </td>
+                      <td className={styles.toggle}>
+                        <button
+                          type='button'
+                          aria-expanded={expanded}
+                          aria-controls={expanded ? detailsId : undefined}
+                          aria-label={`${expanded ? 'Hide' : 'Show'} details for ${report.hardware}`}
+                          onClick={() => toggle(key)}
+                        >
+                          <span aria-hidden='true'>{expanded ? '−' : '+'}</span>
+                        </button>
+                      </td>
+                    </tr>,
+                    expanded && (
+                      <tr key={`${key}-details`} id={detailsId} className={styles.detailsRow}>
+                        <td colSpan={8}>
+                          <div className={styles.details}>
+                            <p>{report.note ?? 'No notes.'}</p>
+                            {profile && <p>{describeProfile(profile)}</p>}
+                            {author && cid && (
                               <p>
-                                <a
+                                <button type='button' className='button button-small' disabled={!onAsk} onClick={() => onAsk?.({ author, cid })}>
+                                  Ask author
+                                </button>
+                              </p>
+                            )}
+                            {setup &&
+                              (desktopBusy ? (
+                                <p>Finish the current run to use these settings.</p>
+                              ) : (
+                                <p>
+                                  <a
+                                    className='button button-small'
+                                    href={setup}
+                                    onClick={(event) => {
+                                      if (!event.defaultPrevented && event.button === 0 && !event.altKey && !event.shiftKey && !event.metaKey && !event.ctrlKey)
+                                        window.dispatchEvent(new Event('modelswarm:apply-settings'));
+                                    }}
+                                  >
+                                    Use these settings
+                                  </a>
+                                </p>
+                              ))}
+                            {origin === 'imported' && (
+                              <p>
+                                <button
+                                  type='button'
                                   className='button button-small'
-                                  href={setup}
-                                  onClick={(event) => {
-                                    if (!event.defaultPrevented && event.button === 0 && !event.altKey && !event.shiftKey && !event.metaKey && !event.ctrlKey)
-                                      window.dispatchEvent(new Event('modelswarm:apply-settings'));
+                                  disabled={addDisabled}
+                                  onClick={() => {
+                                    window.dispatchEvent(new CustomEvent('modelswarm:review-report', { detail: { file, report } }));
+                                    requestAnimationFrame(() => document.getElementById('run-report-hardware')?.focus());
                                   }}
                                 >
-                                  Use these settings
-                                </a>
+                                  Review as my run
+                                </button>{' '}
+                                Use only for your own measurements.
                               </p>
-                            ))}
-                          {origin === 'imported' && (
-                            <p>
-                              <button
-                                type='button'
-                                className='button button-small'
-                                disabled={addDisabled}
-                                onClick={() => {
-                                  window.dispatchEvent(new CustomEvent('modelswarm:review-report', { detail: { file, report } }));
-                                  requestAnimationFrame(() => document.getElementById('run-report-hardware')?.focus());
-                                }}
-                              >
-                                Review as my run
-                              </button>{' '}
-                              Use only for your own measurements.
-                            </p>
-                          )}
-                          <dl>
-                            <div>
-                              <dt>Source</dt>
-                              <dd>
-                                {sourceUrl ? (
-                                  <>
-                                    <a href={sourceUrl}>{source}</a> · <a href='https://creativecommons.org/licenses/by/4.0/'>CC BY 4.0</a> · <code>{key}</code>
-                                  </>
-                                ) : (
-                                  source
-                                )}
-                              </dd>
-                            </div>
-                            {date && (
-                              <div>
-                                <dt>{cid ? 'Posted' : 'Measured'}</dt>
-                                <dd>{date}</dd>
-                              </div>
                             )}
-                            {author && (
+                            <dl>
                               <div>
-                                <dt>Author</dt>
+                                <dt>Source</dt>
                                 <dd>
-                                  <code title={author}>{shortKey(author)}</code>
+                                  {sourceUrl ? (
+                                    <>
+                                      <a href={sourceUrl}>{source}</a> · <a href='https://creativecommons.org/licenses/by/4.0/'>CC BY 4.0</a> · <code>{key}</code>
+                                    </>
+                                  ) : (
+                                    source
+                                  )}
                                 </dd>
                               </div>
-                            )}
-                            {cid && (
-                              <div>
-                                <dt>Reply CID</dt>
-                                <dd>
-                                  <code>{cid}</code>
-                                </dd>
-                              </div>
-                            )}
-                          </dl>
-                        </div>
-                      </td>
-                    </tr>
-                  ),
-                ];
-              })}
-              {rows.length > 0 && !shown.length && (
-                <tr className={styles.empty}>
-                  <td colSpan={8}>
-                    No reports match.{' '}
-                    <button type='button' className='button button-small' onClick={clearFilters}>
-                      Show all
+                              {date && (
+                                <div>
+                                  <dt>{cid ? 'Posted' : 'Measured'}</dt>
+                                  <dd>{date}</dd>
+                                </div>
+                              )}
+                              {author && (
+                                <div>
+                                  <dt>Author</dt>
+                                  <dd>
+                                    <code title={author}>{shortKey(author)}</code>
+                                  </dd>
+                                </div>
+                              )}
+                              {cid && (
+                                <div>
+                                  <dt>Reply CID</dt>
+                                  <dd>
+                                    <code>{cid}</code>
+                                  </dd>
+                                </div>
+                              )}
+                            </dl>
+                          </div>
+                        </td>
+                      </tr>
+                    ),
+                  ];
+                })}
+                {!shown.length && (
+                  <tr className={styles.empty}>
+                    <td colSpan={8}>
+                      No reports match.{' '}
+                      <button type='button' className='button button-small' onClick={clearFilters}>
+                        Show all
+                      </button>
+                    </td>
+                  </tr>
+                )}
+                <tr className={styles.add}>
+                  <td className={styles.placeholder}>You</td>
+                  <td className={styles.placeholder}>Your machine and app</td>
+                  <td colSpan={5} className={styles.invite}>
+                    {rows.some(({ origin }) => origin === 'private')
+                      ? 'Your saved run is private. Sharing the link only shows public results.'
+                      : 'Ran this file? Save your result for comparison, even if the run failed.'}
+                  </td>
+                  <td className={styles.addCell}>
+                    <button type='button' className='button button-create button-small' aria-expanded={addExpanded} onClick={onAdd} disabled={addDisabled}>
+                      {addLabel}
                     </button>
                   </td>
                 </tr>
-              )}
-              <tr className={styles.add}>
-                <td className={styles.placeholder}>You</td>
-                <td className={styles.placeholder}>Your machine and app</td>
-                <td colSpan={5} className={styles.invite}>
-                  {rows.some(({ origin }) => origin === 'private')
-                    ? 'Your saved run is private. Sharing the link only shows public results.'
-                    : rows.length
-                      ? 'Ran this file? Save your result for comparison, even if the run failed.'
-                      : 'No reports for this file yet. You can record a failed run too.'}
-                </td>
-                <td className={styles.addCell}>
-                  <button type='button' className='button button-create button-small' aria-expanded={addExpanded} onClick={onAdd} disabled={addDisabled}>
-                    {addLabel}
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+              </tbody>
+            </table>
+          </div>
+        )}
         {children}
       </div>
       <ReportExchange

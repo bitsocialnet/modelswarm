@@ -1,0 +1,133 @@
+.tabs {
+  display: flex;
+  gap: 1.5rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--rule);
+  scrollbar-width: none;
+}
+
+.tabs button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  color: var(--text);
+}
+
+.tabs button[aria-pressed='true'] {
+  border-bottom-color: var(--text);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The tabs already draw the line above the first post. */
+.tabs + ul > li:first-child {
+  border-top: 0;
+}
+
+.live {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.status {
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem 1.125rem;
+  border-radius: var(--radius);
+  background: var(--console);
+  font-size: 0.875rem;
+}
+
+.notice p {
+  flex: 1 1 20rem;
+  max-width: var(--measure);
+  color: var(--dim);
+}
+
+.notice strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.notice div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.empty {
+  padding-block: 2rem;
+  color: var(--dim);
+}
+
+.empty a,
+.end a {
+  color: var(--text);
+}
+
+.section {
+  display: grid;
+  justify-items: start;
+  margin-top: 3rem;
+}
+
+.section > h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.section > p {
+  max-width: var(--measure);
+  margin: 0.375rem 0 1.25rem;
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+
+.section > ul {
+  justify-self: stretch;
+}
+
+.section > :global(.button) {
+  margin-top: 1rem;
+}
+
+.end {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  color: var(--dim);
+  font-size: 0.875rem;
+}

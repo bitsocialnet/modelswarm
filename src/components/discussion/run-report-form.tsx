@@ -197,7 +197,7 @@ export function RunReportForm({
             </button>
           ) : !sharedGateway && discussionHref ? (
             <p>
-              To publish, <a href={discussionHref}>check live replies</a> in the conversation below.
+              To publish, wait for the hub to answer or <a href={discussionHref}>check live replies</a>.
             </p>
           ) : null}
         </div>

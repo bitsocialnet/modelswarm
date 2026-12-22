@@ -71,7 +71,8 @@ export function DiscussionComposer({
   onPublishReport,
 }: ComposerProps) {
   const busy = phase !== 'idle';
-  const reportBusy = canPost ? busy : phase === 'identity';
+  // A draft stays editable while the page reads or connects.
+  const sending = phase === 'posting' || phase === 'reporting' || phase === 'identity';
   // Each scope shows the signing notice, identity import and challenge only for its own form.
   const active = scope === 'report' ? mode === 'report' : mode === 'reply';
   if (scope === 'report' && !active) return null;
@@ -87,12 +88,12 @@ export function DiscussionComposer({
               Signing as <code className={styles.identity}>{identity}</code>
             </>
           ) : (
-            'Publishing creates a new signing key on this device.'
+            'No account needed. Publishing creates a signing key on this device.'
           )}
         </p>
       )}
       {mode === 'reply' && (
-        <form className={styles.replyForm} method='post' onSubmit={(event) => void onPublish(event)} aria-label='Reply to this release'>
+        <form id='write-reply' className={styles.replyForm} method='post' onSubmit={(event) => void onPublish(event)} aria-label='Reply to this release'>
           <div className={styles.field}>
             {question && (
               <>
@@ -110,16 +111,18 @@ export function DiscussionComposer({
               rows={4}
               maxLength={4096}
               required
-              disabled={busy}
+              disabled={sending}
               aria-describedby='discussion-reply-help'
             />
             <p id='discussion-reply-help'>
               Up to 4,096 UTF-8 bytes{question ? ' including the author and report reference' : ''}.
               {!sharedGateway &&
                 (!canPost
-                  ? checkPeers
-                    ? ' Press “Check live replies” before you publish. It connects to peers, who can see your IP address.'
-                    : ' Connect in discussion settings before you publish.'
+                  ? busy
+                    ? ' Connecting to the hub. You can publish once it answers.'
+                    : checkPeers
+                      ? ' Press “Check live replies” before you publish. It connects to peers, who can see your IP address.'
+                      : ' Connect in discussion settings before you publish.'
                   : question && !question.confirmed && ' This report is missing from the live discussion. Refresh to check again.')}
             </p>
           </div>
@@ -133,7 +136,7 @@ export function DiscussionComposer({
           file={reportFile}
           discussionHref={discussionHref}
           draft={reportDraft}
-          busy={reportBusy}
+          busy={sending}
           publishing={phase === 'reporting'}
           canPost={canPost}
           sharedGateway={sharedGateway}

@@ -93,6 +93,60 @@ export const FileIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const HomeIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d='M2.5 7 8 2.5 13.5 7v6.5h-4V10h-3v3.5h-4z' />
+  </Icon>
+);
+
+// The logo's hexagon, as a file box.
+export const ModelsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d='m8 1.75 5.5 3.1v6.3L8 14.25l-5.5-3.1v-6.3zM2.75 5 8 8l5.25-3M8 8v6' />
+  </Icon>
+);
+
+export const RunsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d='M2 12a6 6 0 1 1 12 0M8 12l2.75-3.75' />
+  </Icon>
+);
+
+export const HubsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx='8' cy='3.5' r='1.75' />
+    <circle cx='3.5' cy='12' r='1.75' />
+    <circle cx='12.5' cy='12' r='1.75' />
+    <path d='M7.1 5 4.4 10.4M8.9 5l2.7 5.4M5.25 12h5.5' />
+  </Icon>
+);
+
+export const YouIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx='8' cy='5.25' r='2.75' />
+    <path d='M2.75 13.75c.6-2.7 2.6-4 5.25-4s4.65 1.3 5.25 4' />
+  </Icon>
+);
+
+export const HelpIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx='8' cy='8' r='6' />
+    <path d='M6.25 6.4C6.4 5.4 7.1 4.9 8 4.9c1 0 1.75.6 1.75 1.5 0 1.3-1.75 1.35-1.75 2.6M8 11.2v.01' />
+  </Icon>
+);
+
+export const UpvoteIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d='M8 2.5 13 8h-2.75v5.5h-4.5V8H3z' />
+  </Icon>
+);
+
+export const ReplyIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d='M2.5 3h11v7.5H7L4 13.25V10.5H2.5z' />
+  </Icon>
+);
+
 export const GitHubMark = ({ size = 15 }: { size?: number }) => (
   <svg width={size} height={size} viewBox='0 0 16 16' aria-hidden='true' focusable='false'>
     <path

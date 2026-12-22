@@ -274,6 +274,24 @@
   color: var(--dim);
 }
 
+/* Before the first report there is nothing to compare, so the block only asks for one. */
+.first {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.first h3 {
+  font-size: 1.125rem;
+}
+
+.first p {
+  max-width: var(--measure);
+  color: var(--dim);
+}
+
 .invite {
   white-space: normal !important;
 }
@@ -309,7 +327,7 @@
 }
 
 /* The bar repeats the number beside it, so it goes first when the table runs out of room. */
-@media (max-width: 78rem) {
+@container page (max-width: 78rem) {
   .bar {
     display: none;
   }
@@ -326,7 +344,7 @@
 
 /* Once the columns no longer fit, a row is a small card: the person and the details button, hardware and app, the result,
    then the numbers. */
-@media (max-width: 65rem) {
+@container page (max-width: 65rem) {
   .tools {
     padding-inline: 0.125rem;
   }
@@ -435,7 +453,7 @@
   }
 }
 
-@media (max-width: 45rem) {
+@container page (max-width: 45rem) {
   .row,
   .add {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -475,4 +493,15 @@
   border-radius: 4px;
   padding: 0.6rem;
   resize: vertical;
+}
+
+@container page (max-width: 40rem) {
+  .first {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0.75rem;
+  }
+
+  .first > button {
+    grid-column: 1 / -1;
+  }
 }
