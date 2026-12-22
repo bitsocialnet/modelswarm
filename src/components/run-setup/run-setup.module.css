@@ -56,6 +56,9 @@
 }
 .setup select {
   appearance: none;
+  /* WebKit lets a clipped choice widen the page otherwise. */
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding-inline-end: 2rem;
   background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
   background-position:
@@ -169,6 +172,9 @@
   .controls {
     align-items: start;
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .controls:has(input[type='number']) {
     grid-template-columns: minmax(0, 1fr) 7rem;
   }
   .controls label:nth-child(n + 3),

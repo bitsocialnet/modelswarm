@@ -137,7 +137,8 @@
 
 .run {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  /* A zero minimum: WebKit otherwise keeps the square cells at their old size when the page narrows. */
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 3px;
   margin-top: 0.75rem;
 }
