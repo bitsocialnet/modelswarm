@@ -9,6 +9,8 @@ import { feedItems, tally } from './lib/hub-feed';
 import { LiveStatus } from './components/feed/live-status';
 import { useHubs } from './lib/hub-reader';
 import { isProjectReport, personFor } from './lib/people';
+import { withProfile } from './lib/profile-feed';
+import { useProfile, type LoadedProfile } from './lib/profile-reader';
 import { isKey, toggled } from './lib/social-state';
 import { updateSocialState, useSocialState } from './lib/social-store';
 import { Footer } from './sections/footer';
@@ -16,7 +18,14 @@ import { Bones } from './components/bones/bones';
 import profileHead from './bones/profile-head.bones.json';
 import styles from './profile.module.css';
 
-// Anyone's signed posts, gathered from the hubs this reader follows. Without a key it is the publisher of the
+const sources: Record<LoadedProfile['phase'], string> = {
+  loading: 'Looking for their own profile too…',
+  found: 'Posts from their own profile and the hubs you follow.',
+  missing: 'No profile of their own was found. These posts are from the hubs you follow.',
+};
+
+// Anyone's signed posts, gathered from the hubs this reader follows and, in a build with accounts, from the profile
+// they keep at their own key. Without a key it is the publisher of the
 // bundled release, whose address older links already use.
 export default function Profile() {
   const [params] = useSearchParams();
@@ -37,7 +46,12 @@ function Person({ publicKey }: { publicKey: string }) {
   const [tab, setTab] = useState<Tab>('all');
   const { people } = useSocialState();
   const { hubs, address } = useHubs();
-  const posts = feedItems(hubs).filter(({ author }) => author === publicKey);
+  const profile = useProfile(publicKey);
+  const posts = withProfile(
+    feedItems(hubs).filter(({ author }) => author === publicKey),
+    profile?.posts ?? [],
+    hubs,
+  );
   const known = publicKey === release.publisher;
   const { name } = personFor(publicKey, { project: posts.some(({ id }) => isProjectReport(id)) });
   const following = people.includes(publicKey);
@@ -109,6 +123,7 @@ function Person({ publicKey }: { publicKey: string }) {
 
         <div className={styles.live}>
           <LiveStatus />
+          {profile && <p className={styles.source}>{sources[profile.phase]}</p>}
         </div>
         <div className={styles.layout}>
           <section aria-labelledby='posts'>
@@ -116,7 +131,11 @@ function Person({ publicKey }: { publicKey: string }) {
               Posts
             </h2>
             <Tabs options={{ ...tabs, all: 'Posts' }} value={tab} label='Show' onChange={setTab} />
-            {shown.length ? <SignedPosts items={shown} label={tabs[tab]} /> : <p className={styles.end}>Nothing here from this key in the hubs you follow.</p>}
+            {shown.length ? (
+              <SignedPosts items={shown} label={tabs[tab]} />
+            ) : (
+              <p className={styles.end}>Nothing here from this key{profile?.phase === 'found' ? '' : ' in the hubs you follow'}.</p>
+            )}
           </section>
           <aside className={styles.side}>
             <h2 id='about'>Is this really them?</h2>

@@ -82,7 +82,16 @@ export type Vote = { on: boolean; before: number; after: number };
 /** The total after a vote. Once the hub publishes a different one, that one counts. */
 export const upvotesAfter = (listed: number, vote: Vote | undefined) => (vote && vote.before === listed ? vote.after : listed);
 
-type Item = { id: string; hub: string; author: string; timestamp: number; upvotes: number; thread: HubThread };
+type Item = {
+  id: string;
+  hub: string;
+  author: string;
+  timestamp: number;
+  upvotes: number;
+  thread: HubThread;
+  /** Known only from its author's profile. The hub it names has not confirmed it. */
+  unconfirmed?: boolean;
+};
 export type ReleaseItem = Item & { kind: 'release'; release: HubRelease };
 export type RunItem = Item & { kind: 'run'; file: RunReportFile; report: RunReportInput };
 export type QuestionItem = Item & { kind: 'question'; title?: string; text?: string };

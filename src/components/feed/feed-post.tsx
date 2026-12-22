@@ -131,6 +131,7 @@ export function FeedPost({ item, hub, you }: FeedPostProps) {
       }
     >
       {content}
+      {item.unconfirmed && <p className={styles.quiet}>From their profile. The hub it was posted to has not confirmed it here.</p>}
     </Post>
   );
 }

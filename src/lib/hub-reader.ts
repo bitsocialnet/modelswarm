@@ -120,16 +120,19 @@ export function useLiveCheck() {
   }, [live]);
 }
 
+function shownHub(from: string) {
+  const saved = savedHubs.find((hub) => hub.address === from);
+  const hub = Object.hasOwn(reading.live, from) ? withSaved(reading.live[from], saved) : saved;
+  return hub && withReplies(hub, reading.posted);
+}
+/** The followed hubs as the pages show them now, for code outside a component. */
+export const hubsNow = () => socialState().hubs.flatMap((hub) => shownHub(hub) ?? []);
+
 /** The hubs a reader follows, live where they have been read and saved otherwise. */
 export function useHubs() {
   const { hubs: followed } = useSocialState();
-  const { live, posted, readAt, startedAt, phase, checkedAt, address } = useReading();
+  const { readAt, startedAt, phase, checkedAt, address } = useReading();
   useEffect(() => void refreshAddress(), []);
-  const read = (from: string) => {
-    const saved = savedHubs.find((hub) => hub.address === from);
-    const hub = Object.hasOwn(live, from) ? withSaved(live[from], saved) : saved;
-    return hub && withReplies(hub, posted);
-  };
   const times = followed.flatMap((hub) => readAt[hub] ?? []);
   return {
     phase,
@@ -139,8 +142,8 @@ export function useHubs() {
     /** How many followed hubs the latest check read, and when one was last read at all. */
     reached: times.filter((time) => time >= startedAt).length,
     readAt: times.length ? Math.max(...times) : undefined,
-    read,
-    hubs: followed.flatMap((hub) => read(hub) ?? []),
+    read: shownHub,
+    hubs: followed.flatMap((hub) => shownHub(hub) ?? []),
   };
 }
 
