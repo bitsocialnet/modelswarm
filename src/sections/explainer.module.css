@@ -53,14 +53,14 @@
   font-size: 0.8125rem;
 }
 
-@media (max-width: 48rem) {
+@container page (max-width: 48rem) {
   .points {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.75rem;
   }
 }
 
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   .explainer {
     padding: 3.25rem 0 3.5rem;
   }

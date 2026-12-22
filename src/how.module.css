@@ -3,7 +3,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   gap: 3.5rem;
   align-items: center;
-  padding-top: 4rem;
+  padding-top: 2.5rem;
   padding-bottom: 5rem;
 }
 
@@ -32,14 +32,14 @@
   color: var(--text);
 }
 
-@media (max-width: 62rem) {
+@container page (max-width: 62rem) {
   .intro {
     grid-template-columns: minmax(0, 1fr);
     gap: 2.5rem;
   }
 }
 
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   .intro {
     padding-top: 2.25rem;
     padding-bottom: 3.5rem;
@@ -81,7 +81,7 @@
   display: grid;
   gap: 1rem;
 }
-@media (max-width: 50rem) {
+@container page (max-width: 50rem) {
   .mirrors {
     grid-template-columns: 1fr;
     gap: 1rem;

@@ -9,7 +9,6 @@
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 1.1rem;
-  padding-top: 1.5rem;
 }
 
 .back {
@@ -71,6 +70,37 @@
 .downloadHelp {
   color: var(--dim);
   font-size: 0.8125rem;
+}
+
+/* Where the page's parts are. Plain links, because every part is on the page. */
+.sections {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 2.5rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--rule);
+  scrollbar-width: none;
+}
+
+.sections a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--dim);
+  text-decoration: none;
+}
+
+.sections a:hover {
+  color: var(--text);
+}
+
+.sections a:focus-visible {
+  outline-offset: -2px;
+}
+
+.sections + .flow {
+  margin-top: 2.5rem;
 }
 
 /* The release page below its title: the conversation, reports, try it, run it offline, then the reference row. */
@@ -268,13 +298,13 @@
   font-size: 0.75rem;
 }
 
-@media (max-width: 62rem) {
+@container page (max-width: 62rem) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   .main {
     padding-top: 1rem;
   }

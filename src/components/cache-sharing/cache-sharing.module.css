@@ -132,7 +132,7 @@
   color: var(--fault);
 }
 
-@media (max-width: 55rem) {
+@container page (max-width: 55rem) {
   .heading h2 {
     font-size: 1.6rem;
   }

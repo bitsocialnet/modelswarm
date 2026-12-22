@@ -65,14 +65,14 @@
   margin-top: 2rem;
 }
 
-@media (max-width: 62rem) {
+@container page (max-width: 62rem) {
   .panel {
     grid-template-columns: minmax(0, 1fr);
     padding: 2.5rem 2rem;
   }
 }
 
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   .join {
     padding-bottom: 3.5rem;
   }

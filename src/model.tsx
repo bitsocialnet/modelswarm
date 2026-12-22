@@ -1,6 +1,5 @@
 import { SectionLink } from './components/section-head/section-head';
 import { use, useEffect, useState } from 'react';
-import { Topbar } from './components/topbar/topbar';
 import { Footer } from './sections/footer';
 import { ArrowLeftIcon, ArrowRightIcon, DownloadIcon } from './components/icons/icons';
 import { Signer } from './components/person/person';
@@ -25,7 +24,6 @@ import styles from './model-page.module.css';
 export default function ModelPage() {
   return (
     <>
-      <Topbar current='models' />
       <main className={`wrap ${styles.main}`} id='main'>
         <SuspenseBones name='model-page' bones={modelPage} label='Loading the model…'>
           <Loaded />

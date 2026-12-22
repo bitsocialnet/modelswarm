@@ -1,6 +1,5 @@
 import { SectionLink } from './components/section-head/section-head';
 import { useState } from 'react';
-import { Topbar } from './components/topbar/topbar';
 import { demoModel } from './data/demo-model';
 import { Footer } from './sections/footer';
 import { ModelSources } from './components/model-sources/model-sources';
@@ -60,7 +59,6 @@ export default function Release() {
   const desktop = isDesktop();
   return (
     <>
-      <Topbar />
       <main className={`wrap ${styles.main}`} id='main'>
         <Bones name='release-head' bones={releaseHead} loading={false} label='Opening the release…'>
           <header className={styles.intro}>
@@ -110,6 +108,17 @@ export default function Release() {
             )}
           </header>
         </Bones>
+        <nav className={styles.sections} aria-label='On this page'>
+          <a href='#/release#discussion-title'>Conversation</a>
+          <a href='#/release#run-reports'>Compare runs</a>
+          {!desktop && (
+            <>
+              <a href='#/release#try'>Try it</a>
+              <a href='#/release#run'>Run offline</a>
+            </>
+          )}
+          <a href='#/release#files'>Files</a>
+        </nav>
         <div className={styles.flow}>
           {desktop && (
             <RunSetup curated repo={demo.name} revision={demo.revision} file={gguf} files={[gguf]} page='#/release'>

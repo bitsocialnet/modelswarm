@@ -4,16 +4,9 @@ import { catalogueSearch } from '../../data/catalogue';
 import { SearchIcon } from '../icons/icons';
 import styles from './model-search.module.css';
 
-type ModelSearchProps = {
-  id: string;
-  size?: 'small' | 'large';
-  placeholder?: string;
-  className?: string;
-};
-
 // Searching opens the catalogue with the query. The site's CSP forbids form submission, so navigation happens in script.
 // Render one per page: each instance claims the "/" shortcut.
-export function ModelSearch({ id, size = 'small', placeholder = 'Model or Hugging Face URL', className }: ModelSearchProps) {
+export function ModelSearch({ id }: { id: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   // "/" focuses the search from anywhere except another text field.
@@ -30,7 +23,7 @@ export function ModelSearch({ id, size = 'small', placeholder = 'Model or Huggin
   }, []);
 
   return (
-    <search className={`${styles.search} ${className ?? ''}`} data-size={size}>
+    <search className={styles.search}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -40,19 +33,13 @@ export function ModelSearch({ id, size = 'small', placeholder = 'Model or Huggin
         }}
       >
         <label htmlFor={id} className='visually-hidden'>
-          Search models
+          Search models or paste a Hugging Face URL
         </label>
-        <SearchIcon size={size === 'large' ? 18 : 14} className={styles.icon} />
-        <input ref={inputRef} id={id} type='search' placeholder={placeholder} autoComplete='off' autoCapitalize='none' spellCheck={false} enterKeyHint='search' />
+        <SearchIcon size={14} className={styles.icon} />
+        <input ref={inputRef} id={id} type='search' placeholder='Search models' autoComplete='off' autoCapitalize='none' spellCheck={false} enterKeyHint='search' />
         <kbd className={styles.kbd} aria-hidden='true'>
           /
         </kbd>
-        {size === 'large' && (
-          <button type='submit' className={`button button-primary ${styles.submit}`} aria-label='Search'>
-            <span>Search</span>
-            <SearchIcon size={18} />
-          </button>
-        )}
       </form>
     </search>
   );

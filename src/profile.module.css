@@ -9,23 +9,6 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: 1.25rem 2rem;
   align-items: center;
-  padding-top: 1.5rem;
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  grid-column: 1 / -1;
-  justify-self: start;
-  gap: 0.4rem;
-  min-height: 1.5rem;
-  color: var(--dim);
-  font-size: 0.875rem;
-  text-decoration: none;
-}
-
-.back:hover {
-  color: var(--text);
 }
 
 .headText {
@@ -50,90 +33,29 @@
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
-  gap: 3rem 4rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
+  gap: 3rem;
   align-items: start;
-  margin-top: 4.5rem;
+  margin-top: 2.5rem;
 }
 
 .layout section {
   min-width: 0;
 }
 
-.layout section > h2 {
-  font-size: clamp(1.6rem, 3vw, 2rem);
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.post {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.875rem;
-  margin-top: 1.25rem;
-  padding-block: 1.5rem;
-  border-block: 1px solid var(--rule);
-}
-
-.post > div {
-  display: grid;
-  gap: 0.625rem;
-  min-width: 0;
-}
-
-.post header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.5rem;
-}
-
-.post header > span:last-child {
-  color: var(--dim);
-  font-size: 0.875rem;
-}
-
-.release {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1.25rem;
-  border-radius: var(--radius);
-  background: var(--console);
-}
-
-.release h3 {
-  font-size: 1.3rem;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-
-.release h3 a {
-  text-decoration: none;
-}
-
-.release h3 a:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-}
-
-.release > p {
-  max-width: var(--measure);
-  color: var(--dim);
-}
-
-.releaseActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.625rem;
-  margin-top: 0.25rem;
-}
-
-.thread {
-  font-size: 0.875rem;
-}
-
 .end {
-  margin-top: 1rem;
+  padding-block: 2rem;
+  color: var(--dim);
+}
+
+.follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1rem;
+}
+
+.follow p {
   color: var(--dim);
   font-size: 0.8125rem;
 }
@@ -172,20 +94,19 @@
   color: var(--dim);
 }
 
-@media (max-width: 62rem) {
+@container page (max-width: 62rem) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   .main {
     padding-top: 1rem;
   }
 
   .header {
     grid-template-columns: minmax(0, 1fr);
-    padding-top: 0.75rem;
   }
 
   .avatar {
@@ -194,14 +115,6 @@
   }
 
   .layout {
-    margin-top: 3rem;
-  }
-
-  .post {
-    gap: 0.75rem;
-  }
-
-  .release {
-    padding: 1rem;
+    margin-top: 1.5rem;
   }
 }

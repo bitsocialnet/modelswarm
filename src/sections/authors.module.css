@@ -206,7 +206,7 @@
   line-height: 1.6;
 }
 
-@media (max-width: 64rem) {
+@container page (max-width: 64rem) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -216,7 +216,7 @@
   }
 }
 
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   .authors {
     padding: 3.5rem 0 4rem;
   }

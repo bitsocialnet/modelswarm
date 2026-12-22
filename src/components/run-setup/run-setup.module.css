@@ -165,7 +165,7 @@
 .probe {
   font-size: 0.8125rem;
 }
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   .controls {
     align-items: start;
     display: grid;

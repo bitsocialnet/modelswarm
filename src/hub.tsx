@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Topbar } from './components/topbar/topbar';
 import { DesktopRun } from './components/desktop/desktop-run';
 import { FileCheck } from './components/run-setup/file-check';
 import { Copy, RunSetup } from './components/run-setup/run-setup';
@@ -481,7 +480,6 @@ export default function Hub() {
   const matching = selection?.release && bundle?.cid === selection.release;
   return (
     <>
-      <Topbar current='models' />
       <main id='main' className={'wrap ' + styles.main}>
         <p>
           <a href='#/models'>Models</a> / <a href='#/hub'>Open a model</a>

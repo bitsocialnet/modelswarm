@@ -1,28 +1,57 @@
 import { useState } from 'react';
-import { SectionLink } from './components/section-head/section-head';
-import { Topbar } from './components/topbar/topbar';
-import { Footer } from './sections/footer';
+import { useSearchParams } from 'react-router-dom';
+import { SignedPosts, Tabs, tabs, type Tab } from './components/feed/feed';
 import { KeyAvatar } from './components/key-avatar/key-avatar';
-import { PersonName } from './components/person/person';
-import { ArrowLeftIcon, DownloadIcon } from './components/icons/icons';
-import { isDesktop } from './lib/desktop';
-import { personFor } from './lib/people';
+import { CheckIcon } from './components/icons/icons';
 import { demoModel } from './data/demo-model';
 import release from './data/demo-release.json';
+import { feedItems } from './lib/hub-feed';
+import { useHubs } from './lib/hub-reader';
+import { isProjectReport, personFor } from './lib/people';
+import { isKey, toggled } from './lib/social-state';
+import { updateSocialState, useSocialState } from './lib/social-store';
+import { Footer } from './sections/footer';
 import { Bones } from './components/bones/bones';
 import profileHead from './bones/profile-head.bones.json';
 import styles from './profile.module.css';
 
-const publisher = personFor(release.publisher);
-
-// The demo publisher's author community (BSIP-14), drawn from the static demo release. A live profile
-// page would load the community at the key over a Bitsocial connection; this one only shows the shape.
+// Anyone's signed posts, gathered from the hubs this reader follows. Without a key it is the publisher of the
+// bundled release, whose address older links already use.
 export default function Profile() {
+  const [params] = useSearchParams();
+  const key = params.get('key') ?? release.publisher;
+  if (!isKey(key))
+    return (
+      <main id='main' className={`wrap ${styles.main}`}>
+        <h1>No one here</h1>
+        <p>This link does not hold a valid key.</p>
+        <a href='#/'>Back to the feed</a>
+      </main>
+    );
+  return <Person key={key} publicKey={key} />;
+}
+
+function Person({ publicKey }: { publicKey: string }) {
   const [copied, setCopied] = useState('');
+  const [tab, setTab] = useState<Tab>('all');
+  const { people } = useSocialState();
+  const { hubs, address } = useHubs();
+  const posts = feedItems(hubs).filter(({ author }) => author === publicKey);
+  const known = publicKey === release.publisher;
+  const { name } = personFor(publicKey, { project: posts.some(({ id }) => isProjectReport(id)) });
+  const following = people.includes(publicKey);
+  const counts = { release: 0, run: 0, question: 0 };
+  for (const { kind } of posts) counts[kind]++;
+  const facts = [
+    [counts.release, 'release', 'releases'],
+    [counts.run, 'run', 'runs'],
+    [counts.question, 'reply', 'replies'],
+  ] as const;
+  const shown = posts.filter(({ kind }) => tab === 'all' || kind === tab);
 
   async function copyKey() {
     try {
-      await navigator.clipboard.writeText(release.publisher);
+      await navigator.clipboard.writeText(publicKey);
       setCopied('Key copied.');
     } catch {
       setCopied('Copy failed. Select the key to copy it.');
@@ -31,78 +60,73 @@ export default function Profile() {
 
   return (
     <>
-      <Topbar />
       <main className={`wrap ${styles.main}`} id='main'>
         <Bones name='profile-head' bones={profileHead} loading={false} label='Opening the profile…'>
           <header className={styles.header}>
-            <a className={styles.back} href='#/models'>
-              <ArrowLeftIcon size={14} />
-              Models
-            </a>
-            <KeyAvatar value={release.publisher} size={96} className={styles.avatar} />
+            <KeyAvatar value={publicKey} size={96} className={styles.avatar} />
             <div className={styles.headText}>
-              <h1>{publisher.name}</h1>
+              <h1>{name ?? 'Unnamed'}</h1>
               <p className={styles.bio}>
-                Shares the original {demoModel.maker} files with a signature. The {demoModel.maker} team created the model.
+                {known
+                  ? `Shares the original ${demoModel.maker} files with a signature. The ${demoModel.maker} team created the model.`
+                  : 'This person has not proven a name, so their key is the only way to recognize them.'}
               </p>
               <ul className='meta' aria-label='Profile'>
-                <li>1 release</li>
+                <li>
+                  <code>…{publicKey.slice(-6)}</code>
+                </li>
+                {facts.map(
+                  ([count, one, many]) =>
+                    count > 0 && (
+                      <li key={one}>
+                        {count} {count === 1 ? one : many}
+                      </li>
+                    ),
+                )}
               </ul>
+              <div className={styles.follow}>
+                {publicKey === address ? (
+                  <a className='button button-small' href='#/you'>
+                    This is you
+                  </a>
+                ) : (
+                  <button
+                    type='button'
+                    className={`button ${following ? '' : 'button-create'}`}
+                    aria-pressed={following}
+                    onClick={() => updateSocialState({ people: toggled(people, publicKey) })}
+                  >
+                    {following && <CheckIcon size={14} />}
+                    {following ? 'Following' : 'Follow'}
+                  </button>
+                )}
+                <p>{following ? 'Their posts have a tab in your feed. ' : ''}Follows stay on this device.</p>
+              </div>
             </div>
           </header>
         </Bones>
 
         <div className={styles.layout}>
           <section aria-labelledby='posts'>
-            <h2 id='posts'>
-              <SectionLink target='posts'>Posts</SectionLink>
+            <h2 id='posts' className='visually-hidden'>
+              Posts
             </h2>
-            <article className={styles.post}>
-              <KeyAvatar value={release.publisher} size={40} />
-              <div>
-                <header>
-                  <PersonName {...publisher} href={undefined} />
-                  <span>signed a release</span>
-                </header>
-                <div className={styles.release}>
-                  <h3>
-                    <a href={demoModel.page}>{demoModel.title}</a>
-                  </h3>
-                  <p>{demoModel.description}</p>
-                  <ul className='meta' aria-label='Details'>
-                    <li>
-                      {demoModel.format} · {demoModel.quantization}
-                    </li>
-                    <li>{demoModel.size}</li>
-                    <li>{demoModel.license}</li>
-                    <li>{release.version}</li>
-                  </ul>
-                  <div className={styles.releaseActions}>
-                    <a className='button button-small button-primary' href={isDesktop() ? demoModel.page : demoModel.https}>
-                      <DownloadIcon size={14} />
-                      {isDesktop() ? 'Run Qwen' : 'Download GGUF'}
-                    </a>
-                    <a className='button button-small' href={demoModel.page}>
-                      Release page
-                    </a>
-                  </div>
-                </div>
-                <p className={styles.thread}>
-                  <a href='#/release#discussion-title'>Read the conversation</a>
-                </p>
-              </div>
-            </article>
-            <p className={styles.end}>Only this key can post on this profile.</p>
+            <Tabs options={{ ...tabs, all: 'Posts' }} value={tab} label='Show' onChange={setTab} />
+            {shown.length ? <SignedPosts items={shown} label={tabs[tab]} /> : <p className={styles.end}>Nothing here from this key in the hubs you follow.</p>}
           </section>
           <aside className={styles.side}>
-            <h2 id='about'>
-              <SectionLink target='about'>Is this really them?</SectionLink>
-            </h2>
+            <h2 id='about'>Is this really them?</h2>
             <p>
-              Every post here is signed by the same key. Anyone can use this name, so compare the key with{' '}
-              <a href='https://github.com/bitsocialnet/modelswarm/blob/master/src/data/demo-release.json'>the one in the ModelSwarm repository</a>.
+              Every post here is signed by the same key. Anyone can use a name, so compare the key with{' '}
+              {known ? (
+                <>
+                  <a href='https://github.com/bitsocialnet/modelswarm/blob/master/src/data/demo-release.json'>the one in the ModelSwarm repository</a>.
+                </>
+              ) : (
+                'one they published on a site you trust.'
+              )}
             </p>
-            <code>{release.publisher}</code>
+            <code>{publicKey}</code>
             <div className={styles.copy}>
               <button type='button' className='button button-small' onClick={() => void copyKey()}>
                 Copy key

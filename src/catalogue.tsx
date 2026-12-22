@@ -1,63 +1,29 @@
-import { SectionLink } from './components/section-head/section-head';
 import { CacheSharingPanel } from './components/cache-sharing/cache-sharing';
 import { hubQuery } from './lib/hub';
 import { isDesktop } from './lib/desktop';
 import { isEndangered } from './lib/preservation';
 import { Suspense, use, useDeferredValue, useMemo, useRef, useState } from 'react';
-import { Topbar } from './components/topbar/topbar';
 import { Footer } from './sections/footer';
 
-import { ArrowRightIcon, DownloadIcon, SeedIcon } from './components/icons/icons';
+import { DownloadIcon, SeedIcon } from './components/icons/icons';
 import { useSearchParams } from 'react-router-dom';
+import { demoModel } from './data/demo-model';
 import { catalogueSnapshot, demoEntry, formatBytes, formatCount, modelPage, type CommunityFile, type ImportCoverage, type Model } from './data/catalogue';
 import { groupVariants, selectModels } from './data/catalogue-selection';
 import { communityHttpsLink, communityTorrentLink } from './lib/community-links';
 import { Bones } from './components/bones/bones';
-import modelsHead from './bones/models-head.bones.json';
 import modelsList from './bones/models-list.bones.json';
 import styles from './catalogue.module.css';
 
 const pageSize = 30;
 const catalogue = catalogueSnapshot();
 
-const START = [
-  { label: 'New to local models?', text: 'Which file to download', href: '#/how#faq' },
-  { label: 'Run one now', text: 'Try Qwen in your browser', href: '#/release' },
-  { label: 'Have a model?', text: 'Open a Hub URL or signed release', href: '#/hub' },
-];
-
 export default function Catalogue() {
   return (
     <>
-      <Topbar current='models' search={false} />
       <main id='main'>
-        <div className='wrap'>
-          <Bones name='models-head' bones={modelsHead} loading={false} label='Opening models…'>
-            <div className={styles.introWrap}>
-              <header className={styles.intro}>
-                <div className={styles.introCopy}>
-                  <h1>Explore models</h1>
-                  <p>
-                    Search open-weight AI models by name, format and size. Download a single file directly, or get it with BitTorrent from people who already have it.
-                  </p>
-                </div>
-                <ul className={styles.introLinks} aria-label='Getting started'>
-                  {START.map(({ label, text, href }) => (
-                    <li key={href}>
-                      <span>{label}</span>
-                      <a className='link-arrow' href={href}>
-                        {text}
-                        <ArrowRightIcon size={14} />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </header>
-            </div>
-          </Bones>
-          {isDesktop() && <CacheSharingPanel />}
-        </div>
         <section id='browse' className={`wrap ${styles.browse}`} aria-labelledby='browse-title'>
+          {isDesktop() && <CacheSharingPanel />}
           <Suspense fallback={<ModelDirectory models={[demoEntry]} loading />}>
             <LoadedDirectory />
           </Suspense>
@@ -125,9 +91,7 @@ function ModelDirectory({
   return (
     <>
       <div className={styles.directoryHeading}>
-        <h2 id='browse-title'>
-          <SectionLink target='browse'>All models</SectionLink>
-        </h2>
+        <h1 id='browse-title'>Models</h1>
         <p role='status'>
           {preset && (
             <button
@@ -233,30 +197,6 @@ function ModelDirectory({
           The index could not load. Reload to try again.
         </p>
       )}
-      {(indexBuild || coverage) && (
-        <p className={styles.note}>
-          Pirate Face snapshot
-          {indexBuild && (
-            <>
-              {' '}
-              from <time dateTime={indexBuild}>{indexBuild}</time>
-            </>
-          )}
-          .
-          {coverage && (
-            <>
-              {' '}
-              Checked {formatCount(coverage.checked)} of {formatCount(coverage.inventory)} torrents for public download.
-              {coverage.unresolved > 0 && <> {formatCount(coverage.unresolved)} remain unresolved.</>}
-            </>
-          )}
-        </p>
-      )}
-      <p className={styles.note}>
-        Seeder counts are snapshots{observedAt ? ' · Pirate Face ' + observedAt.slice(0, 10) : ''}
-        {models.find((m) => m.file)?.sourceObservedAt ? ' · OpenFace ' + models.find((m) => m.file)?.sourceObservedAt : ''}. An endangered swarm had fewer than three
-        seeders at the last check. Other sources may still have the file.
-      </p>
       {count ? (
         <>
           <div className={styles.columnHeads} aria-hidden='true'>
@@ -284,6 +224,36 @@ function ModelDirectory({
       ) : (
         <p className={styles.empty}>No models match. Try a shorter search or change the filters.</p>
       )}
+      <div className={styles.notes}>
+        <p>
+          New to local models? See <a href='#/how#faq'>which file to download</a>. To open a model that is not listed, paste its Hugging Face address above or{' '}
+          <a href='#/hub'>open a signed release</a>.
+        </p>
+        {(indexBuild || coverage) && (
+          <p>
+            Pirate Face snapshot
+            {indexBuild && (
+              <>
+                {' '}
+                from <time dateTime={indexBuild}>{indexBuild}</time>
+              </>
+            )}
+            .
+            {coverage && (
+              <>
+                {' '}
+                Checked {formatCount(coverage.checked)} of {formatCount(coverage.inventory)} torrents for public download.
+                {coverage.unresolved > 0 && <> {formatCount(coverage.unresolved)} remain unresolved.</>}
+              </>
+            )}
+          </p>
+        )}
+        <p>
+          Seeder counts are snapshots{observedAt ? ' · Pirate Face ' + observedAt.slice(0, 10) : ''}
+          {models.find((m) => m.file)?.sourceObservedAt ? ' · OpenFace ' + models.find((m) => m.file)?.sourceObservedAt : ''}. An endangered swarm had fewer than three
+          seeders at the last check. Other sources may still have the file.
+        </p>
+      </div>
     </>
   );
 }
@@ -355,7 +325,9 @@ function ModelRow({ model, groupName }: { model: Model; groupName?: string }) {
         <div className={styles.modelName}>
           <h3>{page ? <a href={page}>{name}</a> : name}</h3>
           <p>
-            <span className={model.kind === 'import' ? undefined : styles.verified}>{model.kind === 'import' ? (model.source ?? 'Pirate Face') : 'Signed release'}</span>
+            <span className={model.kind === 'import' ? undefined : styles.verified}>
+              {model.kind === 'import' ? (model.source ?? 'Pirate Face') : `Signed by ${demoModel.publisher}`}
+            </span>
             {' · '}
             {model.license}
             {(model.file || model.kind === 'demo') && <> · Direct download</>}
