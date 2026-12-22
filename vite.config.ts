@@ -8,7 +8,20 @@ import vercel from './vercel.json' with { type: 'json' };
 
 const csp = vercel.headers.flatMap((rule) => rule.headers).find((header) => header.key === 'Content-Security-Policy')?.value;
 if (!csp) throw new Error('Missing production content security policy');
-const portablePolicy = csp.replace("frame-ancestors 'none'; ", '');
+// The host of a Bitsocial account service (BSIP-26), such as accounts.example. Without one the site has no accounts, and
+// the code for them is left out. Test this constant directly at each branch: the bundler does not fold it across modules.
+// An offline build cannot post, so it has no accounts either.
+const accountService = process.env.VITE_DISCUSSION_OFFLINE === '1' ? '' : (process.env.VITE_ACCOUNT_SERVICE?.trim() ?? '');
+const localService = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(accountService) ? ` http://${accountService}` : '';
+// Readers can choose another service, so sign-up needs any HTTPS host. Turnstile is the check some services ask for.
+// vercel.json is a separate file: a deployment with accounts needs the same three changes there.
+const accountPolicy = (policy: string) =>
+  policy
+    .replace("connect-src 'self'", "connect-src 'self' https:" + localService)
+    .replace("script-src 'self'", "script-src 'self' https://challenges.cloudflare.com")
+    .replace('worker-src', 'frame-src https://challenges.cloudflare.com; worker-src');
+const sitePolicy = csp.replace("frame-ancestors 'none'; ", '');
+const portablePolicy = accountService ? accountPolicy(sitePolicy) : sitePolicy;
 
 const require = createRequire(import.meta.url);
 
@@ -72,6 +85,7 @@ export default defineConfig({
     'process.version': JSON.stringify(''),
     __dirname: '""',
     'import.meta.env.VITE_COMMIT_REF': JSON.stringify(commitRef),
+    'import.meta.env.VITE_ACCOUNT_SERVICE': JSON.stringify(accountService),
   },
   optimizeDeps: {
     // The dev-only inspectors in src/lib/dev-tools.ts. Discovered late, they were bundled in a second
