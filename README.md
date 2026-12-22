@@ -11,6 +11,7 @@
 
 <p align="center">
   <strong><a href="https://modelswarm.org/#/release#try">Try Qwen</a></strong> ·
+  <a href="https://modelswarm.org/">Feed</a> ·
   <a href="https://modelswarm.org/#/models">Models</a> ·
   <a href="https://modelswarm.org/#/how">How it works</a> ·
   <a href="#download-and-verify-qwen-from-the-command-line">CLI</a>
@@ -18,7 +19,9 @@
 
 **Will this model run on my machine?** Compare results for the exact file, pick a quantization and context that fit your memory, then run it locally. Get the weights over HTTPS or from peers. Keep a private report or share it with the publisher.
 
-Publishers sign releases with their own Bitsocial keys. Anyone can host a catalogue, and different sites can show the same conversation.
+**Who signed it, and who has run it?** Publishers sign releases with their own Bitsocial keys. People sign their run reports and replies the same way. The home page puts them in one feed. No single site owns the conversation: anyone can host a copy and show the same posts.
+
+[![ModelSwarm’s home page. Two signed run reports of Qwen2.5-0.5B-Instruct show who ran it, on which hardware, how fast, and that they used the same file.](docs/readme/home.png)](https://modelswarm.org/)
 
 ## Getting Started
 
@@ -30,9 +33,13 @@ Publishers sign releases with their own Bitsocial keys. Anyone can host a catalo
 
 **Compare run reports.** Pick a machine and a sample under **Run reports**. Select **Use settings** to repeat a run. In our [96 project trials](docs/run-evaluation.md), every tested file answered a short planet question. Only four of ten files on the Mac returned the expected text for the longer inventory lookup. The fastest file missed it. Try the model on your own task too.
 
-[![Qwen Q4_K_M run reports with filters for hardware, app, peak memory and outcome. Both tests show “same file”.](docs/readme/run-reports.png)](https://modelswarm.org/#/release#run-reports)
+[![Qwen Q4_K_M run reports with filters for hardware, app, peak memory, context, prompt and outcome. Each of the four rows starts with who ran it and whether they signed it. One missed the sample answer.](docs/readme/run-reports.png)](https://modelswarm.org/#/release#run-reports)
 
-Use **Your runs** to compare saved results and CLI reports across catalogue files. Save your own result privately or review it before posting to a verified Bitsocial thread. The [Qwen reports](https://modelswarm.org/#/release#run-reports) include results from llama.cpp and a browser. **Ask author** prepares a public reply. Review it before sending. Choosing **Check live replies** connects to peers and network services that can see your IP address.
+Use **Your runs** to compare saved results and CLI reports across catalogue files. Save your own result privately or review it before posting to a verified Bitsocial thread. The [Qwen reports](https://modelswarm.org/#/release#run-reports) include results from llama.cpp and a browser. **Ask author** prepares a public reply. Review it before sending.
+
+**Follow people and hubs.** [Home](https://modelswarm.org/) shows signed releases, runs and replies from the [hubs](https://modelswarm.org/#/hubs) you follow. A hub is a Bitsocial community with its own moderators, and you can add any by its address. **Share a run** posts how a model did on your machine. Open someone's profile to check their key and follow them. Your own signing key and follows stay on this device. [You](https://modelswarm.org/#/you) saves them to a file you can open in another browser or mirror.
+
+New posts load when you open the site. That connects to peers and public services, which can see your IP address. You can turn it off on the first visit or later under **You**.
 
 <details>
 <summary>What does “same file” mean?</summary>
@@ -88,7 +95,7 @@ To change the communities or catalogue data, follow the [self-hosting guide](cat
 
 ### Do I need an account?
 
-No account is needed to browse, download or run Qwen. Posting uses a local signing key. Browser storage is separate for every origin, including mirrors.
+No account is needed to browse, download, run Qwen or post. Your first post creates a signing key in this browser. Browser storage is separate for every origin, including mirrors, so save the key under **You** before you switch. Clearing the browser deletes it, and nobody can restore it for you.
 
 ### Is it free? Is there a token?
 

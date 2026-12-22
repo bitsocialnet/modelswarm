@@ -1,0 +1,298 @@
+.shell {
+  display: grid;
+  grid-template-columns: 14.5rem minmax(0, 1fr);
+  max-width: calc(14.5rem + var(--page));
+  margin-inline: auto;
+}
+
+/* Pages lay themselves out by the width they get, not the window's, so the rail never squeezes them.
+   Their breakpoints are @container queries on this. */
+.page {
+  container: page / inline-size;
+  min-width: 0;
+  min-height: 100dvh;
+  border-left: 1px solid var(--rule);
+}
+
+.rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  height: 100dvh;
+  padding: 1.25rem 1rem 1.25rem 1.25rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.6rem;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+/* Keeps its height on the page that has its own field, so the places below never move. */
+.search {
+  min-height: 2.25rem;
+}
+
+.nav {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 8px;
+  color: var(--dim);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.link svg {
+  flex: none;
+}
+
+.link:hover {
+  background: var(--console);
+  color: var(--text);
+}
+
+.link[aria-current='page'] {
+  background: var(--rule);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.badge {
+  min-width: 1.25rem;
+  margin-left: auto;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.share {
+  gap: 0.5rem;
+}
+
+.account {
+  color: var(--dim);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.more {
+  margin-top: auto;
+}
+
+.bar {
+  display: none;
+}
+
+.activity {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--panel);
+  border-bottom: 1px solid var(--rule);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  height: 2.5rem;
+  gap: clamp(0.5rem, 2vw, 1.25rem);
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+
+.progress span[title] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dim);
+  font-family: var(--font-mono);
+}
+
+.progress button {
+  background: none;
+  border: 0;
+  padding: 0.35rem 0;
+  font: inherit;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.progress button:hover {
+  color: var(--text);
+}
+
+html:has(.activity) {
+  scroll-padding-top: 3.75rem;
+}
+
+/* Icons only. The labels stay in the page for screen readers and as tooltips. */
+@media (min-width: 40.01rem) and (max-width: 68rem) {
+  .shell {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .rail {
+    align-items: center;
+    padding-inline: 0.5rem;
+  }
+
+  .brand {
+    align-self: center;
+  }
+
+  .text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .search,
+  .account {
+    display: none;
+  }
+
+  .link {
+    justify-content: center;
+    width: 3rem;
+    padding: 0;
+  }
+
+  .badge {
+    position: absolute;
+    top: 0.125rem;
+    right: 0;
+  }
+
+  .share {
+    width: 3rem;
+    padding: 0;
+  }
+}
+
+/* A phone: the logo and search on top, the places in a bar within reach of a thumb. */
+@media (max-width: 40rem) {
+  .shell {
+    display: block;
+  }
+
+  .page {
+    min-height: 0;
+    padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+    border-left: 0;
+  }
+
+  .rail {
+    z-index: 10;
+    flex-direction: row;
+    align-items: center;
+    height: 3.5rem;
+    padding: 0 var(--gutter);
+    border-bottom: 1px solid var(--rule);
+    background: var(--bg);
+    overflow: visible;
+  }
+
+  .brand {
+    flex: none;
+    align-self: center;
+    font-size: 1.05rem;
+  }
+
+  .search {
+    flex: 1;
+  }
+
+  .nav,
+  .share,
+  .account {
+    display: none;
+  }
+
+  .activity {
+    top: 3.5rem;
+  }
+
+  html:has(.activity) {
+    scroll-padding-top: 6.75rem;
+  }
+
+  .bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--rule);
+    background: var(--bg);
+  }
+
+  .bar .link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    min-height: 3.5rem;
+    padding: 0;
+    border-radius: 0;
+    font-size: 0.6875rem;
+  }
+
+  .bar .link:hover,
+  .bar .link[aria-current='page'] {
+    background: none;
+  }
+
+  .bar .badge {
+    position: absolute;
+    top: 0.25rem;
+    left: calc(50% + 0.375rem);
+    margin: 0;
+  }
+
+  .add {
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    width: 3rem;
+    height: 2.5rem;
+    clip-path: var(--notch);
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  .add:focus-visible {
+    outline: 2px solid var(--bg);
+    outline-offset: -5px;
+  }
+}

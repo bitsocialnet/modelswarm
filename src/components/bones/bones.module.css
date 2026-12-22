@@ -20,7 +20,7 @@
   padding-top: 2rem;
 }
 
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   .page {
     padding-top: 1rem;
   }

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Topbar } from './components/topbar/topbar';
 import { DesktopRun } from './components/desktop/desktop-run';
 import { FileCheck } from './components/run-setup/file-check';
 import { Copy, RunSetup } from './components/run-setup/run-setup';
 import { ReleaseDiscussion } from './components/discussion/discussion';
+import { Signer } from './components/person/person';
+import { personFor } from './lib/people';
 import { Footer } from './sections/footer';
 import { bundledModels, bundledSnapshot } from './lib/bundled-hub';
 import { formatBytes } from './data/catalogue';
@@ -106,11 +107,16 @@ function Bundle({ selection, onOpen }: { selection: HubSelection | null; onOpen:
 function Signature({ bundle }: { bundle: VerifiedBundle }) {
   return (
     <div className={styles.details}>
-      <p className={styles.good}>✓ Signature and manifest match</p>
+      <Signer {...personFor(bundle.publisher)}>
+        <span className='meta-verified'>✓ Signed this copy</span>
+      </Signer>
       <h2>
         {bundle.name} · {bundle.version}
       </h2>
-      <p>Compare this key with the publisher’s own website. Anyone can sign a copy. Check the license and verify the weights separately.</p>
+      <p>
+        The signature and manifest match. Compare this key with the publisher’s own website, because anyone can sign a copy. Check the license and verify the weights
+        separately.
+      </p>
       <code>{bundle.publisher}</code>
       <p>License · {bundle.license}</p>
       {bundle.files.slice(0, 100).map((f) => {
@@ -474,7 +480,6 @@ export default function Hub() {
   const matching = selection?.release && bundle?.cid === selection.release;
   return (
     <>
-      <Topbar current='models' />
       <main id='main' className={'wrap ' + styles.main}>
         <p>
           <a href='#/models'>Models</a> / <a href='#/hub'>Open a model</a>

@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import prompts from '../cli/src/modelswarm/test-prompts.json';
 import { MemoryControls, useDeviceMemory } from './components/run-setup/memory-controls';
-import { Topbar } from './components/topbar/topbar';
 import { Footer } from './sections/footer';
 import { formatBytes } from './data/catalogue';
 import { compareFit, compareTests, machines, tests, workloadFor } from './lib/compare-models';
@@ -466,10 +465,11 @@ export default function Runs() {
   const personal = view === 'mine';
   return (
     <>
-      <Topbar current='runs' />
       <main id='main' className={'wrap ' + styles.page}>
         <h1>Run reports</h1>
-        <p className={styles.lede}>Compare the same prompt across models or choose a GGUF for your hardware.</p>
+        <p className={styles.lede}>
+          Compare the same prompt across models or choose a GGUF for your hardware. Runs that people shared are in <a href='#/?show=run'>the feed</a>.
+        </p>
         <nav className={styles.tabs} aria-label='Compare models'>
           <a href='#/runs' aria-current={!fit && !personal ? 'page' : undefined}>
             Measured runs

@@ -55,26 +55,18 @@
   padding: 1rem 0.75rem 0.75rem;
 }
 
-/* The conversation and whatever sits beside it start under a rule, well below the reports block. */
+/* After the reports, the conversation starts under a rule, well below their block. */
 .talk {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3rem 4rem;
   padding-top: 3.5rem;
   border-top: 1px solid var(--rule);
 }
 
-.talk > * {
-  flex: 999 1 28rem;
-  min-width: 0;
-}
-
-.talk > .conversation {
-  flex: 1 1 22rem;
-}
-
-.conversation h2 {
-  font-size: 1.75rem;
+/* Where it leads the page, the conversation is the main column and whatever sits beside it is narrow. */
+.lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  gap: 3rem 4rem;
+  align-items: start;
 }
 
 .discussion h3 {
@@ -84,7 +76,8 @@
   overflow-wrap: anywhere;
 }
 
-.discussion p {
+.discussion > p,
+.discussion :is(.heading, .composer, .connection) p {
   max-width: var(--measure);
   color: var(--dim);
   overflow-wrap: anywhere;
@@ -104,24 +97,6 @@
   color: var(--text);
 }
 
-.replies {
-  padding: 0;
-  list-style: none;
-  min-width: 0;
-}
-
-.replies li + li {
-  margin-top: 1.125rem;
-  padding-top: 1.125rem;
-  border-top: 1px solid var(--rule);
-}
-
-.replies article {
-  display: grid;
-  min-width: 0;
-  gap: 0.375rem;
-}
-
 .signature,
 .identityImport,
 .measurements,
@@ -132,7 +107,7 @@
 }
 
 .signature {
-  font-size: 0.75rem;
+  flex: 1 1 10rem;
 }
 
 .discussion summary {
@@ -154,8 +129,7 @@
 }
 
 .connectionSettings,
-.challenge,
-.composer + .replies {
+.challenge {
   border-block-start: 1px solid var(--rule);
   padding-block-start: 0.75rem;
 }
@@ -278,7 +252,13 @@
   color: var(--fault);
 }
 
-@media (max-width: 40rem) {
+@container page (max-width: 62rem) {
+  .lead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container page (max-width: 40rem) {
   .talk {
     padding-top: 2.5rem;
   }

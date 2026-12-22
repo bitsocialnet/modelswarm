@@ -43,13 +43,15 @@ Use the [30-day product plan](docs/pmf-plan.md) to decide what earns another mon
 - [ ] Bring the Qwen flow to the first five independent quantizers. Have each sign with their own key, link a badge and bundle from a page they control, and confirm their release in a hub. Keep third-party mirrors clearly attributed.
 - [ ] Follow actual model requests. Confirm successful single-file delivery across twenty useful models with variants. Repeat the header checks and compare them with completed downloads and real peer availability. Preserve byte-identical mirrors without merging different torrent swarms.
 - [ ] Collect successes, out-of-memory failures and slow runs. Match exact file hashes and a voluntary hardware selection locally. Include context, backend, memory, prompt and generation speeds. Keep raw reports visible and label self-reported numbers. Test how a reader handles conflicting or misleading reports.
-- [ ] Show changes from publishers a reader follows, with a way to export follows and signing identities deliberately. Support moderators and recovery from abusive traffic. No paid ranking.
+- [x] Open the site on signed posts from the hubs and people a reader follows, with a file that carries their follows and signing key to another browser or mirror. No paid ranking.
+- [ ] Support moderators and recovery from abusive traffic. Let the ModelSwarm hub take votes, and announce it where other Bitsocial clients look.
 
 ### 3. Expand only where people return
 
 - [ ] Extend the desktop transfer queue, per-file limits and disk management. Measure real availability from a second network and the age of seeder counts before expanding automatic preservation. Test native clients on Linux and Windows before claiming support.
 - [ ] Test hosted profile provisioning separately from portable signing. Keep Forge RPC an optional default for hosted workflows, allow another compatible provider or self-hosting, and test migration with the publisher's key. Add signed sponsor links with the stable release format.
-- [ ] Add a live, selectable catalogue of hubs with the static fallback. Use indexers only for search. Test a mirror hub that indexes existing files, attributes the upstream repository, and reconciles signed records with matching file hashes.
+- [ ] Ask people to sign up before their first post, once a public account service can host their profile. Copy their posts to that profile, keep the key they already use, and let anyone with their own key or node post without signing up. Reading, downloading and private reports never need an account.
+- [ ] Suggest hubs to follow. Readers can already add one by address and read it live, with the saved copy as a fallback. Use indexers only for search. Test a mirror hub that indexes existing files, attributes the upstream repository, and reconciles signed records with matching file hashes.
 - [ ] Test the installed wheel on native Windows and Linux with representative GPU drivers and real installed runtimes. Verify the upgrade path before publishing a package. Track SDK compatibility separately from support for each app.
 
 ## What blocks what

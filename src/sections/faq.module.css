@@ -77,7 +77,7 @@
   }
 }
 
-@media (max-width: 52rem) {
+@container page (max-width: 52rem) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -103,13 +103,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 62rem) {
+@container page (max-width: 62rem) {
   .top {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   .top {
     padding-block: 2.75rem 2.25rem;
   }

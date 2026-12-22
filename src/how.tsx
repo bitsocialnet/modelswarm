@@ -1,5 +1,4 @@
 import { SectionLink } from './components/section-head/section-head';
-import { Topbar } from './components/topbar/topbar';
 import { Assembly } from './sections/assembly';
 import { Compare } from './sections/compare';
 import { Faq } from './sections/faq';
@@ -14,7 +13,6 @@ import styles from './how.module.css';
 export default function How() {
   return (
     <>
-      <Topbar current='how' />
       <main id='main'>
         <div className='wrap'>
           <Bones name='how-head' bones={howHead} loading={false} label='Opening How it works…'>

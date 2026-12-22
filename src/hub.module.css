@@ -68,9 +68,6 @@
 .main summary {
   cursor: pointer;
 }
-.main p.good {
-  color: var(--accent);
-}
 .main p[role='alert'] {
   color: var(--fault);
 }

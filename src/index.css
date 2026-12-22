@@ -41,7 +41,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
-  scroll-padding-top: 4.5rem;
+  scroll-padding-top: 1.25rem;
 }
 
 body {
@@ -101,6 +101,23 @@ a:hover {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 2px;
+}
+
+/* One arrow for every dropdown, inset from the edge. The selector outranks component styles, whose
+   background shorthand would remove it. Without the overflow, WebKit lets a clipped choice widen the page. */
+@media (forced-colors: none) {
+  :root select:not([multiple]):not([size]) {
+    appearance: none;
+    padding-inline-end: 2rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+    background-position:
+      calc(100% - 1rem) center,
+      calc(100% - 0.7rem) center;
+    background-size: 0.32rem 0.32rem;
+    background-repeat: no-repeat;
+  }
 }
 
 code,
@@ -311,6 +328,11 @@ code {
   body {
     font-size: 0.875rem;
   }
+
+  /* The bar with the logo and search stays on top here. */
+  html {
+    scroll-padding-top: 4.5rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -328,12 +350,6 @@ main:focus,
 [tabindex='-1']:focus {
   outline: none;
 }
-@media (max-width: 30rem) {
-  html {
-    scroll-padding-top: 6.4rem;
-  }
-}
-
 .route-error {
   display: grid;
   justify-items: start;

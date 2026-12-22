@@ -12,6 +12,7 @@ configureBoneyard({ animate: 'solid', color: 'var(--rule)', boneClass: styles.bo
 // content for capture. Outside a capture, loaded content renders without the skeleton's wrapper.
 // Recapture after a layout change, with `PORTLESS=0 yarn start` running (the index.html path keeps the
 // CLI on these pages instead of crawling), then delete the src/bones/registry.ts it also writes:
+// home-feed is saved posts only, since a capture never connects.
 //   B=http://localhost:5191/index.html; yarn exec boneyard-js build "$B#/" "$B#/models" "$B#/release" \
 //     "$B#/profile" "$B#/how" "$B#/model?m=unsloth%2Fgemma-4-E2B-it-GGUF&hash=14d16719c7104b7871fc3e526cd9abdcbf0ca763" --force
 const capturing = typeof window !== 'undefined' && (window as { __BONEYARD_BUILD?: boolean }).__BONEYARD_BUILD === true;

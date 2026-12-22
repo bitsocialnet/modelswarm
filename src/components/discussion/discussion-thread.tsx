@@ -3,38 +3,42 @@ import measured from '../../data/qwen-llama-run.json';
 import smol from '../../data/smollm2-runs.json';
 import { demoModel } from '../../data/demo-model';
 import type { DiscussionReply, DiscussionSnapshot } from '../../lib/discussion-client';
-import { readLocalRun, readRunReport, type RunReportFile } from '../../lib/run-report';
+import type { ReportReference } from '../../lib/discussion-links';
+import { isProjectReport, personFor } from '../../lib/people';
+import { readLocalRun, readRunReport, type RunReportFile, type RunReportInput } from '../../lib/run-report';
+import { Post, Posts } from '../post/post';
+import { RunCard } from '../post/run-card';
+import postStyles from '../post/post.module.css';
 import { measuredRuns } from '../../lib/measured-runs';
 import type { ReportRow } from './run-report-table';
 import styles from './discussion.module.css';
-
-// Identify the two published project measurements by immutable CID, never by text in an author's note.
-const projectReports = new Set(['QmPviQ82Sh58cw1gn3b5Szy3UzhZ3amFc2ukNALBi9jFLx', 'QmTZiaraqtMd8BRPdVTPw62A4dFnmKYE6RBWcVz6Yk8g9x']);
 
 function timestamp(value: number) {
   const date = new Date(value * 1000);
   return Number.isFinite(date.getTime()) ? date.toLocaleString() : 'Time unavailable';
 }
 
-// Replies that parse as run reports for this exact file become table rows; everything else is conversation.
+export type ThreadPost = DiscussionReply & { report?: RunReportInput };
+
+// Every signed reply is a post. One that parses as a run report for this exact file is a table row too.
 // Match project trials and signed replies to the same file before comparing them.
 export function splitThread(live: DiscussionSnapshot | null, snapshot: ReleaseDiscussionSnapshot | undefined, releaseCid: string | undefined, reportFile: RunReportFile) {
   const replies = live?.replies ?? snapshot?.replies ?? [];
   const rows: ReportRow[] = measuredRuns(reportFile);
-  const comments: DiscussionReply[] = [];
+  const posts: ThreadPost[] = [];
   for (const reply of replies) {
-    const report = readRunReport(reply.text, reportFile);
+    const report = readRunReport(reply.text, reportFile) ?? undefined;
+    posts.push({ ...reply, report });
     if (report)
       rows.push({
         key: reply.cid,
         report,
-        origin: projectReports.has(reply.cid) ? 'project' : undefined,
+        origin: isProjectReport(reply.cid) ? 'project' : undefined,
         source: live ? 'Signed report' : 'Saved report',
         author: reply.author,
         cid: reply.cid,
         date: timestamp(reply.timestamp),
       });
-    else comments.push(reply);
   }
   for (const test of smol.runs) {
     const report = readLocalRun(test, reportFile);
@@ -70,39 +74,59 @@ export function splitThread(live: DiscussionSnapshot | null, snapshot: ReleaseDi
       },
     });
   }
-  return { rows, comments };
+  return { rows, posts };
 }
 
-export function DiscussionReplies({ comments }: { comments: DiscussionReply[] }) {
-  if (!comments.length) return null;
+type RepliesProps = {
+  posts: ThreadPost[];
+  /** The key that signed the release, marked when it replies. */
+  publisher?: string;
+  /** The reader's own public key. */
+  you?: string;
+  onAsk?: (report: ReportReference) => void;
+};
+
+export function DiscussionReplies({ posts, publisher, you, onAsk }: RepliesProps) {
+  if (!posts.length) return null;
   return (
-    <ul className={styles.replies} aria-label='Discussion replies'>
-      {comments.map((reply) => (
-        <li key={reply.cid}>
-          <article>
-            <p className={styles.replyText}>{reply.text}</p>
-            <details className={styles.signature}>
-              <summary>
-                {reply.author.slice(0, 12)}…{reply.author.slice(-6)} · {timestamp(reply.timestamp)}
-              </summary>
-              <dl className={styles.identifiers}>
-                <div>
-                  <dt>Author</dt>
-                  <dd>
-                    <code>{reply.author}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Reply CID</dt>
-                  <dd>
-                    <code>{reply.cid}</code>
-                  </dd>
-                </div>
-              </dl>
-            </details>
-          </article>
+    <Posts label='Discussion replies'>
+      {posts.map(({ cid, author, text, timestamp: posted, report }) => (
+        <li key={cid}>
+          <Post
+            person={personFor(author, { you, project: isProjectReport(cid) })}
+            action={(report ? 'ran this file' : 'replied') + (author === publisher ? ' · signed this release' : '')}
+            date={posted}
+            actions={
+              <>
+                {report && (
+                  <button type='button' className='button button-small' disabled={!onAsk} onClick={() => onAsk?.({ author, cid })}>
+                    Ask author
+                  </button>
+                )}
+                <details className={styles.signature}>
+                  <summary>Signature</summary>
+                  <dl className={styles.identifiers}>
+                    <div>
+                      <dt>Author</dt>
+                      <dd>
+                        <code>{author}</code>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Reply CID</dt>
+                      <dd>
+                        <code>{cid}</code>
+                      </dd>
+                    </div>
+                  </dl>
+                </details>
+              </>
+            }
+          >
+            {report ? <RunCard report={report} sameFile /> : <p className={postStyles.text}>{text}</p>}
+          </Post>
         </li>
       ))}
-    </ul>
+    </Posts>
   );
 }

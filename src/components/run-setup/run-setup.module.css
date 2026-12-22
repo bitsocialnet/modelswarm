@@ -54,22 +54,6 @@
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
-.setup select {
-  appearance: none;
-  padding-inline-end: 2rem;
-  background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
-  background-position:
-    calc(100% - 1rem) center,
-    calc(100% - 0.7rem) center;
-  background-size: 0.32rem 0.32rem;
-  background-repeat: no-repeat;
-}
-@media (forced-colors: active) {
-  .setup select {
-    appearance: auto;
-    background-image: none;
-  }
-}
 .setup input[type='number'] {
   width: 8rem;
 }
@@ -165,10 +149,13 @@
 .probe {
   font-size: 0.8125rem;
 }
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   .controls {
     align-items: start;
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .controls:has(input[type='number']) {
     grid-template-columns: minmax(0, 1fr) 7rem;
   }
   .controls label:nth-child(n + 3),
@@ -178,24 +165,6 @@
   .setup select,
   .setup input:not([type='checkbox']) {
     font-size: 1rem;
-  }
-  .controls select,
-  .variant select,
-  .setup select {
-    appearance: none;
-    padding-inline-end: 2rem;
-    background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
-    background-position:
-      calc(100% - 1rem) center,
-      calc(100% - 0.7rem) center;
-    background-size: 0.32rem 0.32rem;
-    background-repeat: no-repeat;
-  }
-  @media (forced-colors: active) {
-    .setup select {
-      appearance: auto;
-      background-image: none;
-    }
   }
   .setup input[type='number'] {
     width: 100%;

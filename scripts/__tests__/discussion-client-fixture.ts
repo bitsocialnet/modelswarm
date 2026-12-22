@@ -54,7 +54,8 @@ export async function makeDiscussionFixture() {
   return { release, thread, target };
 }
 
-export const signedReply = (content: string, target: DiscussionTarget) => record(reader, { content, parentCid: target.postCid, postCid: target.postCid }, 1);
+export const signedReply = (content: string, target: DiscussionTarget, fields: Record<string, unknown> = {}) =>
+  record(reader, { content, parentCid: target.postCid, postCid: target.postCid, ...fields }, 1);
 
 export function browserStorage(t: TestContext, pathname = '/') {
   const win = Object.assign(new EventTarget(), { location: { pathname } });
@@ -100,7 +101,13 @@ export function readMockGateway(pkc: object, target: DiscussionTarget, signal: A
   return invokeMockClient(pkc, 'readPublicGateway', target, signal);
 }
 
-async function invokeMockClient(pkc: object, method: 'connectDiscussion' | 'readPublicGateway', ...args: unknown[]) {
+const hubURL = new URL('../../src/lib/hub-client.ts', import.meta.url).href;
+export const readMockHubs = (pkc: object, ...args: unknown[]) => invokeMock(hubURL, pkc, 'readHubs', ...args);
+export const sendMockVote = (pkc: object, ...args: unknown[]) => invokeMock(hubURL, pkc, 'sendVote', ...args);
+
+const invokeMockClient = (pkc: object, method: 'connectDiscussion' | 'readPublicGateway', ...args: unknown[]) => invokeMock(clientURL, pkc, method, ...args);
+
+async function invokeMock(module: string, pkc: object, method: string, ...args: unknown[]) {
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
       if (context.parentURL === clientURL) {
@@ -111,7 +118,7 @@ async function invokeMockClient(pkc: object, method: 'connectDiscussion' | 'read
     },
   });
   try {
-    const client = await import(clientURL);
+    const client = await import(module);
     nextPkc = pkc;
     lastPkcOptions = undefined;
     return client[method](...args);

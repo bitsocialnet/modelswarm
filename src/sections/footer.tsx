@@ -5,7 +5,14 @@ import styles from './footer.module.css';
 
 const groups = [
   ['Explore', ['All models', '#/models'], ['Under 1 GB', '#/models?size=1000000000'], ['GGUF', '#/models?format=GGUF']],
-  ['Community', ['Run reports', '#/runs'], ['Discuss Qwen', '#/release#discussion-title'], ['Publisher profile', '#/profile'], ['Sign a release', '#/hub#publish']],
+  [
+    'Community',
+    ['Hubs', '#/hubs'],
+    ['Run reports', '#/runs'],
+    ['Share a run', '#/share'],
+    ['Discuss Qwen', '#/release#discussion-title'],
+    ['Sign a release', '#/hub#publish'],
+  ],
   ['Help', ['How it works', '#/how'], ['Compare projects', '#/how#compare'], ['Common questions', '#/how#faq'], ['Mirrors', '#/how#mirrors']],
   ['Project', ['Source code', REPO], ['Report a problem', REPO + '/issues'], ['Bitsocial', 'https://bitsocial.net']],
 ] as const;

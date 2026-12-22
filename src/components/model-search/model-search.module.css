@@ -67,88 +67,9 @@
   display: none;
 }
 
-/* The hero's search: one wide field with its own button, the first thing on the home page. */
-.search[data-size='large'] form {
-  gap: 0.5rem;
-  padding: 0.45rem;
-  border: 1px solid var(--rule-strong);
-  border-radius: 6px;
-  background: var(--panel);
-  transition: border-color 0.15s ease;
-}
-
-.search[data-size='large'] form:hover {
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--rule-strong));
-}
-
-.search[data-size='large'] form:focus-within {
-  border-color: var(--accent);
-}
-
-.search[data-size='large'] .icon {
-  left: 1.15rem;
-  color: var(--dim);
-}
-
-.search[data-size='large'] input {
-  flex: 1;
-  height: 3rem;
-  padding: 0 0.5rem 0 2.6rem;
-  border: 0;
-  background: transparent;
-  font-size: 1.0625rem;
-}
-
-/* The field's frame carries the focus state, so the input itself drops the ring. */
-.search[data-size='large'] input:focus-visible {
-  outline: none;
-}
-
-.search[data-size='large'] .kbd {
-  position: static;
-}
-
-.submit {
-  line-height: inherit;
-}
-
-.submit svg {
-  display: none;
-}
-
-@media (max-width: 40rem) {
-  .search[data-size='large'] input {
-    font-size: 1rem;
-  }
-
-  .search[data-size='large'] .kbd {
-    display: none;
-  }
-
-  .search .submit {
-    padding: 0 1rem;
-  }
-}
-
-@media (max-width: 26rem) {
-  .search[data-size='large'] .icon {
-    display: none;
-  }
-  .search[data-size='large'] input {
-    padding: 0 0 0 0.375rem;
-    min-width: 0;
-  }
-}
-
-@media (max-width: 23rem) {
-  .search .submit {
-    padding: 0;
-    min-width: 3rem;
-  }
-  .submit svg {
-    display: block;
-  }
-  .submit span {
+/* There is no key to press on a phone. */
+@media (hover: none) {
+  .kbd {
     display: none;
   }
 }

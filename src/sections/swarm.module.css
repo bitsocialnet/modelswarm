@@ -108,9 +108,7 @@
   padding: 1.5rem;
   border: 1px solid color-mix(in srgb, var(--accent) 60%, var(--rule-strong));
   border-radius: var(--radius);
-  background:
-    radial-gradient(18rem 14rem at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent),
-    var(--panel);
+  background: radial-gradient(18rem 14rem at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent), var(--panel);
   box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
@@ -139,7 +137,8 @@
 
 .run {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  /* A zero minimum: WebKit otherwise keeps the square cells at their old size when the page narrows. */
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 3px;
   margin-top: 0.75rem;
 }
@@ -201,7 +200,7 @@
   }
 }
 
-@media (max-width: 62rem) {
+@container page (max-width: 62rem) {
   .diagram {
     grid-template-columns: minmax(0, 1fr);
   }

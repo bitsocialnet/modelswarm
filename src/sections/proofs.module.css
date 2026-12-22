@@ -282,7 +282,7 @@
   background: var(--fault-wash);
 }
 
-@media (max-width: 62rem) {
+@container page (max-width: 62rem) {
   .rows {
     gap: 3.5rem;
     margin-top: 3rem;
@@ -294,7 +294,7 @@
   }
 }
 
-@media (max-width: 40rem) {
+@container page (max-width: 40rem) {
   .log li {
     grid-template-columns: 2.75rem minmax(0, 1fr);
     gap: 0.1rem 0.6rem;

@@ -44,7 +44,7 @@ export const FAQ: Question[] = [
   },
   {
     q: 'What can others see?',
-    a: 'Public replies and reports can be copied by anyone. BitTorrent peers can see your IP address. A direct download contacts the file host. Choosing “Check live replies” connects to peers and network services. They can see your IP address. Read the license before sharing files.',
+    a: 'Public replies and reports can be copied by anyone. BitTorrent peers can see your IP address. A direct download contacts the file host. New posts load when you open the site, which connects to peers and network services. They can see your IP address too. Turn this off under “You”. Read the license before sharing files.',
   },
   {
     q: 'What if a site goes offline?',

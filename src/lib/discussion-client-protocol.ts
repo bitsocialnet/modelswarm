@@ -115,6 +115,11 @@ function validateJson(value: unknown, depth = 0): void {
   }
 }
 
+// The public key for a saved seed. Bad input throws a message that never repeats the seed.
+export function addressForKey(seed: string): string {
+  return peerIdFromPublicKey(publicKeyFromRaw(ed25519.getPublicKey(base64(seed, 32)))).toString();
+}
+
 async function verifyPublication(raw: string, cid: string, community: string, depth: number, required: string[]) {
   validateCid(cid);
   if (typeof raw !== 'string' || !wellFormed(raw) || bytes(raw) > 40 * 1024) {
@@ -236,4 +241,41 @@ export async function verifyDiscussionReply(raw: string, cid: string, target: Di
   if (typeof text !== 'string') return invalid('Reply is not plain text.');
   validateReply(text);
   return { cid, author, text, timestamp: comment.timestamp as number };
+}
+
+export type HubRelease = { cid: string; publisher: string; name: string; version: string; timestamp: number };
+export type HubPost = { cid: string; hub: string; author: string; timestamp: number; title?: string; text?: string; release?: HubRelease };
+
+const repository = /^[A-Za-z0-9][\w.-]{0,95}\/[A-Za-z0-9][\w.-]{0,95}$/;
+
+// A top-level post in any hub: a crossposted release or plain text. A release counts only when the key that
+// owns the profile it came from also signed it. Whoever listed it in the hub is a different person.
+export async function verifyHubPost(raw: string, cid: string, hub: string): Promise<HubPost> {
+  const required = ['communityPublicKey', 'timestamp', 'protocolVersion'];
+  const { comment, author } = await verifyPublication(raw, cid, hub, 0, required);
+  const post = { cid, hub, author, timestamp: comment.timestamp as number };
+  if (comment.crosspost === undefined) {
+    const { title, content: text } = comment;
+    if ((title !== undefined && typeof title !== 'string') || (text !== undefined && typeof text !== 'string') || !(title || text))
+      return invalid('Post is not plain text.');
+    return { ...post, ...(title ? { title } : {}), ...(text ? { text } : {}) };
+  }
+  object(comment.crosspost);
+  const { cid: releaseCid, comment: original } = comment.crosspost;
+  object(original);
+  if (typeof releaseCid !== 'string' || typeof original.communityPublicKey !== 'string') return invalid('Invalid crossposted release.');
+  const publisher = validateIdentity(original.communityPublicKey);
+  const signed = await verifyPublication(JSON.stringify(original), releaseCid, publisher, 0, [...required, 'content']);
+  if (signed.author !== publisher || typeof signed.comment.content !== 'string') return invalid('Crossposted release is not signed by its publisher.');
+  let release: unknown;
+  try {
+    release = JSON.parse(signed.comment.content);
+  } catch {
+    return invalid('Crosspost is not a release.');
+  }
+  object(release);
+  const { schema, name, version } = release;
+  if (schema !== 'modelswarm/release/v0' || typeof name !== 'string' || !repository.test(name) || typeof version !== 'string' || !/^[\w.-]{1,128}$/.test(version))
+    return invalid('Crosspost is not a release.');
+  return { ...post, release: { cid: releaseCid, publisher, name, version, timestamp: signed.comment.timestamp as number } };
 }

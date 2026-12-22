@@ -121,7 +121,7 @@
   color: var(--accent);
 }
 
-@media (max-width: 62rem) {
+@container page (max-width: 62rem) {
   .assembly {
     height: 220svh;
   }

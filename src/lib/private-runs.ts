@@ -1,4 +1,4 @@
-import { bundledByHash, type BundledFile } from './bundled-hub.ts';
+import { bundledByHash, reportedFile, type BundledFile } from './bundled-hub.ts';
 import { isSharedGatewayPath } from './discussion-origin.ts';
 import { settingsPage } from './model-fit.ts';
 import { parseRunReport, reportStorageKey, type RunReportInput } from './run-report.ts';
@@ -15,8 +15,8 @@ export type PrivateRun = {
 function identify(text: string, savedFor?: string): PrivateRun | undefined {
   const run = parseRunReport(text);
   if (!run || (savedFor && savedFor !== run.file.sha256)) return;
-  const target = bundledByHash.get(run.file.sha256);
-  if (!target || target.file.piecesRoot !== run.file.pieces_root || target.file.quantization !== run.file.quantization) return;
+  const target = reportedFile(run.file);
+  if (!target) return;
 
   // Only the bundled catalogue supplies names and routes, even for renamed mirrors.
   const { report } = run;

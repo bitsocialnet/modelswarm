@@ -1,10 +1,12 @@
+import { useId } from 'react';
+import { GAP_STROKE, PIECES, PIECE_PARTS, TRANSFORM } from '../logo/pieces';
 import styles from './key-avatar.module.css';
 
-const SIZE = 5;
+const TONES = [0.86, 0.7, 0.56, 0.77];
 
-// 32-bit FNV-1a, enough to spread a key or a name over a few dozen cells.
-function hash(value: string, seed: number) {
-  let h = 0x811c9dc5 ^ seed;
+// 32-bit FNV-1a, enough to spread keys over a few hundred looks.
+function hash(value: string) {
+  let h = 0x811c9dc5;
   for (let i = 0; i < value.length; i += 1) {
     h ^= value.charCodeAt(i);
     h = Math.imul(h, 0x01000193);
@@ -12,23 +14,43 @@ function hash(value: string, seed: number) {
   return h >>> 0;
 }
 
-// A piece map drawn from a key or a name: a mirrored 5x5 grid of verified and pending pieces, so the
-// same identity always gets the same mark. It is decoration, not a fingerprint to compare by eye.
-export function KeyAvatar({ value, size = 48, className }: { value: string; size?: number; className?: string }) {
-  const bits = hash(value, 0) ^ (hash(value, 7) << 7);
-  const cells: boolean[] = [];
-  for (let row = 0; row < SIZE; row += 1) {
-    for (let col = 0; col < 3; col += 1) cells.push(Boolean((bits >>> (row * 3 + col)) & 1));
-  }
-  const lit = (row: number, col: number) => cells[row * 3 + (col < 3 ? col : SIZE - 1 - col)];
+type KeyAvatarProps = {
+  /** A key, or a name in a preview. Leave it out where nobody has signed: the mark is then an empty outline. */
+  value?: string;
+  size?: number;
+  className?: string;
+};
+
+// The logo's four pieces, turned and coloured from a key, so the same key always gets the same mark.
+// It is decoration, not a fingerprint to compare by eye.
+export function KeyAvatar({ value, size = 48, className }: KeyAvatarProps) {
+  const maskId = `avatar-gap-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const svg = { className: `${styles.avatar} ${className ?? ''}`, width: size, height: size, viewBox: '-20 0 430 430', 'aria-hidden': true, focusable: false } as const;
+  if (!value)
+    return (
+      <svg {...svg}>
+        <path d={PIECES} transform={TRANSFORM} className={styles.unsigned} />
+      </svg>
+    );
+  const h = hash(value);
+  // Two hues, each from teal through blue, violet and red to amber. The arc left out holds lime, which means a passed check.
+  const hues = [170 + (h % 245), 170 + ((h >>> 13) % 245)];
+  const first = (h >>> 11) % TONES.length;
   return (
-    <svg className={`${styles.avatar} ${className ?? ''}`} width={size} height={size} viewBox='0 0 60 60' aria-hidden='true' focusable='false'>
-      <rect width='60' height='60' rx='10' className={styles.ground} />
-      {Array.from({ length: SIZE * SIZE }, (_, i) => {
-        const row = Math.floor(i / SIZE);
-        const col = i % SIZE;
-        return <rect key={i} x={7 + col * 9.6} y={7 + row * 9.6} width='8' height='8' rx='1.2' className={lit(row, col) ? styles.on : styles.off} />;
-      })}
+    <svg {...svg}>
+      <defs>
+        <mask id={maskId} maskUnits='userSpaceOnUse' x={-20} y={0} width={430} height={430}>
+          <rect x={-20} width={430} height={430} fill='white' />
+          <path d={PIECES} transform={TRANSFORM} fill='none' stroke='black' strokeWidth={GAP_STROKE} strokeLinejoin='round' />
+        </mask>
+      </defs>
+      <g transform={`rotate(${((h >>> 8) % 6) * 60} 195 215)`}>
+        <g mask={`url(#${maskId})`}>
+          {PIECE_PARTS.map(({ d }, i) => (
+            <path key={d} d={d} transform={TRANSFORM} fill={`oklch(${TONES[(i + first) % TONES.length]} 0.125 ${hues[i % 2] % 360})`} />
+          ))}
+        </g>
+      </g>
     </svg>
   );
 }

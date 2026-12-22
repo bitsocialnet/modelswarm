@@ -1,6 +1,6 @@
 # Run a ModelSwarm catalogue
 
-The website is a static build. You can serve it from localhost, your own domain or an IPFS gateway path. The catalogue combines the signed Qwen release, [curated GGUF downloads](../docs/reference/model-sources.md), a Pirate Face snapshot and optional Bitsocial community snapshots. Browsing uses the bundled data. Choose **Check live replies** on the Qwen release to connect to its public discussion. Direct downloads need the upstream file and torrents need peers with a copy.
+The website is a static build. You can serve it from localhost, your own domain or an IPFS gateway path. The catalogue combines the signed Qwen release, [curated GGUF downloads](../docs/reference/model-sources.md), a Pirate Face snapshot and optional Bitsocial community snapshots. Pages open with the bundled data. The home page and the Qwen release then check the public hub for new posts, unless the reader turns that off under **You**. Build with `VITE_DISCUSSION_OFFLINE=1` for a copy that never does. Direct downloads need the upstream file and torrents need peers with a copy.
 
 ## Serve the website
 
@@ -83,7 +83,7 @@ Sync verifies the original release, fetches the manifest by its signed digest an
 
 ### Open the Qwen discussion in the browser
 
-Open [Qwen run reports](http://127.0.0.1:8080/#/release#run-reports) on your local site. The default build includes a public Bitsocial thread. You can read the saved replies and save a local report without connecting to peers. Choose **Check live replies** to get signed updates or post. This contacts public peers who can see your IP address. The default connection needs no server address. If peers are unreachable, a read-only IPFS gateway can still serve replies. Saving a draft and publishing a report are separate actions. On shared `/ipfs/` or `/ipns/` gateway paths, the app permits live reads and temporary drafts. Use a trusted dedicated origin or an isolated subdomain for signing and persistent drafts.
+Open [Qwen run reports](http://127.0.0.1:8080/#/release#run-reports) on your local site. The default build includes a public Bitsocial thread. You can read the saved replies and save a local report without connecting to peers. The page then checks for signed updates by itself, which contacts public peers who can see your IP address. Turn that off under **You** and use **Check live replies** when you want to read or post. The default connection needs no server address. If peers are unreachable, a read-only IPFS gateway can still serve replies. Saving a draft and publishing a report are separate actions. On shared `/ipfs/` or `/ipns/` gateway paths, the app permits live reads and temporary drafts. Use a trusted dedicated origin or an isolated subdomain for signing and persistent drafts.
 
 To follow a different hub, share the `release_uri` in [demo-release.json](../src/data/demo-release.json) there. Use the community address and the `postCid` returned by `share`. Preview the thread privately with the following commands.
 

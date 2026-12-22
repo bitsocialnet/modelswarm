@@ -1,0 +1,54 @@
+.who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  min-width: 0;
+}
+
+.name {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+a.name {
+  text-decoration: none;
+}
+
+a.name:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+}
+
+.tail {
+  color: var(--dim);
+  font-size: 0.8125em;
+  white-space: nowrap;
+}
+
+.signer {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.signer > div {
+  min-width: 0;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+
+.status :global(.meta-verified) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}

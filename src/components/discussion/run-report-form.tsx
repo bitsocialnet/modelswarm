@@ -47,7 +47,7 @@ export function RunReportForm({
   publishing,
   canPost,
   sharedGateway,
-  identityReady,
+  ready,
   saved,
   onRestore,
   onForget,
@@ -61,7 +61,8 @@ export function RunReportForm({
   publishing: boolean;
   canPost: boolean;
   sharedGateway: boolean;
-  identityReady: boolean;
+  /** The hub has answered and the signing key is known, so a report can be published now. */
+  ready: boolean;
   saved: RunReportInput | null;
   onRestore: () => void;
   onForget: () => void;
@@ -192,12 +193,12 @@ export function RunReportForm({
             {sharedGateway ? 'Keep for this page' : saved ? 'Replace saved run' : 'Save on this device'}
           </button>
           {canPost ? (
-            <button className='button button-create' type='submit' name='intent' value='publish' disabled={busy || !identityReady}>
+            <button className='button button-create' type='submit' name='intent' value='publish' disabled={busy || !ready}>
               {publishing ? 'Publishing…' : 'Publish run report'}
             </button>
           ) : !sharedGateway && discussionHref ? (
             <p>
-              To publish, <a href={discussionHref}>check live replies</a> in the conversation below.
+              To publish, wait for the hub to answer or <a href={discussionHref}>check live replies</a>.
             </p>
           ) : null}
         </div>

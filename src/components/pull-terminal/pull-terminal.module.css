@@ -337,7 +337,7 @@
   cursor: pointer;
 }
 
-@media (max-width: 30rem) {
+@container page (max-width: 30rem) {
   .window {
     font-size: 0.7rem;
   }

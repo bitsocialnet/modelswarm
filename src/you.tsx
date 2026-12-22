@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from 'react';
+import { SignedPosts } from './components/feed/feed';
+import { LiveStatus } from './components/feed/live-status';
+import { KeyAvatar } from './components/key-avatar/key-avatar';
+import { PersonName } from './components/person/person';
+import { isSharedGatewayPath } from './lib/discussion-origin';
+import { feedItems, repliesTo } from './lib/hub-feed';
+import { canReadHubs, checkHubs, refreshAddress, useHubs } from './lib/hub-reader';
+import { identityStorageKey, savedKey } from './lib/identity';
+import { personFor } from './lib/people';
+import { encodeBackup, readBackup, toggled } from './lib/social-state';
+import { updateSocialState, useSocialState } from './lib/social-store';
+import { Footer } from './sections/footer';
+import styles from './hubs.module.css';
+
+// There is no account. This page is the key in this browser, what it posted, who answered, and how to take it elsewhere.
+export default function You() {
+  const { hubs, address } = useHubs();
+  const { people, live, seen } = useSocialState();
+  const items = feedItems(hubs);
+  const replies = address ? repliesTo(items, address) : [];
+  const posts = items.filter(({ author }) => author === address);
+  const newest = replies[0]?.timestamp ?? 0;
+  useEffect(() => {
+    if (newest > seen) updateSocialState({ seen: newest });
+  }, [newest, seen]);
+
+  return (
+    <>
+      <main id='main' className={`wrap ${styles.main}`}>
+        <header className={styles.head}>
+          <div className={styles.person}>
+            <KeyAvatar value={address} size={72} />
+            <h1>You</h1>
+          </div>
+          {address ? (
+            <p>
+              You post with the key <a href={`#/profile?key=${address}`}>…{address.slice(-6)}</a>. It is saved in this browser and nowhere else.
+            </p>
+          ) : (
+            <p>You have no key yet, and you don’t need an account. Your first post creates a key on this device.</p>
+          )}
+        </header>
+        <LiveStatus />
+        <div className={styles.layout}>
+          <div>
+            <section className={styles.section} aria-labelledby='replies'>
+              <h2 id='replies'>Replies to you</h2>
+              {replies.length ? (
+                <SignedPosts items={replies} label='Replies to you' />
+              ) : (
+                <p>When someone answers your post, it shows here and beside “You” in the menu.</p>
+              )}
+            </section>
+            <section className={styles.section} aria-labelledby='your-posts'>
+              <h2 id='your-posts'>Your posts</h2>
+              {posts.length ? (
+                <SignedPosts items={posts} label='Your posts' />
+              ) : (
+                <p>
+                  Nothing in the hubs you follow yet. <a href='#/share'>Share a run</a> or see the ones <a href='#/runs?view=mine'>saved on this device</a>.
+                </p>
+              )}
+            </section>
+          </div>
+          <aside className={styles.side} aria-label='Following and settings'>
+            <h2>Following</h2>
+            <p>Follows are saved on this device. Nobody else sees them.</p>
+            {people.map((key) => (
+              <div key={key} className={styles.person}>
+                <KeyAvatar value={key} size={32} />
+                <PersonName {...personFor(key)} />
+                <button type='button' className='button button-small button-quiet' onClick={() => updateSocialState({ people: toggled(people, key) })}>
+                  Unfollow
+                </button>
+              </div>
+            ))}
+            {!people.length && <p>Open someone’s profile to follow them.</p>}
+            {canReadHubs && (
+              <>
+                <h2>Live posts</h2>
+                <label className={styles.check}>
+                  <input type='checkbox' checked={live} onChange={(event) => updateSocialState({ live: event.target.checked, noted: true })} />
+                  <span>Load new posts when I open ModelSwarm</span>
+                </label>
+                <p>Other peers and public Bitsocial services can see your IP address while it checks. With this off, you see saved posts until you press Check now.</p>
+              </>
+            )}
+            <BackUp />
+          </aside>
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}
+
+function BackUp() {
+  const { people, hubs, live } = useSocialState();
+  const [status, setStatus] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  if (isSharedGatewayPath(window.location.pathname)) return null;
+  // The stored key decides the wording, even before its address is known.
+  const hasKey = savedKey() !== null;
+
+  function save() {
+    const privateKey = savedKey() ?? undefined;
+    const url = URL.createObjectURL(new Blob([encodeBackup({ privateKey, people, hubs })], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'modelswarm-backup.json';
+    link.click();
+    URL.revokeObjectURL(url);
+    setStatus(privateKey ? 'Saved. Keep the file private: anyone who has it can post as you.' : 'Saved.');
+  }
+
+  async function restore(file: File) {
+    const backup = file.size <= 65_536 ? readBackup(await file.text()) : null;
+    if (!backup) return setStatus('That is not a ModelSwarm backup.');
+    const current = savedKey();
+    if (backup.privateKey && backup.privateKey !== current) {
+      if (current && !window.confirm('Replace the key in this browser? If you have no copy of it, you can never post with it again.'))
+        return setStatus('Nothing changed.');
+      try {
+        localStorage.setItem(identityStorageKey, backup.privateKey);
+      } catch {
+        return setStatus('This browser does not allow the key to be saved.');
+      }
+      await refreshAddress();
+    }
+    updateSocialState({ people: backup.people, hubs: backup.hubs });
+    if (live) void checkHubs();
+    setStatus(backup.privateKey ? 'Your key and follows are back.' : 'Your follows are back.');
+  }
+
+  return (
+    <>
+      <h2>Take it with you</h2>
+      <p>
+        {hasKey
+          ? 'Clearing this browser deletes your key. Save it with your follows, then open the file in another browser or mirror. It is not encrypted.'
+          : 'Save your follows to a file and open it in another browser or mirror.'}
+      </p>
+      <div className={styles.actions}>
+        <button type='button' className='button button-small' onClick={save}>
+          {hasKey ? 'Save key and follows' : 'Save follows'}
+        </button>
+        <button type='button' className='button button-small button-quiet' onClick={() => input.current?.click()}>
+          Open a backup
+        </button>
+        <input
+          ref={input}
+          type='file'
+          accept='.json,application/json'
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void restore(file);
+          }}
+        />
+      </div>
+      <p role='status'>{status}</p>
+    </>
+  );
+}
