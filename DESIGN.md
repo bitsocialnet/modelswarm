@@ -6,7 +6,7 @@ The site should feel like a public model hub anyone can use, not a developer too
 
 ## Colour roles
 
-The acid theme stays exactly as it is. No new colours: derive tints with `color-mix()` from these.
+The acid theme stays exactly as it is. No new colours: derive tints with `color-mix()` from these. The one exception is inside avatars, which take their colours from a key (see [People](#people)).
 
 | Token | Role |
 |---|---|
@@ -50,20 +50,32 @@ Page titles are 56px at desktop, section headings 32px, subsections 28px.
 
 `clip-path` cuts off an outside outline, so notched buttons draw their focus ring inside the shape.
 
+## People
+
+Every release, run and reply comes from someone. Show who before showing what.
+
+- **Avatar** (`KeyAvatar`): the logo's four pieces, turned and coloured from a key. Hues run from teal through blue, violet and red to amber and never reach lime, which means a passed check. It is decoration, not a fingerprint to compare by eye.
+- **No signature, no colour.** Imported listings, unsigned tests and private runs get the same mark as an empty outline, with “Not signed” or the reason beside it.
+- **Name** (`PersonName`): the name, then the last six characters of the key in mono, because anyone can pick the same name. Only `src/lib/people.ts` gives a key a name. A post's own text never does, so other authors read “Unnamed” with their key.
+- **Signer line** (`Signer`): avatar, name and what they did, above the title of any release or model. “✓ Signed this copy” in lime means the signature is valid for these files. It does not mean the signer made the model, so name the maker separately (“Made by Qwen”).
+- A person's name links to their profile. Never put a person in a breadcrumb, where they read as a folder.
+- **Posts** share one layout on a release and on a profile: avatar, then name, what they did and the date on one line, then the content. A shared run shows its machine and numbers in a `--console` block.
+
 ## Run reports
 
-- One compact table row per report: hardware, app, speed, prompt speed, memory, context, result. Missing values show “—”.
+- One compact table row per report: who ran it, hardware with the app under it, speed, prompt speed, memory, context, result. Missing values show “—”.
 - Rows are sorted fastest first. Speed bars are `--text` on `--rule`, relative to the fastest report shown, never lime.
 - “✓ same file” is lime because the report names the release's SHA-256 and pieces root. The file identity is listed once, under the table.
-- A row expands into a details strip with the note, source, date, author key and reply CID. Keys and hashes live there, not in the page header.
+- A row expands into a details strip with the note, source, date, author key and reply CID. Full keys and hashes live there, not in the row.
 - The last row always invites you to add your run, failed runs included. With no reports it is the only row.
-- Under 720px each row becomes a small card: hardware with its details button, the app, the result, then the numbers in two labelled columns.
+- Under 1040px, where the columns stop fitting, each row becomes a small card: the person with the details button, hardware and app, then the numbers in four labelled columns (two under 720px) and the result.
 
 ## Page rules
 
-- A title area has no box, border or side card: breadcrumb, title, a one-sentence lede, a `.meta` line of facts (the passed check first, in lime), then the actions.
-- Each section after the run reports has its own heading, 72px below the block before it, so nothing reads as part of the table. Conversation and Run it offline start under a rule, side by side, and stack on a phone.
-- Reference material (files, publisher, sharing) goes in plain columns at the bottom, not in blocks.
+- A title area has no box, border or side card: a link back, the signer line, title, maker, a one-sentence lede, a `.meta` line of facts, then the actions.
+- A release page leads with the conversation as its main column, beside a narrow “Who signed this copy?”. Then run reports, Try it and Run it offline, each with its own heading 72px below the block before it. The two columns stack under 992px.
+- Anyone can start a reply before connecting. Publishing waits for “Check live replies”, which says that peers can see the reader's IP address.
+- Reference material (files, sharing) goes in plain columns at the bottom, not in blocks.
 - Use plain words: Download, Torrent, Add your run. Explain terms such as GGUF or BitTorrent v2 in a small line under the buttons.
 - No side rail, tabs or inspector on public pages.
 - Check every layout at desktop and at 375px with no horizontal scroll and a visible keyboard focus.

@@ -2,7 +2,8 @@ import { SectionLink } from './components/section-head/section-head';
 import { use, useEffect, useState } from 'react';
 import { Topbar } from './components/topbar/topbar';
 import { Footer } from './sections/footer';
-import { ArrowRightIcon, DownloadIcon } from './components/icons/icons';
+import { ArrowLeftIcon, ArrowRightIcon, DownloadIcon } from './components/icons/icons';
+import { Signer } from './components/person/person';
 import { SeederCells } from './components/seeder-cells/seeder-cells';
 import { SideBox } from './components/side-box/side-box';
 import { ModelSources } from './components/model-sources/model-sources';
@@ -95,19 +96,17 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
   return (
     <>
       <header className={styles.intro}>
-        <p className={styles.crumbs}>
-          <a href='#/models'>Models</a>
-          {owner && (
-            <>
-              <span aria-hidden='true'>/</span>
-              <a href={catalogueSearch(owner)}>{owner}</a>
-            </>
-          )}
-        </p>
+        <a className={styles.back} href='#/models'>
+          <ArrowLeftIcon size={14} />
+          Models
+        </a>
+        <Signer name={owner ?? 'Unknown publisher'}>
+          <span>Not signed. Listed by {source}.</span>
+          {owner && <a href={catalogueSearch(owner)}>More from {owner}</a>}
+        </Signer>
         <h1>{repo}</h1>
         {model.description && <p className={styles.description}>{model.description}</p>}
         <ul className='meta' aria-label='Details'>
-          <li>{source}</li>
           <li>{model.format}</li>
           <li>{formatBytes(file?.bytes ?? model.bytes)}</li>
           <li>{formatLicense(model.license)}</li>

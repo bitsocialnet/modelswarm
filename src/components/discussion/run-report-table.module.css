@@ -53,6 +53,23 @@
   }
 }
 
+/* The person comes first in a row, as in any post. */
+.who {
+  white-space: normal !important;
+  min-width: 11.5rem;
+}
+
+.who > span {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.who > span > span {
+  min-width: 0;
+  line-height: 1.35;
+}
+
 .origin {
   display: block;
   font-size: 0.75rem;
@@ -126,17 +143,18 @@
 }
 
 .table tbody th {
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.4;
   white-space: normal;
-  min-width: 10rem;
+  min-width: 12rem;
 }
 
 .app {
+  display: block;
   color: var(--dim);
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  white-space: normal !important;
-  min-width: 9rem;
+  font-weight: 400;
 }
 
 .speed {
@@ -170,7 +188,7 @@
 }
 
 .same {
-  margin-left: 0.5rem;
+  display: block;
   color: var(--accent);
   font-size: 0.8125rem;
 }
@@ -290,8 +308,25 @@
   color: var(--text);
 }
 
-/* Under 720px a row is a small card: hardware and its details button, the app, the result, then the numbers. */
-@media (max-width: 45rem) {
+/* The bar repeats the number beside it, so it goes first when the table runs out of room. */
+@media (max-width: 78rem) {
+  .bar {
+    display: none;
+  }
+
+  .speed > span:first-child {
+    min-width: 0;
+  }
+
+  .table th,
+  .table td {
+    padding-inline: 0.55rem;
+  }
+}
+
+/* Once the columns no longer fit, a row is a small card: the person and the details button, hardware and app, the result,
+   then the numbers. */
+@media (max-width: 65rem) {
   .tools {
     padding-inline: 0.125rem;
   }
@@ -322,7 +357,7 @@
   .add {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.35rem 1rem;
     padding: 0.9rem;
     border-bottom: 1px solid var(--rule);
@@ -339,13 +374,23 @@
     white-space: normal;
   }
 
-  .table tbody .hardware {
+  .table tbody .who {
     grid-column: 1 / -1;
     min-width: 0;
     padding-right: 2.75rem;
   }
 
-  .app,
+  .same {
+    display: inline;
+    margin-left: 0.5rem;
+  }
+
+  .table tbody .hardware {
+    grid-column: 1 / -1;
+    min-width: 0;
+    margin-top: 0.35rem;
+  }
+
   .result {
     grid-column: 1 / -1;
     min-width: 0;
@@ -387,6 +432,13 @@
   .addCell {
     grid-column: 1 / -1;
     text-align: left !important;
+  }
+}
+
+@media (max-width: 45rem) {
+  .row,
+  .add {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

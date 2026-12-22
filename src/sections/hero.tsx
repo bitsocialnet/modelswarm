@@ -2,13 +2,16 @@ import { useNavigate } from 'react-router-dom';
 import { isDesktop } from '../lib/desktop';
 import { useDeviceMemory } from '../components/run-setup/memory-controls';
 import { ModelSearch } from '../components/model-search/model-search';
-import { KeyAvatar } from '../components/key-avatar/key-avatar';
+import { Signer } from '../components/person/person';
 import { CheckIcon, ArrowRightIcon } from '../components/icons/icons';
 import { catalogueFilter, catalogueSearch } from '../data/catalogue';
 import { demoModel } from '../data/demo-model';
+import { personFor } from '../lib/people';
 import release from '../data/demo-release.json';
 import run from '../data/qwen-llama-run.json';
 import styles from './hero.module.css';
+
+const publisher = personFor(release.publisher);
 
 const quick = [
   { label: 'Under 1 GB', href: catalogueFilter({ size: 1_000_000_000 }) },
@@ -78,16 +81,19 @@ export function Hero() {
           ))}
         </nav>
         <aside className={styles.featured} aria-labelledby='featured-title'>
-          <div className={styles.publisher}>
-            <KeyAvatar value={release.publisher} size={42} />
-            <div>
-              <h2 id='featured-title'>
-                <a href={demoModel.page}>{demoModel.title}</a>
-              </h2>
-              <p>
-                <a href='#/profile'>ModelSwarm</a> · {demoModel.quantization} · {demoModel.size}
-              </p>
-            </div>
+          <Signer {...publisher} size={40}>
+            <span className='meta-verified'>
+              <CheckIcon size={13} />
+              Signed this copy
+            </span>
+          </Signer>
+          <div className={styles.release}>
+            <h2 id='featured-title'>
+              <a href={demoModel.page}>{demoModel.title}</a>
+            </h2>
+            <p>
+              Made by {demoModel.maker} · {demoModel.quantization} · {demoModel.size}
+            </p>
           </div>
           {run.sha256 === release.weights.sha256 && run.releaseCid === release.release_cid && (
             <div className={styles.proof}>

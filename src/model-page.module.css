@@ -3,7 +3,7 @@
   padding-bottom: clamp(4rem, 8vw, 7rem);
 }
 
-/* The title sits on the page with no box: breadcrumb, title, one-sentence lede, facts, then the actions. */
+/* The title sits on the page with no box: who signed it, title, maker, one-sentence lede, facts, then the actions. */
 .intro {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -12,16 +12,32 @@
   padding-top: 1.5rem;
 }
 
-.crumbs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  color: var(--faint);
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.5rem;
+  color: var(--dim);
   font-size: 0.875rem;
+  text-decoration: none;
 }
 
-.crumbs a {
+.back:hover {
+  color: var(--text);
+}
+
+.title {
+  margin-top: 0.4rem;
+}
+
+.title > p {
+  margin-top: 0.4rem;
   color: var(--dim);
+  font-size: 1.0625rem;
+}
+
+.title a {
+  color: var(--text);
 }
 
 .intro h1 {
@@ -57,7 +73,7 @@
   font-size: 0.8125rem;
 }
 
-/* The release page below its title: reports, try it, the conversation, then the reference row. */
+/* The release page below its title: the conversation, reports, try it, run it offline, then the reference row. */
 .flow {
   display: grid;
   gap: 4.5rem;
@@ -80,10 +96,6 @@
   font-size: clamp(1.6rem, 3vw, 2rem);
   font-weight: 700;
   line-height: 1.1;
-}
-
-.section[id='run'] h2 {
-  font-size: 1.75rem;
 }
 
 .block {
@@ -124,7 +136,7 @@
   font-size: 0.8125rem;
 }
 
-/* Files, publisher and sharing: plain reference columns under a rule, not blocks. */
+/* Files and sharing: plain reference columns under a rule, not blocks. */
 .more {
   display: flex;
   flex-wrap: wrap;
@@ -246,7 +258,7 @@
 }
 
 .identifiers dt {
-  color: var(--faint);
+  color: var(--dim);
   font-size: 0.75rem;
 }
 
@@ -295,6 +307,28 @@
   .command {
     flex-direction: column;
   }
+}
+
+/* Beside the conversation: whose signature this is and what it does not say. */
+.who {
+  display: grid;
+  gap: 0.875rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.who h2 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.who > p {
+  color: var(--dim);
+}
+
+.who > p a {
+  color: var(--text);
 }
 
 .publisherLinks {

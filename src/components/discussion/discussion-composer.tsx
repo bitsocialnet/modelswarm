@@ -11,7 +11,6 @@ type ComposerProps = {
   /** The report form sits under the run reports table; replies sit in the conversation. */
   scope: 'report' | 'reply';
   mode: ComposerMode;
-  onModeChange: (value: ComposerMode) => void;
   canPost: boolean;
   sharedGateway: boolean;
   saved: RunReportInput | null;
@@ -20,7 +19,9 @@ type ComposerProps = {
   identity: string | null;
   privateKey: string;
   text: string;
-  question?: { citation: string; confirmed: boolean; online: boolean; checkPeers: boolean };
+  question?: { citation: string; confirmed: boolean };
+  /** Whether “Check live replies” is the way to connect, rather than a node in discussion settings. */
+  checkPeers: boolean;
   phase: DiscussionPhase;
   challenge: DiscussionChallengeForm | null;
   replyInput: RefObject<HTMLTextAreaElement | null>;
@@ -45,12 +46,12 @@ export function DiscussionComposer({
   privateKey,
   text,
   question,
+  checkPeers,
   phase,
   challenge,
   replyInput,
   challengeInput,
   mode,
-  onModeChange,
   canPost,
   sharedGateway,
   saved,
@@ -76,13 +77,6 @@ export function DiscussionComposer({
   if (scope === 'report' && !active) return null;
   return (
     <div className={styles.composer}>
-      {scope === 'reply' && (canPost || question) && (
-        <div className={styles.actions}>
-          <button type='button' className='button' aria-expanded={mode === 'reply'} onClick={() => onModeChange(mode === 'reply' ? null : 'reply')} disabled={busy}>
-            {question ? 'Close question' : mode === 'reply' ? 'Close reply' : 'Reply'}
-          </button>
-        </div>
-      )}
       {active && canPost && (
         <p>
           Posts are public.{' '}
@@ -97,7 +91,7 @@ export function DiscussionComposer({
           )}
         </p>
       )}
-      {mode === 'reply' && (canPost || question) && (
+      {mode === 'reply' && (
         <form className={styles.replyForm} method='post' onSubmit={(event) => void onPublish(event)} aria-label='Reply to this release'>
           <div className={styles.field}>
             {question && (
@@ -121,13 +115,12 @@ export function DiscussionComposer({
             />
             <p id='discussion-reply-help'>
               Up to 4,096 UTF-8 bytes{question ? ' including the author and report reference' : ''}.
-              {question &&
-                !sharedGateway &&
-                (!question.online
-                  ? question.checkPeers
-                    ? ' “Check live replies” verifies the report before posting. Peers can see your IP address.'
-                    : ' Connect in discussion settings to verify the report before posting.'
-                  : !question.confirmed && ' This report is missing from the live discussion. Refresh to check again.')}
+              {!sharedGateway &&
+                (!canPost
+                  ? checkPeers
+                    ? ' Press “Check live replies” before you publish. It connects to peers, who can see your IP address.'
+                    : ' Connect in discussion settings before you publish.'
+                  : question && !question.confirmed && ' This report is missing from the live discussion. Refresh to check again.')}
             </p>
           </div>
           <button className='button button-create' type='submit' disabled={busy || !canPost || identity === null || question?.confirmed === false}>

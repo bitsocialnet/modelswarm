@@ -16,6 +16,7 @@ export const demoModel = {
   size: `${Math.round(release.weights.size / 1_000_000)} MB`,
   license: 'Apache-2.0',
   publisher: 'ModelSwarm demo publisher',
+  maker: 'Qwen',
   page: '#/release',
   torrent: `./demo/${release.weights.path}.torrent`,
   https: `${upstreamFiles}/${release.weights.path}`,

@@ -1,8 +1,8 @@
 # Bitsocial discussion and run reports
 
-Open **Run reports** on the signed Qwen release at `#/release#run-reports`. The [bundled discussion](../../src/data/qwen-thread.json) gives every mirror an initial copy. The app waits for you to choose **Check live replies** before requesting updates. Public peers can see your IP address when you connect. Anyone serving the same release and hub crosspost can show the same conversation.
+Open the signed Qwen release at `#/release`. **Conversation** shows every signed reply with its author, and **Run reports** compares the ones that name this file. The [bundled discussion](../../src/data/qwen-thread.json) gives every mirror an initial copy. The app waits for you to choose **Check live replies** before requesting updates. Public peers can see your IP address when you connect. Anyone serving the same release and hub crosspost can show the same conversation.
 
-Open a saved or signed report’s details and choose **Ask author**. Type a question offline, then check live replies. ModelSwarm allows publication only when the live discussion contains the same report CID and author for that file. **Publish question** signs a public reply to the release with the author’s address and the report CID. The author may see it when reading the thread. There is no private messaging or notification service. Each question draft stays in memory until you leave the file.
+Choose **Write a reply** to post to the thread, or **Ask author** on a signed report. Type offline, then check live replies. ModelSwarm allows publication only when the live discussion contains the same report CID and author for that file. **Publish question** signs a public reply to the release with the author’s address and the report CID. The author may see it when reading the thread. There is no private messaging or notification service. Each question draft stays in memory until you leave the file.
 
 ### Curated GGUFs
 

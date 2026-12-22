@@ -9,9 +9,11 @@ import { BrowserRun } from './components/browser-run/browser-run';
 import { RunSetup } from './components/run-setup/run-setup';
 import pinned from './data/openface.json';
 import { DesktopRun } from './components/desktop/desktop-run';
-import { CheckIcon, FileIcon, KeyIcon, DownloadIcon } from './components/icons/icons';
+import { ArrowLeftIcon, CheckIcon, FileIcon, DownloadIcon } from './components/icons/icons';
 import { demoEntry, formatBytes } from './data/catalogue';
 import { ReleaseDiscussion } from './components/discussion/discussion';
+import { Signer } from './components/person/person';
+import { personFor } from './lib/people';
 import release from './data/demo-release.json';
 import run from './data/qwen-llama-run.json';
 import { Bones } from './components/bones/bones';
@@ -51,6 +53,7 @@ function CommandBlock({ command, label, copyLabel }: { command: string; label: s
   );
 }
 
+const publisher = personFor(release.publisher);
 const hasMeasuredRun = release.release_cid === run.releaseCid && release.weights.sha256 === run.sha256;
 
 export default function Release() {
@@ -61,18 +64,24 @@ export default function Release() {
       <main className={`wrap ${styles.main}`} id='main'>
         <Bones name='release-head' bones={releaseHead} loading={false} label='Opening the release…'>
           <header className={styles.intro}>
-            <p className={styles.crumbs}>
-              <a href='#/models'>Models</a>
-              <span aria-hidden='true'>/</span>
-              <a href='#/profile'>{demoModel.publisher}</a>
-            </p>
-            <h1>{demoModel.title}</h1>
+            <a className={styles.back} href='#/models'>
+              <ArrowLeftIcon size={14} />
+              Models
+            </a>
+            <Signer {...publisher}>
+              <span className='meta-verified'>
+                <CheckIcon size={13} />
+                Signed this copy
+              </span>
+            </Signer>
+            <div className={styles.title}>
+              <h1>{demoModel.title}</h1>
+              <p>
+                Made by <a href={demoModel.modelCard}>{demoModel.maker}</a>
+              </p>
+            </div>
             <p className={styles.description}>{demoModel.description}</p>
             <ul className='meta' aria-label='Details'>
-              <li className='meta-verified'>
-                <CheckIcon size={13} />
-                Signed release
-              </li>
               <li>
                 {demoModel.format} · {demoModel.quantization}
               </li>
@@ -111,44 +120,89 @@ export default function Release() {
             publisher={release.publisher}
             releaseCid={release.release_cid}
             reportFile={reportFile}
-            between={
-              !desktop && (
-                <section className={styles.section} id='try' aria-labelledby='try-title'>
-                  <div className={styles.heading}>
-                    <h2 id='try-title'>
-                      <SectionLink target='try'>Try it in your browser</SectionLink>
-                    </h2>
-                    <p>Ask Qwen a short question. It runs in this tab and checks the file before it answers.</p>
+            aside={
+              <section id='publisher' className={styles.who} aria-labelledby='publisher-title'>
+                <h2 id='publisher-title'>
+                  <SectionLink target='publisher'>Who signed this copy?</SectionLink>
+                </h2>
+                <p>
+                  <a href='#/profile'>{demoModel.publisher}</a> signed these exact files. {demoModel.maker} made the model and has not signed this copy.
+                </p>
+                <dl className={styles.identifiers}>
+                  <div>
+                    <dt>Signing key</dt>
+                    <dd>
+                      <code>{release.publisher}</code>
+                    </dd>
                   </div>
-                  <div className={styles.block}>
-                    <BrowserRun />
-                  </div>
-                </section>
-              )
-            }
-            beside={
-              !desktop && (
-                <section className={styles.section} id='run' aria-labelledby='run-title'>
-                  <h2 id='run-title'>
-                    <SectionLink target='run'>Run it offline</SectionLink>
-                  </h2>
-                  <p>
-                    Open the downloaded GGUF in a local app such as LM Studio. If you use <a href='https://github.com/ggml-org/llama.cpp'>llama.cpp</a>, open a terminal
-                    in the download folder and run this command.
-                  </p>
-                  <RunSetup curated repo={demo.name} revision={demo.revision} file={gguf} files={[gguf]} page='#/release'>
-                    {() => null}
-                  </RunSetup>
-                  <CommandBlock command={run.command} label='llama.cpp command' copyLabel='Copy' />
-                  {hasMeasuredRun && (
-                    <p className={styles.note}>
-                      Tested on {run.date} with llama.cpp {run.build} and the network blocked.
-                    </p>
+                </dl>
+                <p>
+                  <a href={demoModel.modelCard}>Original {demoModel.maker} files</a>
+                </p>
+                <details className={styles.verification}>
+                  <summary>Check the file</summary>
+                  <dl className={styles.identifiers}>
+                    <div>
+                      <dt>Release CID</dt>
+                      <dd>
+                        <code>{release.release_cid}</code>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>BitTorrent v2 infohash</dt>
+                      <dd>
+                        <code>{release.weights.infohash_v2}</code>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>GGUF SHA-256</dt>
+                      <dd>
+                        <code>{release.weights.sha256}</code>
+                      </dd>
+                    </div>
+                  </dl>
+                  {!desktop && (
+                    <a href='./demo/qwen-signed-manifest.json' download>
+                      File manifest
+                    </a>
                   )}
-                </section>
-              )
+                </details>
+              </section>
             }
           />
+          {!desktop && (
+            <>
+              <section className={styles.section} id='try' aria-labelledby='try-title'>
+                <div className={styles.heading}>
+                  <h2 id='try-title'>
+                    <SectionLink target='try'>Try it in your browser</SectionLink>
+                  </h2>
+                  <p>Ask Qwen a short question. It runs in this tab and checks the file before it answers.</p>
+                </div>
+                <div className={styles.block}>
+                  <BrowserRun />
+                </div>
+              </section>
+              <section className={styles.section} id='run' aria-labelledby='run-title'>
+                <h2 id='run-title'>
+                  <SectionLink target='run'>Run it offline</SectionLink>
+                </h2>
+                <p>
+                  Open the downloaded GGUF in a local app such as LM Studio. If you use <a href='https://github.com/ggml-org/llama.cpp'>llama.cpp</a>, open a terminal in
+                  the download folder and run this command.
+                </p>
+                <RunSetup curated repo={demo.name} revision={demo.revision} file={gguf} files={[gguf]} page='#/release'>
+                  {() => null}
+                </RunSetup>
+                <CommandBlock command={run.command} label='llama.cpp command' copyLabel='Copy' />
+                {hasMeasuredRun && (
+                  <p className={styles.note}>
+                    Tested on {run.date} with llama.cpp {run.build} and the network blocked.
+                  </p>
+                )}
+              </section>
+            </>
+          )}
           <div className={styles.more}>
             <section aria-labelledby='files'>
               <h2 id='files' className='label'>
@@ -166,51 +220,6 @@ export default function Release() {
                 ))}
               </ul>
               {!desktop && <ModelSources model={demoEntry} />}
-            </section>
-            <section id='publisher' aria-labelledby='publisher-title'>
-              <h2 id='publisher-title' className='label'>
-                <SectionLink target='publisher'>Published by</SectionLink>
-              </h2>
-              <a className='link-arrow' href='#/profile'>
-                <KeyIcon size={13} /> {demoModel.publisher}
-              </a>
-              <p>
-                The ModelSwarm project signed a copy of the original Qwen files. <a href={demoModel.modelCard}>View the source</a>
-              </p>
-              <details className={styles.verification}>
-                <summary>Check file and publisher</summary>
-                <dl className={styles.identifiers}>
-                  <div>
-                    <dt>Signing key</dt>
-                    <dd>
-                      <code>{release.publisher}</code>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Release CID</dt>
-                    <dd>
-                      <code>{release.release_cid}</code>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>BitTorrent v2 infohash</dt>
-                    <dd>
-                      <code>{release.weights.infohash_v2}</code>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>GGUF SHA-256</dt>
-                    <dd>
-                      <code>{release.weights.sha256}</code>
-                    </dd>
-                  </div>
-                </dl>
-                {!desktop && (
-                  <a href='./demo/qwen-signed-manifest.json' download>
-                    File manifest
-                  </a>
-                )}
-              </details>
             </section>
             <section id='sharing' aria-labelledby='sharing-title'>
               <h2 id='sharing-title' className='label'>

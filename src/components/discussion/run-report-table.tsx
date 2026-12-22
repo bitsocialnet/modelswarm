@@ -3,6 +3,10 @@ import { ReportExchange } from './report-exchange';
 import type { ReportReference } from '../../lib/discussion-links';
 import { useDesktopBusy } from '../../lib/desktop';
 import { settingsPage } from '../../lib/model-fit';
+import { personFor, type Person } from '../../lib/people';
+import { KeyAvatar } from '../key-avatar/key-avatar';
+import { PersonName } from '../person/person';
+import { memory, number, passed, rate } from './report-format';
 import { verdictLabels, describeProfile, matchesRunReport, type RunReportFile, type RunReportInput } from '../../lib/run-report';
 import styles from './run-report-table.module.css';
 
@@ -38,16 +42,14 @@ const filters = [
 ] as const;
 type Filter = (typeof filters)[number]['value'];
 
-const number = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
 const shortKey = (value: string) => `${value.slice(0, 12)}…${value.slice(-6)}`;
 
-function memory(gib: number | undefined) {
-  if (gib === undefined) return '—';
-  return gib < 1 ? `${number.format(Math.round(gib * 1024))} MiB` : `${number.format(gib)} GiB`;
-}
-
-function rate(value: number | undefined) {
-  return value === undefined ? '—' : `${number.format(value)} tok/s`;
+// Who ran it. Only a signed reply has a key; everything else gets the empty mark and says why.
+function reporter({ origin, author, source }: ReportRow): Person & { note?: string } {
+  if (author) return personFor(author, origin === 'project');
+  if (origin === 'external') return { name: source.split(' · ')[0], note: 'External benchmark' };
+  if (origin === 'private') return { name: 'You', note: 'Private run' };
+  return { name: origin === 'project' ? 'ModelSwarm test' : 'Imported file', note: 'Not signed' };
 }
 
 export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpanded, addDisabled, onAdd, onAsk, children }: TableProps) {
@@ -68,7 +70,6 @@ export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpa
     ({ report }) =>
       matchesRunReport(report, query, maxPeak) && (!context || report.context_tokens === Number(context)) && (!sample || report.profile?.workload === sample),
   );
-  const passed = (report: RunReportInput) => report.verdict === 'works' && report.profile?.sample_match !== false;
   // Fastest first; reports without a speed go last in their original order.
   const sorted = matching.sort((a, b) => (b.report.generation_tokens_per_second ?? -1) - (a.report.generation_tokens_per_second ?? -1));
   const shown = sorted.filter(({ report }) => filter === 'all' || (filter === 'works' ? passed(report) : !passed(report)));
@@ -146,10 +147,10 @@ export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpa
             <thead>
               <tr>
                 <th scope='col' className='label'>
-                  Hardware
+                  Who
                 </th>
                 <th scope='col' className='label'>
-                  App
+                  Hardware and app
                 </th>
                 <th scope='col' className='label'>
                   Speed
@@ -172,7 +173,9 @@ export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpa
               </tr>
             </thead>
             <tbody>
-              {shown.map(({ key, report, origin, source, sourceUrl, author, cid, date }) => {
+              {shown.map((row) => {
+                const { key, report, origin, source, sourceUrl, author, cid, date } = row;
+                const { note, ...person } = reporter(row);
                 const expanded = open.has(key);
                 const profile = report.profile;
                 const setup =
@@ -183,21 +186,19 @@ export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpa
                 const detailsId = `report-details-${key}`;
                 return [
                   <tr key={key} className={styles.row} data-open={expanded || undefined}>
+                    <td className={styles.who}>
+                      <span>
+                        <KeyAvatar value={person.publicKey} size={32} />
+                        <span>
+                          <PersonName {...person} />
+                          {note && <small className={styles.origin}>{note}</small>}
+                        </span>
+                      </span>
+                    </td>
                     <th scope='row' className={styles.hardware}>
                       {report.hardware}
-                      {origin && (
-                        <small className={styles.origin}>
-                          {origin === 'project'
-                            ? 'ModelSwarm test'
-                            : origin === 'external'
-                              ? 'External benchmark'
-                              : origin === 'imported'
-                                ? 'Imported · unsigned'
-                                : 'Your private run'}
-                        </small>
-                      )}
+                      <span className={styles.app}>{report.runtime}</span>
                     </th>
-                    <td className={styles.app}>{report.runtime}</td>
                     <td className={styles.metric} data-label='Speed'>
                       <span className={styles.speed}>
                         <span>{rate(speed)}</span>
@@ -335,8 +336,8 @@ export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpa
                 </tr>
               )}
               <tr className={styles.add}>
-                <td className={styles.placeholder}>Your machine</td>
-                <td className={styles.placeholder}>Your app</td>
+                <td className={styles.placeholder}>You</td>
+                <td className={styles.placeholder}>Your machine and app</td>
                 <td colSpan={5} className={styles.invite}>
                   {rows.some(({ origin }) => origin === 'private')
                     ? 'Your saved run is private. Sharing the link only shows public results.'

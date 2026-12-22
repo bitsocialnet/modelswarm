@@ -35,6 +35,12 @@ export const ChevronDownIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const ArrowLeftIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d='M13.5 8h-11M6.5 4l-4 4 4 4' />
+  </Icon>
+);
+
 export const ArrowRightIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d='M2.5 8h11M9.5 4l4 4-4 4' />
