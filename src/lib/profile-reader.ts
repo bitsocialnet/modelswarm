@@ -4,9 +4,9 @@ import { canReadHubs, useHubs } from './hub-reader';
 import { socialState, useSocialState, watchSocialState } from './social-store';
 
 export type LoadedProfile = { phase: 'loading' | 'found' | 'missing'; posts: ProfilePost[] };
-let profiles: Record<string, LoadedProfile> = {};
+let profiles: Record<string, LoadedProfile | undefined> = {};
 const listeners = new Set<() => void>();
-function change(key: string, profile: LoadedProfile) {
+function change(key: string, profile: LoadedProfile | undefined) {
   profiles = { ...profiles, [key]: profile };
   for (const listener of listeners) listener();
 }
@@ -29,22 +29,26 @@ async function load(key: string) {
   } catch {
     // Most keys have no profile, and nothing says so. The posts from hubs stay.
   }
-  change(key, posts ? { phase: 'found', posts } : { phase: 'missing', posts: [] });
+  // A check that was stopped found nothing out.
+  change(key, posts ? { phase: 'found', posts } : signal.aborted ? undefined : { phase: 'missing', posts: [] });
 }
 // Turning live posts off ends every check that is running. A later one, by hand, starts afresh.
+let on = socialState().live;
 watchSocialState(() => {
-  if (socialState().live) return;
+  const was = on;
+  on = socialState().live;
+  if (on || !was) return;
   reading.abort();
   reading = new AbortController();
 });
 
-/** The posts in a person's own profile. It is read when their page opens, or when the reader checks for new posts. */
+/** The posts in a person's own profile. It is read when their page opens or, with live posts off, when the reader checks by hand. */
 export function useProfile(key: string): LoadedProfile | undefined {
   const { live } = useSocialState();
-  const { checkedAt } = useHubs();
+  const { phase } = useHubs();
   const profile = useSyncExternalStore(subscribe, () => profiles[key]);
   useEffect(() => {
-    if (canReadHubs && (live || checkedAt)) void load(key);
-  }, [key, live, checkedAt]);
+    if (canReadHubs && (live || phase === 'checking')) void load(key);
+  }, [key, live, phase]);
   return profile;
 }
