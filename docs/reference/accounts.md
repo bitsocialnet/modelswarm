@@ -1,0 +1,49 @@
+# Accounts and hosted profiles
+
+modelswarm.org has no accounts yet. The code is in this repository and switched off: a build has accounts only when it names an account service. Without one, no account code ships and a first post creates a key in the browser.
+
+An account is an email and password for a Bitsocial key, as specified in [BSIP-26](https://bsips.bitsocial.net/bsip-26). The browser derives everything from the password. The service stores the email and the encrypted key, and receives neither the password nor the open key. Nobody can reset a forgotten password, so sign-up offers a copy of the key. The profile is a [BSIP-14](https://bsips.bitsocial.net/bsip-14) community at the person's own key.
+
+## Build with accounts
+
+Set the service's host when you build or start the site:
+
+```bash
+VITE_ACCOUNT_SERVICE=accounts.example corepack yarn build
+```
+
+The site reads `https://accounts.example/.well-known/bitsocial-account` to find the service's API and node. `localhost` and `127.0.0.1` work over HTTP for development. `VITE_DISCUSSION_OFFLINE=1` leaves accounts out.
+
+The build widens the security policy in the page itself:
+
+| Directive | Added | Why |
+|---|---|---|
+| `connect-src` | `https:` | A person can choose another service, so the address is not known in advance |
+| `script-src`, `frame-src` | `https://challenges.cloudflare.com` | Turnstile, when the service asks for it. It loads only during sign-up |
+
+A host that sends its own policy header, as [vercel.json](../../vercel.json) does, needs the same additions. Browsers apply both policies. To allow only the bundled service, name its host instead of `https:`. The desktop app has its own policy in `desktop/main.ts` and no accounts.
+
+## What asks for an account
+
+Publishing a post, reply, run report or vote does. The draft stays in place and is published after sign-up or log-in. Browsing, downloading, running a model, comparing results and saving a run never ask.
+
+Someone can also post without an account:
+
+- with their own key, imported in the sign-up dialog, in the discussion or from a backup under **You**
+- through their own node, set in a model's discussion settings
+
+Sign-up uses the key already in the browser, or makes one if there is none. A log-in that would change the key asks first and keeps the old key under **You**. Sessions, the profile's state and earlier keys stay in this browser. A gateway path that shares its storage with other sites has no accounts.
+
+## Profiles
+
+Sign-up creates the profile on the service's node. The browser signs its first record, so the node never gets the key. A log-in only looks for a profile and never creates one. **Set up my profile** under **You** does that later.
+
+After sign-up, log-in and each post, the browser copies the person's signed posts to the profile as crossposts ([BSIP-12](https://bsips.bitsocial.net/bsip-12)). It reads each post again from its hub and copies it only when the signature is valid, the key is the person's own and the hub does not use pseudonymity. If the hub's settings cannot be read, nothing is copied. A profile hosted elsewhere gets the copies too.
+
+`#/profile` reads the community at that key and adds the posts from followed hubs. It shows only the hub posts when there is no profile. A copy cannot show that its hub still lists the post, so the page says so until the hub confirms it.
+
+## Limits
+
+- Changing a password, turning on a second step and deleting an account happen in the service's own settings, linked under **You**.
+- A post in a hub the person does not follow is copied only while the tab that published it stays open.
+- Turnstile accepts the addresses its owner lists. A mirror can usually log in but not sign up.
