@@ -10,7 +10,6 @@ import shutil
 import signal
 import subprocess
 import sys
-import threading
 import time
 
 ROOT = Path(__file__).resolve().parent
@@ -66,6 +65,24 @@ def terminate(*_):
     raise SystemExit(130)
 
 
+class Cancellation:
+    # SIGTERM can interrupt Event.wait() or Event.set() while its lock is held.
+    # The worker only needs a one-way flag and short, bounded polling waits.
+    def __init__(self):
+        self._cancelled = False
+
+    def set(self):
+        self._cancelled = True
+
+    def is_set(self):
+        return self._cancelled
+
+    def wait(self, timeout):
+        if not self._cancelled:
+            time.sleep(timeout)
+        return self._cancelled
+
+
 def ensure_active(cancel):
     if cancel.is_set() or os.getppid() == 1:
         raise InterruptedDownload("Transfer cancelled")
@@ -82,7 +99,7 @@ def download(entry, folder, peers, cancel):
     # first, then retry once without changing the user's discovery choice.
     for attempt in range(2):
         ensure_active(cancel)
-        stop = threading.Event()
+        stop = Cancellation()
         try:
             return _transfer(entry, folder, peers, cancel, stop)
         except InterruptedDownload:
@@ -194,7 +211,7 @@ def main():
         raise ValueError("Expected an explicit request for the selected GGUF")
     if selected == "demo" and command == "download":
         raise ValueError("Use pull for Qwen")
-    cancel = threading.Event()
+    cancel = Cancellation()
     signal.signal(signal.SIGTERM, terminate)
     request = json.loads(sys.stdin.read(131072)) if flags == ["--request"] else {}
     target = request.get("target")
