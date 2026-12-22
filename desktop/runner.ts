@@ -22,7 +22,7 @@ type Update =
   | { event: 'matches'; matches: CacheMatch[] };
 
 export class Runner {
-  private state: DesktopState = { id: '', phase: 'checking', completed: 0, total: 0, seed: 'off', uploaded: 0 };
+  private state: DesktopState = { attempt: 0, id: '', phase: 'checking', completed: 0, total: 0, seed: 'off', uploaded: 0 };
   private file?: string;
   private completedRuns = 0;
   private closing?: Promise<void>;
@@ -138,14 +138,17 @@ export class Runner {
         if (this.task || request.id !== this.state.id || !['idle', 'paused', 'ready'].includes(this.state.phase)) return;
         if (request.id !== 'demo' && this.state.phase !== 'ready' && !request.download) return;
         if (request.peers && this.state.target && !request.expectedRoot) return;
+        // A peer conflict is a reply to this request too, even without a worker.
+        const attempt = this.state.attempt + 1;
         const local = this.state.phase === 'ready';
         if (!local && request.peers && (this.seeder || (this.cacheWorker && this.state.sharing?.selection))) {
-          this.change({ error: 'Stop sharing on the Models page or uncheck BitTorrent to use HTTPS.' });
+          this.change({ attempt, error: 'Stop sharing on the Models page or uncheck BitTorrent to use HTTPS.' });
           return;
         }
         this.peerTransfer = !local && request.peers;
         // Only the worker may acknowledge that the file was reverified for this run.
         this.change({
+          attempt,
           phase: local ? 'checking' : 'downloading',
           error: undefined,
           result: undefined,

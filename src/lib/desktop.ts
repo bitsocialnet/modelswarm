@@ -1,8 +1,9 @@
-import type { HubSnapshot } from './hub';
-import type { VerifiedBundle } from './verify-bundle';
+import { finishRun, isBusyPhase, startRun, type Activity, type RunOrigin } from './desktop-activity';
 import { sameTarget } from '../../desktop/target.mts';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { DesktopState, ModelSwarmDesktop, HubTarget } from '../../desktop/api';
+
+export { isBusyPhase, type RunOrigin };
 
 declare global {
   interface Window {
@@ -14,36 +15,14 @@ export function isDesktop() {
   return typeof window !== 'undefined' && window.modelSwarmDesktop !== undefined;
 }
 
-let state: DesktopState = { id: '', phase: 'checking', completed: 0, total: 0, seed: 'off', uploaded: 0 };
+let state: DesktopState = { attempt: 0, id: '', phase: 'checking', completed: 0, total: 0, seed: 'off', uploaded: 0 };
 const snapshot = () => state;
-export type RunOrigin = {
-  id: string;
-  target?: HubTarget;
-  page: string;
-  link: string;
-  path: string;
-  hub?: { snapshot: HubSnapshot; bundle?: VerifiedBundle };
-};
-type Activity = RunOrigin & {
-  hidden?: boolean;
-  previous: number;
-  finished?: Pick<DesktopState, 'phase' | 'result' | 'error' | 'source' | 'piecesRoot'>;
-};
-
 let activity: Activity | undefined;
 
 // Keep one return link and receipt in this window. Never put private prompts,
 // answers, Hub listings or release contents in history or browser storage.
 export function followRun(origin: RunOrigin) {
-  activity = { ...origin, previous: state.result?.run ?? 0 };
-}
-
-function finishRun(current: Activity | undefined, next: DesktopState): Activity | undefined {
-  if (!current || current.finished || current.id !== next.id || !sameTarget(current.target, next.target) || isBusyPhase(next.phase)) return current;
-  const { phase, result, source, error, piecesRoot } = next;
-  // A subscription can replay the previous answer before the worker starts.
-  if (!error && phase !== 'paused' && (!result || result.run <= current.previous)) return current;
-  return { ...current, finished: { phase, result: result && result.run > current.previous ? result : undefined, source, error, piecesRoot } };
+  activity = startRun(origin, state);
 }
 
 const listeners = new Set<() => void>();
@@ -78,10 +57,6 @@ export function useDesktopActivity() {
 
 export function useDesktopSnapshot() {
   return useSyncExternalStore(subscribe, snapshot);
-}
-
-export function isBusyPhase(phase: DesktopState['phase']) {
-  return phase === 'checking' || phase === 'downloading' || phase === 'pausing' || phase === 'running';
 }
 
 // The launcher starts in 'checking' without a selected file. Browsing

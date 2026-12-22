@@ -47,6 +47,7 @@ export type CacheSharing = {
 };
 
 export type DesktopState = {
+  attempt: number;
   target?: HubTarget;
   sharing?: CacheSharing;
   id: string;
