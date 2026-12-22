@@ -109,17 +109,13 @@
 }
 
 .submit {
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  min-height: 3rem;
-  padding: 0 1.6rem;
-  font-size: 0.9375rem;
+  line-height: inherit;
 }
 
 .submit svg {
   display: none;
 }
+
 @media (max-width: 40rem) {
   .search[data-size='large'] input {
     font-size: 1rem;
@@ -129,10 +125,11 @@
     display: none;
   }
 
-  .submit {
+  .search .submit {
     padding: 0 1rem;
   }
 }
+
 @media (max-width: 26rem) {
   .search[data-size='large'] .icon {
     display: none;
@@ -142,8 +139,9 @@
     min-width: 0;
   }
 }
+
 @media (max-width: 23rem) {
-  .submit {
+  .search .submit {
     padding: 0;
     min-width: 3rem;
   }
