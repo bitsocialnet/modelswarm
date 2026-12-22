@@ -1,0 +1,253 @@
+/* Hubs, You and Share a run: a title, then plain columns. */
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding-top: 2rem;
+  padding-bottom: clamp(3rem, 6vw, 5rem);
+}
+
+.head {
+  display: grid;
+  justify-items: start;
+  gap: 0.875rem;
+}
+
+.head h1 {
+  font-size: clamp(2rem, 5cqi, 3rem);
+  font-weight: 700;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.head > p {
+  max-width: 60ch;
+  color: var(--dim);
+  text-wrap: pretty;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.5rem;
+  color: var(--dim);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--rule);
+  list-style: none;
+}
+
+.list > li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding-block: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.list > li > div {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.list > li > :global(.button) {
+  flex: none;
+}
+
+.list h2,
+.list h3 {
+  font-size: 1.1875rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.list h2 a {
+  text-decoration: none;
+}
+
+.list h2 a:hover {
+  text-decoration: underline;
+}
+
+.list p,
+.empty {
+  max-width: var(--measure);
+  color: var(--dim);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
+  gap: 3rem;
+  align-items: start;
+  margin-top: 1rem;
+}
+
+.layout > section {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.layout > section > h2,
+.section > h2,
+.add > h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.side {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.side h2 {
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+.side * + h2 {
+  margin-top: 1rem;
+}
+
+.side p {
+  color: var(--dim);
+}
+
+.side p a {
+  color: var(--text);
+}
+
+.side code,
+.section code {
+  overflow-wrap: anywhere;
+}
+
+.add,
+.section {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  max-width: 44rem;
+  margin-top: 1.5rem;
+}
+
+.add > p,
+.section > p {
+  max-width: var(--measure);
+  color: var(--dim);
+}
+
+.section > ul {
+  justify-self: stretch;
+}
+
+.add > p a,
+.section > p a {
+  color: var(--text);
+}
+
+.add form {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.add form > div {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.add form p {
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+
+.add label,
+.field {
+  font-size: 0.8125rem;
+}
+
+.add input,
+.field :is(input, select) {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.875rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.check input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.2rem 0 0;
+  accent-color: var(--text);
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+@container page (max-width: 60rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container page (max-width: 40rem) {
+  .main {
+    padding-top: 1.25rem;
+  }
+
+  .add form > div {
+    flex-wrap: wrap;
+  }
+
+  .add input {
+    flex-basis: 100%;
+  }
+}
