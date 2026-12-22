@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { accountProblem, bringKey, logIn, signUp, verifySignUp, type Login } from '../../lib/account-session';
 import { accountState, updateAccountState } from '../../lib/account-store';
 import type { AccountDialogProps } from '../../lib/accounts';
@@ -158,7 +158,7 @@ export function AccountDialog({ start, waiting, onReady, onClose }: AccountDialo
   const passwordField = (autoComplete: 'new-password' | 'current-password', help?: string) => (
     <PasswordField label='Password' value={password} onChange={setPassword} autoComplete={autoComplete} minLength={8} help={help} disabled={busy} />
   );
-  const codeField = (label: string) => (
+  const codeField = (label: string, inputMode?: 'numeric') => (
     <Field label={label}>
       {(id) => (
         <input
@@ -166,7 +166,7 @@ export function AccountDialog({ start, waiting, onReady, onClose }: AccountDialo
           name='code'
           value={code}
           onChange={(event) => setCode(event.target.value)}
-          inputMode='numeric'
+          inputMode={inputMode}
           autoComplete='one-time-code'
           required
           disabled={busy}
@@ -258,7 +258,7 @@ export function AccountDialog({ start, waiting, onReady, onClose }: AccountDialo
             })
           }
         >
-          {codeField('Code from the email')}
+          {codeField('Code from the email', 'numeric')}
           {passwordField('current-password')}
           {submit('Finish', 'Checking…')}
         </form>
@@ -301,11 +301,13 @@ export function AccountDialog({ start, waiting, onReady, onClose }: AccountDialo
             </div>
           </dl>
           <p>If you go on, you post with your account’s key. The other one is kept under You, where you can save it or delete it.</p>
-          <form className={styles.buttons} onSubmit={(event) => void run(event, () => loggedIn(login))}>
-            {submit('Use my account’s key', 'Switching…')}
-            <button type='button' className='button button-quiet' disabled={busy} onClick={close}>
-              Keep the key here
-            </button>
+          <form onSubmit={(event) => void run(event, () => loggedIn(login))}>
+            <div className={styles.buttons}>
+              {submit('Use my account’s key', 'Switching…')}
+              <button type='button' className='button button-quiet' disabled={busy} onClick={close}>
+                Keep the key here
+              </button>
+            </div>
           </form>
         </>
       ),
@@ -407,7 +409,8 @@ export function AccountDialog({ start, waiting, onReady, onClose }: AccountDialo
           <CrossIcon size={20} />
         </button>
       </div>
-      {views[view]()}
+      {/* Keyed, so one step's fields and their errors never carry over to the next. */}
+      <Fragment key={view}>{views[view]()}</Fragment>
       <p className={styles.problem} role='alert'>
         {problem}
       </p>
