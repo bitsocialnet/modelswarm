@@ -84,8 +84,9 @@ The design is in [how-it-could-work.md](how-it-could-work.md#sponsor-links-and-t
 
 Decided on 2026-12-07 and revised on 2026-12-11: the website is a static app that anyone can host, as 5chan and Seedit are, and modelswarm.org is one copy. It reads live data from the hubs directly, with pkc-js in the browser or through an RPC provider the reader picks, uses indexers only for full-text search, and falls back to a snapshot bundled at build time. See [Search and Discovery](how-it-could-work.md#search-and-discovery). Snapshots alone go stale and cannot carry discussion, run reports or posting. Fetching everything from indexers would make every copy depend on someone's server.
 
-- The public Qwen thread starts with saved results and uses direct peers on request, then a read-only gateway if necessary. A compatible RPC is optional. Which approach works best for larger hub lists?
-- Which hubs does a copy follow by default, and where does a reader change them?
+- Decided on 2026-12-22: a copy follows the ModelSwarm hub by default. A reader changes the list, up to eight hubs, on the Hubs page. The app shows saved posts first, then reads the followed hubs from peers, or from a read-only gateway if peers do not answer. This happens on opening unless the reader turns it off. A compatible RPC stays optional for the release thread. Which approach works best for longer hub lists?
+- The ModelSwarm hub is announced only on the public IPFS router, while most Bitsocial communities use the Bitsocial routers. So other Bitsocial clients cannot open the hub yet. Should its host announce to both?
+- The hub accepts replies from new readers but not votes. Which rate limit would let upvotes in without inviting abuse?
 - Without an indexer, search means filtering the followed hubs' listings on the reader's machine. How large can a hub get before that is too slow? When a copy does use indexers, an indexer sees what readers search for.
 - How old may the bundled snapshot get before the page says it is showing old data?
 - The intended ENS name is `modelswarm.eth`. How should independent operators share pinning and prove an upgrade or recovery? Only list the name as live after checking its contenthash and opening the site through it.

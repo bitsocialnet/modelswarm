@@ -49,7 +49,7 @@ For an unexpected repo-specific issue, tell the contributor and continue indepen
 ## Code and design
 
 - Use Corepack-managed Yarn 4, never npm for project dependency changes. Pin exact versions and keep the lockfile synchronized. Yarn enforces a 3-day `npmMinimalAgeGate` and runs no install scripts; preapprove a package or enable scripts in `.yarnrc.yml` only with a stated reason.
-- Stack: React 19, strict TypeScript, Vite, CSS modules, oxlint and oxfmt. Keep relative paths, hash routes, static assets and bundled data as in 5chan and Seedit. Avoid host-specific rewrites and server code. Load the Qwen runtime only for an explicit run and contact peers only on user request. Keep working offline views and the choice of a compatible RPC provider. Search locally until a reader chooses an indexer.
+- Stack: React 19, strict TypeScript, Vite, CSS modules, oxlint and oxfmt. Keep relative paths, hash routes, static assets and bundled data as in 5chan and Seedit. Avoid host-specific rewrites and server code. Load the Qwen runtime only for an explicit run. Reading followed hubs and an open public thread starts by itself after a page shows its saved posts; keep the notice and the switch that turns it off. Contact peers for anything else, such as model downloads, only on user request. Keep working offline views and the choice of a compatible RPC provider. Search locally until a reader chooses an indexer.
 - Add comments for non-obvious constraints or logic, not for obvious code.
 
 ## Git and ownership

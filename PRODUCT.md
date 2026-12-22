@@ -28,7 +28,7 @@ People have limited disk, RAM, bandwidth and time. Start with a small working GG
 
 ## Capabilities and Constraints
 
-- A static React and Vite app uses strict TypeScript and hash routes. It bundles 214 pinned GGUFs, the Qwen discussion and [file-specific measurements](docs/run-evaluation.md). Readers can open a public Hub URL or a signed release locally. Check live replies through browser peers, with a read-only gateway fallback and optional compatible RPC settings. Local keys and drafts belong to the current origin.
+- A static React and Vite app uses strict TypeScript and hash routes. It bundles 214 pinned GGUFs, the Qwen discussion and [file-specific measurements](docs/run-evaluation.md). Readers can open a public Hub URL or a signed release locally. The home feed and the open discussion load signed posts through browser peers when a page opens, with a switch to turn that off, a read-only gateway fallback and optional compatible RPC settings. Local keys and drafts belong to the current origin.
 - The browser runs the signed Qwen GGUF through WebAssembly. The local Apple Silicon build bundles llama.cpp. The CLI supports installed runtimes. Both offer resumable HTTPS and opt-in peer recovery for matching public files. The Mac alpha can share verified files from local caches on request. General archive magnets require an external client.
 - Publishers can sign an existing file locally, share the bundle and link to hardware reports from their model card. A live thread also requires a verified community crosspost.
 - Separate signed releases from imports, self-reported numbers from verified file identity, and a local build from a distributable app. Never infer demand from the number of files or project tests. See the [roadmap](roadmap.md).
@@ -36,7 +36,7 @@ People have limited disk, RAM, bandwidth and time. Start with a small working GG
 
 ## Brand Commitments
 
-- The name is ModelSwarm, with a capital S; identifiers stay lowercase. The name means models shared by a swarm of peers, as in a BitTorrent swarm, and the site hero says so.
+- The name is ModelSwarm, with a capital S; identifiers stay lowercase. The name means models shared by a swarm of peers, as in a BitTorrent swarm, and How it works says so.
 - Say "open-weight" models, never "open AI" models.
 - Keep the acid theme (lime #c8ff2e on graphite #0d0e0a, Oxanium headings and wordmark, Geist body text, Red Hat Mono for data) and the four-piece hexagon logo. The accent marks a verified piece. [DESIGN.md](DESIGN.md) has the components and layout rules.
 - Do not mention HuggingSocial or Rinse12 in the README or the site.
