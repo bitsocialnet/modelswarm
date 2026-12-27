@@ -1,4 +1,4 @@
-import { bugReportingEnabled, openBugReport } from '../components/bug-report-button';
+import { bugReportingEnabled, openBugReport } from '../components/bug-report';
 import { Logo } from '../components/logo/logo';
 import { SwarmField } from '../components/swarm-field/swarm-field';
 import { REPO } from '../data/content';

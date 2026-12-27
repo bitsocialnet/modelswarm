@@ -1,5 +1,5 @@
-import '../lib/bug-report-log';
-import { isSharedGatewayPath } from '../lib/discussion-origin';
+import '../../lib/bug-report-log';
+import { isSharedGatewayPath } from '../../lib/discussion-origin';
 export const bugReportingEnabled = import.meta.env.VITE_DISCUSSION_OFFLINE !== '1' && !isSharedGatewayPath(window.location.pathname);
 let loading = false;
 export async function openBugReport() {

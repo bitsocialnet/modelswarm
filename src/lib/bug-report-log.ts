@@ -18,7 +18,8 @@ export const recordReportError = (source: 'app' | 'runtime' | 'promise', error: 
   } catch {
     // An arbitrary rejection reason (including a Proxy) need not be readable.
   }
-  recent.push(source + '/' + kind);
+  const entry = source + '/' + kind;
+  if (recent.at(-1) !== entry) recent.push(entry);
   if (recent.length > 6) recent.shift();
 };
 

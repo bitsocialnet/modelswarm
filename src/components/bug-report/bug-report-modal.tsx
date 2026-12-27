@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { getDetails, makeReport } from '../lib/bug-report';
-import { publishReport, spamOrigin, type Check, type Receipt } from '../lib/bug-report-publish';
-import { canonicalScreenshot, screenshotTypes, sitekey, uploadScreenshots, validScreenshots } from '../lib/bug-report-images';
-import { connectReporter } from '../lib/report-client';
-import './bug-report-base.css';
-import './bug-report.css';
+import { getDetails, inbox, makeReport } from '../../lib/bug-report';
+import { publishReport, spamOrigin, type Check, type Receipt } from '../../lib/bug-report-publish';
+import { canonicalScreenshot, screenshotTypes, sitekey, uploadScreenshots, validScreenshots } from '../../lib/bug-report-images';
+import { connectReporter } from '../../lib/report-client';
+import styles from './bug-report.module.css';
 const labels = {
   submit: 'submit',
   optional: 'optional',
@@ -23,6 +22,7 @@ const labels = {
   bug_sending: 'Sending… Closing won’t retract a report already sent.',
   bug_sent: 'Report published',
   bug_pending: 'Report received. Waiting for moderator approval.',
+  bug_connection: 'Couldn’t connect to Bitsocial. Please try again.',
   bug_unconfirmed: 'Delivery unconfirmed. Check the reports board before sending again.',
   bug_invalid: 'Check the message for private keys, passwords or unsupported characters.',
   bug_privacy: 'SpamBlocker stores your report and IP address and shares your IP for abuse checks. Signing in links your account to the report.',
@@ -30,6 +30,8 @@ const labels = {
   report_a_bug: 'Report a bug',
 } as const;
 const t = (key: keyof typeof labels) => labels[key];
+
+const reportsUrl = 'https://seedit.app/#/s/' + inbox;
 
 type Challenge = { check: Check; answer: (value: string) => void };
 type State = { kind: 'edit'; error?: string } | { kind: 'sending' } | { kind: 'check'; challenge: Challenge } | { kind: 'done'; receipt: Receipt };
@@ -85,7 +87,7 @@ const CommunityCheck = ({ check, answer }: Challenge) => {
 
 // Only unfinished reports live in memory. Preview URLs and challenge data
 // belong to a single open dialog and are discarded on every close.
-type Draft = { message: string; files: File[]; link: string };
+type Draft = { message: string; files: File[]; link: string; needsReview?: boolean };
 const empty = (): Draft => ({ message: '', files: [], link: '' });
 let saved = empty();
 const Preview = ({ file, remove }: { file: File; remove: () => void }) => {
@@ -112,14 +114,14 @@ function Attachments({ draft, update, error }: { draft: Draft; update: (patch: P
   if (!sitekey)
     return (
       <>
-        <div className='bug-attach'>
+        <div className={styles.attach}>
           <button className='button button-small' type='button' aria-expanded={showLink} onClick={() => setShowLink(true)}>
             {t('bug_attach')}
           </button>
           <span>{t('optional')}</span>
         </div>
         {showLink && (
-          <div className='bug-attach'>
+          <div className={styles.attach}>
             <a href='https://images.bitsocialforge.com/' target='_blank' rel='noopener noreferrer'>
               Forge Images ↗
             </a>
@@ -162,7 +164,7 @@ function Attachments({ draft, update, error }: { draft: Draft; update: (patch: P
           update({ files: next });
         }}
       />
-      <div className='bug-attach'>
+      <div className={styles.attach}>
         <button className='button button-small' type='button' disabled={files.length >= 4} onClick={() => input.current?.click()}>
           {t('bug_attach')}
         </button>
@@ -170,7 +172,7 @@ function Attachments({ draft, update, error }: { draft: Draft; update: (patch: P
       </div>
       {files.length > 0 && (
         <>
-          <div className='bug-images'>
+          <div className={styles.images}>
             {files.map((file, i) => (
               <Preview key={file.name + ':' + i} file={file} remove={() => update({ files: files.filter((_, index) => index !== i) })} />
             ))}
@@ -185,32 +187,44 @@ function Attachments({ draft, update, error }: { draft: Draft; update: (patch: P
 type Attempt = { draft: Draft; details: ReturnType<typeof getDetails>; slot: HTMLElement; controller: AbortController };
 async function submit({ draft, details, slot, controller }: Attempt, show: (state: State) => void) {
   const { signal } = controller;
-  let uploading = draft.files.length > 0;
+  let failure: 'bug_connection' | 'upload_failed' | 'bug_unconfirmed' = 'bug_connection';
   show({ kind: 'sending' });
-  const timer = setTimeout(() => {
-    controller.abort();
-    show({ kind: 'edit', error: t(uploading ? 'upload_failed' : 'bug_unconfirmed') });
-  }, 210000);
+  // Give each network phase its own deadline. Reading consent and
+  // answering the community challenge should not consume that time.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const startDeadline = (ms = 210000) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      controller.abort();
+      show({ kind: 'edit', error: t(failure) });
+    }, ms);
+  };
   signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
   try {
-    const links = await uploadScreenshots(draft.files, slot, signal);
-    signal.throwIfAborted();
-    const link = canonicalScreenshot(draft.link);
-    if (link) links.push(link);
-    const report = makeReport(draft.message, details, links);
-    if (!report) throw new Error('upload');
-    uploading = false;
+    startDeadline();
     const client = await connectReporter(signal);
     try {
       signal.throwIfAborted();
+      clearTimeout(timer);
+      failure = 'upload_failed';
+      const links = await uploadScreenshots(draft.files, slot, signal, () => startDeadline(300000));
+      signal.throwIfAborted();
+      const link = canonicalScreenshot(draft.link);
+      if (link) links.push(link);
+      const report = makeReport(draft.message, details, links);
+      if (!report) throw new Error('upload');
+      failure = 'bug_unconfirmed';
+      startDeadline();
       const receipt = await publishReport(client.pkc, report, signal, (check, answer) => {
         if (signal.aborted) return;
+        clearTimeout(timer);
         show({
           kind: 'check',
           challenge: {
             check,
             answer(value) {
               if (signal.aborted) return;
+              startDeadline();
               show({ kind: 'sending' });
               answer(value);
             },
@@ -228,8 +242,7 @@ async function submit({ draft, details, slot, controller }: Attempt, show: (stat
         .catch(() => {});
     }
   } catch (e) {
-    if (!signal.aborted)
-      show({ kind: 'edit', error: t(uploading ? 'upload_failed' : e instanceof Error && e.message === 'declined' ? 'bug_declined' : 'bug_unconfirmed') });
+    if (!signal.aborted) show({ kind: 'edit', error: t(e instanceof Error && e.message === 'declined' ? 'bug_declined' : failure) });
   } finally {
     clearTimeout(timer);
     controller.abort();
@@ -259,18 +272,23 @@ function Report({ dismiss }: { dismiss: () => void }) {
     if (state.kind === 'edit' && state.error) show({ kind: 'edit' });
   };
   const send = () => {
-    if (active.current && !active.current.signal.aborted) return;
+    if (draft.needsReview || (active.current && !active.current.signal.aborted)) return;
     if (!makeReport(draft.message, details)) return show({ kind: 'edit', error: t('bug_invalid') });
     if (draft.link.trim() && !canonicalScreenshot(draft.link)) return show({ kind: 'edit', error: 'Forge Images · https://forgeimg.net/…' });
     if (!slot.current) return;
     active.current = new AbortController();
-    void submit({ draft, details, slot: slot.current, controller: active.current }, show);
+    void submit({ draft, details, slot: slot.current, controller: active.current }, (next) => {
+      if (next.kind === 'edit' && next.error === t('bug_unconfirmed')) {
+        update({ needsReview: true });
+        show({ kind: 'edit' });
+      } else show(next);
+    });
   };
   return (
     <dialog
       ref={dialog}
       aria-labelledby='bug-title'
-      className='bug-report'
+      className={styles.report}
       onKeyDown={(event) => {
         if (event.key === 'Escape') event.stopPropagation();
       }}
@@ -281,11 +299,11 @@ function Report({ dismiss }: { dismiss: () => void }) {
     >
       <header>
         <h2 id='bug-title'>{t('report_a_bug')}</h2>
-        <button className='bug-close' type='button' aria-label={t('close')} onClick={close}>
+        <button className={styles.close} type='button' aria-label={t('close')} onClick={close}>
           ×
         </button>
       </header>
-      <div ref={slot} className='bug-widget' />
+      <div ref={slot} className={styles.widget} />
       {state.kind === 'edit' ? (
         <form
           onSubmit={(event) => {
@@ -316,6 +334,19 @@ function Report({ dismiss }: { dismiss: () => void }) {
             </dl>
           </details>
           {state.error && <p role='alert'>{state.error}</p>}
+          {draft.needsReview && (
+            <div role='alert'>
+              {t('bug_unconfirmed')}{' '}
+              <a href={reportsUrl} target='_blank' rel='noopener noreferrer'>
+                Seedit ↗
+              </a>
+              <div>
+                <button className='button button-small' type='button' onClick={() => update({ needsReview: false })}>
+                  I checked and my report is missing
+                </button>
+              </div>
+            </div>
+          )}
           <footer>
             <span>
               For discussion, visit{' '}
@@ -324,22 +355,32 @@ function Report({ dismiss }: { dismiss: () => void }) {
               </a>
               .
             </span>
-            <div className='bug-actions'>
+            <div className={styles.actions}>
               <button className='button button-small' type='button' onClick={close}>
                 {t('cancel')}
               </button>
-              <button className='button button-small button-primary' type='submit' disabled={!draft.message.trim()}>
+              <button className='button button-small button-primary' type='submit' disabled={!draft.message.trim() || draft.needsReview}>
                 {t('bug_send')}
               </button>
             </div>
           </footer>
         </form>
       ) : (
-        <div className='bug-progress'>
+        <div className={styles.progress}>
           {state.kind === 'sending' && <p role='status'>{t('bug_sending')}</p>}
           {state.kind === 'check' && <CommunityCheck {...state.challenge} />}
-          {state.kind === 'done' && <p role='status'>{state.receipt.status === 'pending' ? t('bug_pending') : t('bug_sent')}</p>}
-          <div className='bug-actions'>
+          {state.kind === 'done' && (
+            <p role='status'>
+              {state.receipt.status === 'pending' ? (
+                t('bug_pending')
+              ) : (
+                <a href={reportsUrl + '/comments/' + encodeURIComponent(state.receipt.cid)} target='_blank' rel='noopener noreferrer'>
+                  {t('bug_sent')}
+                </a>
+              )}
+            </p>
+          )}
+          <div className={styles.actions}>
             <button className='button button-small' type='button' onClick={close}>
               {t(state.kind === 'done' ? 'close' : 'cancel')}
             </button>
