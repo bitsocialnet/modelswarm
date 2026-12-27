@@ -8,7 +8,7 @@ import { Footer } from './sections/footer';
 import { DownloadIcon, SeedIcon } from './components/icons/icons';
 import { useSearchParams } from 'react-router-dom';
 import { demoModel } from './data/demo-model';
-import { catalogueSnapshot, demoEntry, formatBytes, formatCount, modelPage, type CommunityFile, type ImportCoverage, type Model } from './data/catalogue';
+import { catalogueSnapshot, demoEntry, formatBytes, formatCount, formatLicense, modelPage, type CommunityFile, type ImportCoverage, type Model } from './data/catalogue';
 import { groupVariants, selectModels } from './data/catalogue-selection';
 import { communityHttpsLink, communityTorrentLink } from './lib/community-links';
 import { Bones } from './components/bones/bones';
@@ -329,9 +329,10 @@ function ModelRow({ model, groupName }: { model: Model; groupName?: string }) {
               {model.kind === 'import' ? (model.source ?? 'Pirate Face') : `Signed by ${demoModel.publisher}`}
             </span>
             {' · '}
-            {model.license}
+            {formatLicense(model.license)}
             {(model.file || model.kind === 'demo') && <> · Direct download</>}
-            {model.kind === 'import' && isEndangered(model.seeders) && <> · Endangered swarm</>}
+            {/* The seeder count says enough when the file also has a direct download. */}
+            {model.kind === 'import' && !model.file && isEndangered(model.seeders) && <> · Endangered swarm</>}
           </p>
         </div>
         <p className={styles.metric}>
