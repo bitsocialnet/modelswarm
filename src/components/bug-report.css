@@ -1,0 +1,90 @@
+/* Match the comparison dialog, with the same fields as the discussion composer. */
+dialog.bug-report {
+  --bug-gap: 1rem;
+  width: 32rem;
+  padding: 0 clamp(1rem, 4vw, 1.75rem) 1.5rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-block);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  overscroll-behavior: contain;
+}
+
+.bug-report::backdrop {
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(5px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.bug-report > header {
+  margin-bottom: var(--bug-gap);
+  padding-block: 1.125rem;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.bug-report h2 {
+  font-size: clamp(1.4rem, 5vw, 1.75rem);
+  line-height: 1.15;
+}
+
+.bug-report .bug-close {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 50%;
+  color: var(--text);
+  background: none;
+  font: 1.5rem/1 var(--font);
+  cursor: pointer;
+}
+
+.bug-report .bug-close:hover {
+  border-color: var(--dim);
+  background: var(--rule);
+}
+
+.bug-report :is(textarea, input:not([type='file'])) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--console);
+  color: var(--text);
+  font: 1rem/1.5 var(--font);
+}
+
+.bug-report :is(p, .bug-attach span, footer > span, dt),
+.bug-report textarea::placeholder {
+  color: var(--dim);
+}
+
+.bug-report :is(p, .bug-attach, footer) {
+  font-size: 0.875rem;
+}
+
+.bug-report a {
+  color: var(--text);
+}
+
+.bug-report details {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--console);
+}
+
+.bug-report summary {
+  font: 600 0.9375rem/1.5 var(--font-display);
+}
+
+.bug-report dl {
+  font: 0.8125rem/1.7 var(--font-mono);
+}
+
+.bug-report [role='alert'] {
+  color: var(--fault);
+}

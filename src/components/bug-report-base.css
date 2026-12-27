@@ -1,0 +1,79 @@
+.bug-report {
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.bug-report :where(h2, p, dl, dd) {
+  margin: 0;
+}
+.bug-report > :is(form, .bug-progress),
+.bug-report .bug-progress form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--bug-gap, 12px);
+}
+.bug-report :is(header, footer, .bug-attach, .bug-images, .bug-actions) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bug-report > header {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.bug-report :is(button:enabled, summary) {
+  cursor: pointer;
+}
+.bug-report .bug-actions {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+.bug-report :is(textarea, input:not([type='file'])) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.bug-report textarea {
+  resize: vertical;
+}
+.bug-report .bug-images img {
+  display: block;
+  object-fit: contain;
+  max-width: 100%;
+  width: 74px;
+  height: 60px;
+  margin-bottom: 4px;
+}
+.bug-report details dl {
+  margin-top: var(--bug-gap, 12px);
+  font: 12px/1.6 monospace;
+  text-align: left;
+}
+.bug-report details dl div {
+  display: grid;
+  grid-template-columns: 11ch minmax(0, 1fr);
+}
+.bug-report iframe {
+  border: 0;
+  width: 100%;
+  height: min(55vh, 500px);
+}
+.bug-report .bug-attach > a {
+  text-decoration: underline;
+}
+.bug-report [hidden] {
+  display: none;
+}
+.bug-report .bug-widget:empty {
+  display: none;
+}
+.bug-report .bug-widget {
+  max-width: 100%;
+  overflow: auto;
+}
