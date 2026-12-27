@@ -14,14 +14,9 @@ VITE_ACCOUNT_SERVICE=accounts.example corepack yarn build
 
 The site reads `https://accounts.example/.well-known/bitsocial-account` to find the service's API and node. `localhost` and `127.0.0.1` work over HTTP for development. `VITE_DISCUSSION_OFFLINE=1` leaves accounts out.
 
-The build widens the security policy in the page itself:
+The build adds `https:` to `connect-src` in the page's own security policy, because a person can choose another service and its address is not known in advance. The policy already allows `https://challenges.cloudflare.com` for Turnstile, which loads during sign-up when the service asks for it.
 
-| Directive | Added | Why |
-|---|---|---|
-| `connect-src` | `https:` | A person can choose another service, so the address is not known in advance |
-| `script-src`, `frame-src` | `https://challenges.cloudflare.com` | Turnstile, when the service asks for it. It loads only during sign-up |
-
-A host that sends its own policy header, as [vercel.json](../../vercel.json) does, needs the same additions. Browsers apply both policies. To allow only the bundled service, name its host instead of `https:`. The desktop app has its own policy in `desktop/main.ts` and no accounts.
+A host that sends its own policy header, as [vercel.json](../../vercel.json) does, needs the same addition. Browsers apply both policies. To allow only the bundled service, name its host instead of `https:`. The desktop app has its own policy in `desktop/main.ts` and no accounts.
 
 ## What asks for an account
 

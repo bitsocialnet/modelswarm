@@ -13,13 +13,9 @@ if (!csp) throw new Error('Missing production content security policy');
 // An offline build cannot post, so it has no accounts either.
 const accountService = process.env.VITE_DISCUSSION_OFFLINE === '1' ? '' : (process.env.VITE_ACCOUNT_SERVICE?.trim() ?? '');
 const localService = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(accountService) ? ` http://${accountService}` : '';
-// Readers can choose another service, so sign-up needs any HTTPS host. Turnstile is the check some services ask for.
-// vercel.json is a separate file: a deployment with accounts needs the same three changes there.
-const accountPolicy = (policy: string) =>
-  policy
-    .replace("connect-src 'self'", "connect-src 'self' https:" + localService)
-    .replace("script-src 'self'", "script-src 'self' https://challenges.cloudflare.com")
-    .replace('worker-src', 'frame-src https://challenges.cloudflare.com; worker-src');
+// Readers can choose another service, so sign-up needs any HTTPS host. The policy already allows Turnstile, the check
+// some services ask for. vercel.json is a separate file: a deployment with accounts needs the same change there.
+const accountPolicy = (policy: string) => policy.replace("connect-src 'self'", "connect-src 'self' https:" + localService);
 const sitePolicy = csp.replace("frame-ancestors 'none'; ", '');
 const portablePolicy = accountService ? accountPolicy(sitePolicy) : sitePolicy;
 
