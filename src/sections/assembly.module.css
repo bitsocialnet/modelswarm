@@ -88,7 +88,7 @@
 }
 
 .word {
-  font-size: clamp(2.6rem, 6.4vw, 5.4rem);
+  font-size: clamp(2.6rem, 6.2cqi, 5.4rem);
   font-weight: 700;
   line-height: 0.95;
   letter-spacing: -0.04em;
