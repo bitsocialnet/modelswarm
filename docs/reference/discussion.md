@@ -6,7 +6,7 @@ Choose **Write a reply** to post to the thread, or **Ask author** on a signed re
 
 ## Follow hubs and people
 
-The home page collects signed posts from the hubs you follow. New copies follow the ModelSwarm hub. Add up to eight on **Hubs** by pasting an address. Any Bitsocial community works. The [reader](../../src/lib/hub-client.ts) checks the CID and signature of each post and leaves out what it cannot verify. It reads up to 24 recent posts and 64 replies per hub, and the hub’s page says when some are missing.
+The home page collects signed posts from the hubs you follow. New copies follow the ModelSwarm hub. Add up to eight on **Hubs** by pasting an address. Any Bitsocial community works. The [reader](../../src/lib/hub-client.ts) checks the CID and signature of each post and leaves out what it cannot verify. It reads the 200 newest replies and up to 60 threads per hub, most recently active first. The hub’s page says when some are missing.
 
 Follow a person from their profile, then open **Following** in the feed. Follows are saved on this device and nobody else sees them. **You** shows replies that cite your posts and counts new ones in the menu. An **Upvote** button appears where a hub accepts votes. Votes never change the order. The ModelSwarm hub does not accept them yet.
 
@@ -16,7 +16,7 @@ On a curated model page, choose a file or follow a quantization link under **Run
 
 The three [SmolLM2 project runs](../../src/data/smollm2-runs.json) used the Mac worker on 14 December 2026. Each file was checked against its pinned SHA-256. We ran each once with the same short explanation prompt, a 2,048-token context, a 128-token output limit and temperature zero. Memory is peak process resident size. These observations are a starting point for comparison. They are separate from signed community reports.
 
-The default curated pages support local saves. An operator can [link a verified discussion](../../catalogue/README.md#connect-a-curated-file-to-a-signed-discussion) for each matching file. The release signer may be a mirror. Check the key when you want the original publisher.
+A curated page saves runs on this device until a hub lists a signed release of its files. An operator can [link that verified discussion](../../catalogue/README.md#connect-a-curated-file-to-a-signed-discussion) to each matching file. One release can hold several quantizations, so its thread also shows runs of the other files, each with its file name. The release signer may be a mirror. The page names the signer and says the original publisher has not signed. The home page lists the project’s copies under **Releases** and leaves them out of **Everything**.
 
 ### Compare and replay measurements
 

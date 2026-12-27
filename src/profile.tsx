@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import { SignedPosts, Tabs, tabs, type Tab } from './components/feed/feed';
 import { KeyAvatar } from './components/key-avatar/key-avatar';
 import { CheckIcon } from './components/icons/icons';
-import { demoModel } from './data/demo-model';
 import release from './data/demo-release.json';
 import { feedItems, tally } from './lib/hub-feed';
 import { LiveStatus } from './components/feed/live-status';
@@ -83,7 +82,7 @@ function Person({ publicKey }: { publicKey: string }) {
               <h1>{name ?? 'Unnamed'}</h1>
               <p className={styles.bio}>
                 {known
-                  ? `Shares the original ${demoModel.maker} files with a signature. The ${demoModel.maker} team created the model.`
+                  ? 'Signs copies of models that other people made, so anyone can check the files and share how they run. This is not the makers’ account.'
                   : 'This person has not proven a name, so their key is the only way to recognize them.'}
               </p>
               <ul className='meta' aria-label='Profile'>

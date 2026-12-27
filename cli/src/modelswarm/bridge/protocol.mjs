@@ -205,7 +205,7 @@ export async function verifyDiscussion({ rawComment, cid, community, parent }) {
   const { release, publisher } = await verifyRelease({
     rawComment: JSON.stringify(original), cid: comment.crosspost.cid, publisher: original.communityPublicKey,
   });
-  return { postCid: cid, releaseCid: comment.crosspost.cid, author, publisher, release };
+  return { postCid: cid, releaseCid: comment.crosspost.cid, author, publisher, release, timestamp: comment.timestamp, releasedAt: original.timestamp };
 }
 
 export async function readDiscussionRecord(fetchCid, { cid, community, parent, skipInvalid = false }) {

@@ -1,14 +1,22 @@
 import { useState } from 'react';
+import { curatedThread } from './data/curated-threads';
 import release from './data/demo-release.json';
 import { formatBytes } from './data/catalogue';
 import { bundledModels } from './lib/bundled-hub';
 import { savedRuns } from './lib/private-runs';
+import { defaultHub } from './lib/social-state';
 import { Footer } from './sections/footer';
 import styles from './hubs.module.css';
 
 const files = bundledModels.flatMap(({ repo, files: weights }) => weights.map((file) => ({ repo, file })));
-// The file whose release a hub lists comes first, because a run of it can be posted now.
-files.sort((a, b) => Number(b.file.sha256 === release.weights.sha256) - Number(a.file.sha256 === release.weights.sha256));
+const hubFor = (sha256: string) => (sha256 === release.weights.sha256 ? defaultHub : curatedThread(sha256)?.community);
+// Files whose release a hub lists come first, because a run of them can be posted now.
+files.sort((a, b) => Number(hubFor(b.file.sha256) !== undefined) - Number(hubFor(a.file.sha256) !== undefined));
+
+function destination(sha256: string) {
+  const hub = hubFor(sha256);
+  return !hub ? 'Saves on this device until a hub lists this file' : hub === defaultHub ? 'Posts to the ModelSwarm hub' : 'Posts to a public hub';
+}
 
 // Where “Share a run” starts. A report belongs to one exact file, so the first question is which one.
 export default function Share() {
@@ -65,8 +73,7 @@ export default function Share() {
                     {repo.split('/').at(-1)} {file.quantization}
                   </h3>
                   <p>
-                    {repo.split('/')[0]} · {formatBytes(file.bytes)} ·{' '}
-                    {file.sha256 === release.weights.sha256 ? 'Posts to the ModelSwarm hub' : 'Saves on this device until a hub lists this file'}
+                    {repo.split('/')[0]} · {formatBytes(file.bytes)} · {destination(file.sha256)}
                   </p>
                 </div>
                 <a className='button button-small' href={file.page + '#share-run'} aria-label={`Choose ${repo} ${file.quantization}`}>

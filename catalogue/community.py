@@ -129,6 +129,9 @@ def wire_curated(args, rpc):
     manifest = verified_manifest(post["release"], args, rpc)
     catalogue = json.loads((SITE_DATA / "openface.json").read_bytes())
     signed = {(f["path"], f["size"], f["sha256"], f["pieces_root"]) for f in manifest["files"] if f["format"] == "gguf"}
+    # The feed shows a saved thread before any peer answers, so it needs who posted it and when.
+    snapshot.update(author=post["author"], timestamp=post["timestamp"],
+                    release={"name": manifest["name"], "version": manifest["version"], "timestamp": post["releasedAt"]})
     matches = [
         {**snapshot, "file": {"path": f["path"], "sha256": f["sha256"],
                               "pieces_root": f["piecesRoot"], "quantization": f["quantization"]}}

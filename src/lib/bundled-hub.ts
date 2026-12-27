@@ -1,7 +1,9 @@
 import profiles from '../../cli/src/modelswarm/delivery.json' with { type: 'json' };
 import { importedModelPage } from '../data/catalogue-links.ts';
+import release from '../data/demo-release.json' with { type: 'json' };
 import catalogue from '../data/openface.json' with { type: 'json' };
 import { hubFile, hubPage, type HubFile, type HubSelection } from './hub.ts';
+import type { HubRelease } from './discussion-client-protocol.ts';
 import type { RunReportFile } from './run-report.ts';
 
 export type BundledFile = HubFile & { page: string; piecesRoot: string; curated: boolean };
@@ -32,6 +34,11 @@ export function reportedFile({ sha256, pieces_root, quantization }: RunReportFil
   const listed = bundledByHash.get(sha256);
   return listed?.file.piecesRoot === pieces_root && listed.file.quantization === quantization ? listed : undefined;
 }
+
+// The project signs copies of models other people published, so that readers have a thread to report runs in.
+// Its key and the original repository's name mark one, because nobody else can sign with that key.
+export const projectCopy = ({ publisher, name }: Pick<HubRelease, 'publisher' | 'name'>) =>
+  publisher === release.publisher ? bundledModels.find(({ repo }) => repo === name) : undefined;
 
 export function bundledSnapshot({ repo, revision, path, file, release, thread }: HubSelection) {
   if (release || thread) return;
