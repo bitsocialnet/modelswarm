@@ -13,7 +13,9 @@ export type Question = {
 export const FAQ: Question[] = [
   {
     q: 'Do I need an account?',
-    a: 'Browse and download without signing up. To post, ModelSwarm creates a signing key on this device. Treat your private key like a password. Each website has separate browser storage.',
+    a: import.meta.env.VITE_ACCOUNT_SERVICE
+      ? 'Not to browse, download, run or compare models. You sign up with an email and password when you first post. Your browser makes your signing key and locks it with your password, so nobody can reset a forgotten one. Save a copy of your key. You can also post with your own key or through your own node, without an account.'
+      : 'Browse and download without signing up. To post, ModelSwarm creates a signing key on this device. Treat your private key like a password. Each website has separate browser storage.',
   },
   {
     q: 'Which file should I download?',

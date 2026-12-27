@@ -1,0 +1,302 @@
+/* The account dialog and the Account section on You. */
+.dialog {
+  width: min(29rem, calc(100vw - 2 * var(--gutter)));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: 1.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-block);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.dialog[open] {
+  display: grid;
+  gap: 1.125rem;
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(5px);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.head h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.5rem -0.625rem -0.5rem 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--rule);
+  color: var(--text);
+}
+
+.dialog p {
+  color: var(--dim);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.dialog :is(strong, code) {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.dialog form {
+  display: grid;
+  justify-items: start;
+  gap: 1.125rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.field label {
+  font-size: 0.8125rem;
+}
+
+.dialog .field p,
+.dialog .note {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.875rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.field input:user-invalid {
+  border-color: var(--fault);
+}
+
+.field input:disabled {
+  opacity: 0.65;
+}
+
+.secret {
+  position: relative;
+}
+
+.secret input {
+  padding-right: 4.25rem;
+}
+
+.secret button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 4rem;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.secret button:hover {
+  color: var(--text);
+}
+
+.facts {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.875rem 1rem 0.875rem 2rem;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--dim);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.check:empty {
+  display: none;
+}
+
+.service {
+  width: 100%;
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+
+.service summary {
+  width: fit-content;
+  padding-block: 0.25rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.service summary:hover,
+.service[open] summary {
+  color: var(--text);
+}
+
+.service > div {
+  margin-top: 0.5rem;
+}
+
+.other {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.other button,
+.link {
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.other button:hover,
+.link:hover {
+  text-decoration-color: var(--accent);
+}
+
+.dialog .problem {
+  color: var(--fault);
+}
+
+.problem:empty {
+  display: none;
+}
+
+.key,
+.keys > div {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.key svg,
+.keys svg {
+  flex: none;
+}
+
+.keys {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.keys dt {
+  flex: 1;
+  color: var(--dim);
+}
+
+.keys dd {
+  margin: 0;
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.choice input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--text);
+}
+
+/* The Account section on You. */
+.account {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.account .problem {
+  color: var(--fault);
+}
+
+.leave {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.875rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+}
+
+.earlier {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.earlier li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+@media (max-width: 40rem) {
+  .dialog {
+    width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+    padding: 1.125rem 1rem;
+  }
+}

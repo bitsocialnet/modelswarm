@@ -18,6 +18,8 @@ declare global {
   interface ImportMetaEnv {
     // The commit this build came from, or an empty string; see vite.config.ts.
     readonly VITE_COMMIT_REF: string;
+    // The account service this build uses, or an empty string; see vite.config.ts.
+    readonly VITE_ACCOUNT_SERVICE: string;
   }
 
   interface Window {

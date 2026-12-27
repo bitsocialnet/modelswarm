@@ -76,6 +76,9 @@ export function browserStorage(t: TestContext, pathname = '/') {
   return { storage, signalChange: (key: string | null) => win.dispatchEvent(Object.assign(new Event('storage'), { key })) };
 }
 
+// Browser modules use DOM types, which the scripts' TypeScript project leaves out, so tests load them by address.
+export const browserModule = (name: string) => import(new URL('../../src/lib/' + name, import.meta.url).href);
+
 const clientURL = new URL('../../src/lib/discussion-client.ts', import.meta.url).href;
 let nextPkc: object | undefined;
 export let lastPkcOptions: Record<string, unknown> | undefined;
@@ -86,6 +89,9 @@ export default async function mockPkc(options: Record<string, unknown>) {
   if (!nextPkc) throw new Error('Missing mock PKC instance');
   return nextPkc;
 }
+
+// Stands in for the SDK's own signing of the record that says which node runs a profile.
+export const createAnchorIpnsRecord = async (options: object) => options;
 
 export function connectMockDiscussion(
   pkc: object,
@@ -105,12 +111,16 @@ const hubURL = new URL('../../src/lib/hub-client.ts', import.meta.url).href;
 export const readMockHubs = (pkc: object, ...args: unknown[]) => invokeMock(hubURL, pkc, 'readHubs', ...args);
 export const sendMockVote = (pkc: object, ...args: unknown[]) => invokeMock(hubURL, pkc, 'sendVote', ...args);
 
+const profileURL = new URL('../../src/lib/profile-client.ts', import.meta.url).href;
+export const callMockProfile = (pkc: object, method: 'hostProfile' | 'hasProfile' | 'readProfile' | 'copyPosts', ...args: unknown[]) =>
+  invokeMock(profileURL, pkc, method, ...args);
+
 const invokeMockClient = (pkc: object, method: 'connectDiscussion' | 'readPublicGateway', ...args: unknown[]) => invokeMock(clientURL, pkc, method, ...args);
 
 async function invokeMock(module: string, pkc: object, method: string, ...args: unknown[]) {
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
-      if (context.parentURL === clientURL) {
+      if (context.parentURL === clientURL || context.parentURL === profileURL) {
         if (specifier === '@pkcprotocol/pkc-js') return { url: import.meta.url, shortCircuit: true };
         if (specifier.startsWith('./') && !specifier.endsWith('.ts')) return nextResolve(specifier + '.ts', context);
       }

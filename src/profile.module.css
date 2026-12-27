@@ -35,6 +35,11 @@
   margin-top: 2rem;
 }
 
+.source {
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);

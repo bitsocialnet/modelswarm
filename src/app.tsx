@@ -3,6 +3,7 @@ import { Routes, Route, useLocation } from 'react-router-dom';
 import Home from './home';
 import { RouteBones } from './components/bones/route-bones';
 import { Shell } from './components/shell/shell';
+import { useAccountRequest } from './lib/accounts';
 
 const Runs = lazy(() => import('./runs'));
 const Hub = lazy(() => import('./hub'));
@@ -99,6 +100,13 @@ class RouteBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
+function AccountRequest() {
+  const request = useAccountRequest();
+  if (!request) return null;
+  const { Dialog, ...props } = request;
+  return <Dialog {...props} />;
+}
+
 export function App() {
   const { pathname } = useLocation();
   return (
@@ -146,6 +154,7 @@ export function App() {
           </Suspense>
         </RouteBoundary>
       </Shell>
+      {import.meta.env.VITE_ACCOUNT_SERVICE ? <AccountRequest /> : null}
     </>
   );
 }

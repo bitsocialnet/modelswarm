@@ -24,7 +24,12 @@ export default function Share() {
       <main id='main' className={`wrap ${styles.main}`}>
         <header className={styles.head}>
           <h1>Share a run</h1>
-          <p>Say how a model ran on your machine. A run that failed helps people too. No account needed: your first post creates a key on this device.</p>
+          <p>
+            Say how a model ran on your machine. A run that failed helps people too.{' '}
+            {import.meta.env.VITE_ACCOUNT_SERVICE
+              ? 'Saving a run is private and needs no account. You sign up when you first publish one.'
+              : 'No account needed: your first post creates a key on this device.'}
+          </p>
         </header>
         {saved.length > 0 && (
           <section className={styles.section} aria-labelledby='saved-runs'>

@@ -267,15 +267,64 @@ export async function verifyHubPost(raw: string, cid: string, hub: string): Prom
   const publisher = validateIdentity(original.communityPublicKey);
   const signed = await verifyPublication(JSON.stringify(original), releaseCid, publisher, 0, [...required, 'content']);
   if (signed.author !== publisher || typeof signed.comment.content !== 'string') return invalid('Crossposted release is not signed by its publisher.');
+  return { ...post, release: readRelease(signed.comment, releaseCid, publisher) };
+}
+
+function readRelease({ content, timestamp }: Record<string, unknown>, cid: string, publisher: string): HubRelease {
   let release: unknown;
   try {
-    release = JSON.parse(signed.comment.content);
+    release = JSON.parse(content as string);
   } catch {
-    return invalid('Crosspost is not a release.');
+    return invalid('Post is not a release.');
   }
   object(release);
   const { schema, name, version } = release;
   if (schema !== 'modelswarm/release/v0' || typeof name !== 'string' || !repository.test(name) || typeof version !== 'string' || !/^[\w.-]{1,128}$/.test(version))
-    return invalid('Crosspost is not a release.');
-  return { ...post, release: { cid: releaseCid, publisher, name, version, timestamp: signed.comment.timestamp as number } };
+    return invalid('Post is not a release.');
+  return { cid, publisher, name, version, timestamp: timestamp as number };
+}
+
+/** A post in a person's own profile, or the original of a copy kept there. A reply names its thread. */
+export type ProfilePost = HubPost & { thread?: string };
+
+/** A plain post or reply that `author` signed in any hub, with the exact record a crosspost embeds. */
+export async function verifyOwnPost(raw: string, cid: string, author: string): Promise<{ post: ProfilePost; comment: Record<string, unknown> }> {
+  if (raw.length > 40 * 1024) return invalid('Discussion record exceeds 40 KiB.');
+  let record: unknown;
+  try {
+    record = JSON.parse(raw);
+  } catch {
+    return invalid('Discussion record is not valid JSON.');
+  }
+  object(record);
+  const { communityPublicKey, depth } = record;
+  if (typeof communityPublicKey !== 'string' || typeof depth !== 'number' || !Number.isSafeInteger(depth) || depth < 0) return invalid('Invalid post.');
+  const hub = validateIdentity(communityPublicKey);
+  const place = depth ? ['content', 'parentCid', 'postCid'] : [];
+  const { comment, author: signer } = await verifyPublication(raw, cid, hub, depth, ['communityPublicKey', 'timestamp', 'protocolVersion', ...place]);
+  // A hub that hides who posted signs with another key and says so. Neither may be linked to a person.
+  if (signer !== author || comment.pseudonymityMode !== undefined) return invalid('This post is not signed by its author.');
+  const { title, content: text, crosspost, postCid } = comment;
+  if (crosspost !== undefined || (title !== undefined && typeof title !== 'string') || (text !== undefined && typeof text !== 'string') || !(title || text))
+    return invalid('Post is not plain text.');
+  const post = { cid, hub, author, timestamp: comment.timestamp as number, ...(title ? { title } : {}), ...(text ? { text } : {}) };
+  return { post: depth ? { ...post, thread: validateCid(postCid as string) } : post, comment };
+}
+
+/** One entry of the profile at `owner`: a copy of a post they signed elsewhere, or something they posted there. */
+export async function verifyProfileEntry(raw: string, cid: string, owner: string): Promise<ProfilePost> {
+  const { comment, author } = await verifyPublication(raw, cid, owner, 0, ['communityPublicKey', 'timestamp', 'protocolVersion']);
+  if (author !== owner) return invalid('Only its owner can post to a profile.');
+  if (comment.crosspost !== undefined) {
+    object(comment.crosspost);
+    const { cid: original, comment: record } = comment.crosspost;
+    if (typeof original !== 'string') return invalid('Invalid copy of a post.');
+    return (await verifyOwnPost(JSON.stringify(record), original, owner)).post;
+  }
+  const { post } = await verifyOwnPost(raw, cid, owner);
+  try {
+    return { cid, hub: owner, author: owner, timestamp: post.timestamp, release: readRelease(comment, cid, owner) };
+  } catch {
+    return post;
+  }
 }

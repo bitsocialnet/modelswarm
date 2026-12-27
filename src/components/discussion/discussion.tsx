@@ -8,6 +8,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { loadCuratedDiscussions, loadReleaseDiscussions } from '../../data/catalogue';
 import type { ReleaseDiscussionSnapshot } from '../../data/catalogue';
 import type { DiscussionClient, DiscussionTarget } from '../../lib/discussion-client';
+import { requireAccount, shareToProfile, trustOwnKey } from '../../lib/accounts';
 import { bundledByHash } from '../../lib/bundled-hub';
 import { isSharedGatewayPath } from '../../lib/discussion-origin';
 import { allReplies } from '../../lib/hub-feed';
@@ -404,6 +405,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     setError('');
     try {
       const address = await currentClient.importIdentity(key);
+      await trustOwnKey(address);
       void refreshAddress();
       if (generation.current !== current) return;
       setIdentity(address);
@@ -513,6 +515,22 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
   async function publishContent(content: string, kind: 'reply' | 'report'): Promise<boolean> {
     const currentClient = client.current;
     if (!currentClient || !canPost || busy || publication.current || identity === null) return false;
+    let signer = identity;
+    // Someone who posts through their own node needs no account.
+    if (import.meta.env.VITE_ACCOUNT_SERVICE && !endpoint.trim()) {
+      const opened = generation.current;
+      try {
+        if (!(await requireAccount('post'))) return false;
+        if (generation.current !== opened || publication.current) {
+          setStatus('Your draft is kept. Connect again to publish it.');
+          return false;
+        }
+        signer = await currentClient.identity('preview');
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Sign-up could not open. Your draft is kept, so try again.');
+        return false;
+      }
+    }
     publication.current = 'preflight';
     const current = generation.current;
     const controller = new AbortController();
@@ -522,7 +540,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     setStatus(kind === 'report' ? 'Signing and publishing your public run report…' : 'Signing and publishing your public reply…');
     try {
       // A returning user signs only with the address already shown in the composer.
-      const author = identity || (await currentClient.identity('create'));
+      const author = signer || (await currentClient.identity('create'));
       if (generation.current !== current || controller.signal.aborted) return false;
       setIdentity(author);
       const reply = await currentClient.reply(content, {
@@ -544,7 +562,10 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
       });
       if (generation.current !== current) return false;
       setLive((previous) => (previous ? prependPublishedReply(previous, reply) : previous));
-      if (target) addReply(target.postCid, reply);
+      if (target) {
+        addReply(target.postCid, reply);
+        void shareToProfile({ cid: reply.cid, hub: target.community });
+      }
       setMode(null);
       setPrivateKey('');
       setStatus(kind === 'report' ? 'Run report published and verified.' : 'Reply published and verified.');

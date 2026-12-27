@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useAccountState } from '../../lib/account-store';
 import { isDesktop, hideDesktopActivity, useDesktopActivity, useDesktopSnapshot } from '../../lib/desktop';
 import { useUnread } from '../../lib/hub-reader';
 import { HomeIcon, HubsIcon, ModelsIcon, PlusIcon, RunsIcon, HelpIcon, YouIcon } from '../icons/icons';
@@ -71,6 +72,23 @@ function Place({ to }: { to: keyof typeof places }) {
   );
 }
 
+function AccountLine() {
+  const { session, ownKey } = useAccountState();
+  return (
+    <p className={styles.account}>
+      {session ? (
+        <>
+          Logged in as <a href='#/you'>{session.email}</a>
+        </>
+      ) : ownKey ? (
+        'You post with your own key, without an account.'
+      ) : (
+        'Browse without an account. You sign up when you first post.'
+      )}
+    </p>
+  );
+}
+
 // The app around every page: a rail on wide screens, icons on medium ones, and a bar at the bottom of a phone.
 export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -94,7 +112,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <PlusIcon size={16} />
           <span className={styles.text}>Share a run</span>
         </a>
-        <p className={styles.account}>No account needed. Your first post creates a key on this device.</p>
+        {import.meta.env.VITE_ACCOUNT_SERVICE ? <AccountLine /> : <p className={styles.account}>No account needed. Your first post creates a key on this device.</p>}
         <nav className={`${styles.nav} ${styles.more}`} aria-label='Help'>
           <Place to='how' />
         </nav>

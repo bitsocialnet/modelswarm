@@ -102,6 +102,11 @@
   line-height: 1.5;
 }
 
+.account a {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
 .more {
   margin-top: auto;
 }
