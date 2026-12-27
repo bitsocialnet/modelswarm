@@ -60,10 +60,9 @@ export default function How() {
         <Compare />
         <section id='mirrors' className={`wrap ${styles.mirrors}`}>
           <header>
-            <SectionLink target='mirrors' label>
-              Mirrors
-            </SectionLink>
-            <h2>Change sites. Keep the conversation.</h2>
+            <h2>
+              <SectionLink target='mirrors'>Change sites. Keep the conversation.</SectionLink>
+            </h2>
           </header>
           <div>
             <p>

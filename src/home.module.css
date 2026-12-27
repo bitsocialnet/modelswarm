@@ -133,6 +133,15 @@
   border-top: 0;
 }
 
+/* A list that ends its box adds no space of its own below the box's padding. */
+.list:last-child {
+  margin-bottom: 0;
+}
+
+.list:last-child li:last-child {
+  padding-bottom: 0;
+}
+
 .list a {
   overflow-wrap: anywhere;
   text-decoration: none;

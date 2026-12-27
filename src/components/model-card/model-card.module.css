@@ -46,7 +46,7 @@
 }
 
 .repo {
-  color: var(--faint);
+  color: var(--dim);
   font-size: 0.75rem;
   overflow-wrap: anywhere;
 }

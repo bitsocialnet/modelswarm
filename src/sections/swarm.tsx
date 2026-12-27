@@ -18,7 +18,6 @@ export function Swarm() {
           source='how-it-could-work.md'
           id='how-title'
           anchor='how'
-          label='Distribution'
           lede='What a release says and where its bytes come from travel separately, and only your client puts them together.'
         >
           How a release reaches you

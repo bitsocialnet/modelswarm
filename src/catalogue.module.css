@@ -100,11 +100,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--accent);
 }
 
 .seeders svg {
   flex: none;
+  color: var(--dim);
 }
 
 .modelName h3 {

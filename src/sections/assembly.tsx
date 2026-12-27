@@ -1,4 +1,3 @@
-import { SectionLink } from '../components/section-head/section-head';
 import { useEffect, useId, useRef, useState } from 'react';
 import { GAP_STROKE, PIECE_PARTS, TRANSFORM } from '../components/logo/pieces';
 import styles from './assembly.module.css';
@@ -115,11 +114,6 @@ export function Assembly() {
           </svg>
         </div>
         <div className={styles.caption}>
-          <div>
-            <SectionLink target='name' label>
-              The name
-            </SectionLink>
-          </div>
           <h2 id='assembly-title' className={styles.word}>
             ModelSwarm
           </h2>

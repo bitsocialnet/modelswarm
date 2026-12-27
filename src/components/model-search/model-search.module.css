@@ -57,7 +57,7 @@
   height: 1.25rem;
   border: 1px solid var(--rule-strong);
   border-radius: 3px;
-  color: var(--faint);
+  color: var(--dim);
   font: inherit;
   font-size: 0.6875rem;
   pointer-events: none;

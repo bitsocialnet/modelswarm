@@ -11,7 +11,7 @@ export function Faq() {
   return (
     <section id='faq' className={section.section} aria-labelledby='faq-title'>
       <div className='wrap'>
-        <SectionHead id='faq-title' anchor='faq' label='FAQ'>
+        <SectionHead id='faq-title' anchor='faq'>
           Common questions
         </SectionHead>
         <div className={styles.columns}>

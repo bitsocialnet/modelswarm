@@ -316,6 +316,8 @@ function YourRuns() {
   );
 }
 
+const pageSize = 20;
+
 function Fit() {
   const { params, change } = useFilters();
   const device = useDeviceMemory();
@@ -324,6 +326,7 @@ function Fit() {
   const raw = Number(params.get('ctx'));
   const context = contexts.includes(raw) ? raw : 8192;
   const [filter, setFilter] = useState('');
+  const [visible, setVisible] = useState(pageSize);
   const sample = workloadFor(context);
   const mode = !memory || params.get('files') === 'all' ? 'all' : params.get('files') === 'tested' && sample ? 'tested' : 'picks';
   const choices = compareFit(context, memory, mode);
@@ -373,7 +376,9 @@ function Fit() {
                   : rows.length + (rows.length === 1 ? ' pick.' : ' picks.') + (shorter ? ' ' + shorter + ' at a shorter context.' : '')}
             </>
           ) : (
-            <>Enter your memory to see a pick per model. {rows.length} files shown.</>
+            <>
+              Enter your memory to see a pick per model. {rows.length} {rows.length === 1 ? 'file' : 'files'} listed.
+            </>
           )}
         </p>
         <details>
@@ -413,7 +418,7 @@ function Fit() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {rows.slice(0, visible).map((row) => (
               <tr key={row.file.page}>
                 <Model row={row} />
                 <td data-label='Download'>{formatBytes(row.file.bytes)}</td>
@@ -453,6 +458,16 @@ function Fit() {
               ? 'No tested file fits at this limit. Choose “All files” to see other options.'
               : 'No file fits this budget. Choose “All files” to compare memory needs.'}
         </p>
+      )}
+      {rows.length > visible && (
+        <div className={styles.pager}>
+          <button type='button' className='button button-small' onClick={() => setVisible((count) => count + pageSize)}>
+            Show more files
+          </button>
+          <span>
+            {visible} of {rows.length} shown
+          </span>
+        </div>
       )}
     </>
   );

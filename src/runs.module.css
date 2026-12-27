@@ -149,6 +149,16 @@
 .miss {
   color: var(--dim);
 }
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+  color: var(--dim);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
 .empty {
   padding-block: 2rem;
   text-align: center;
