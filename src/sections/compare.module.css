@@ -4,9 +4,15 @@
 }
 
 .compare h2 {
-  margin-top: 0.65rem;
   font-size: clamp(2rem, 4vw, 3.3rem);
   line-height: 1.1;
+}
+
+/* The hidden # must not push a centered heading to the left. */
+@media (hover: hover) {
+  .compare h2 a span {
+    position: absolute;
+  }
 }
 
 .lede {

@@ -49,7 +49,6 @@
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
   background: var(--panel);
-  box-shadow: 0 24px 50px -32px rgb(0 0 0 / 0.9);
   font-size: 0.8125rem;
 }
 
@@ -97,7 +96,7 @@
 }
 
 .fields dt {
-  color: var(--faint);
+  color: var(--dim);
 }
 
 .fields dd {
@@ -126,7 +125,7 @@
 }
 
 .log li > span:first-child {
-  color: var(--faint);
+  color: var(--dim);
 }
 
 .log li > span:last-child {
@@ -152,7 +151,7 @@
 
 .log li[data-state='note'] {
   padding-top: 0.2rem;
-  color: var(--faint);
+  color: var(--dim);
   font-size: 0.75rem;
 }
 
@@ -186,7 +185,7 @@
 
 .caption {
   margin-top: 0.9rem;
-  color: var(--faint);
+  color: var(--dim);
   font-size: 0.6875rem;
   line-height: 1.5;
 }
@@ -213,7 +212,7 @@
 
 .termBar p {
   margin-left: 0.6rem;
-  color: var(--faint);
+  color: var(--dim);
   font-size: 0.75rem;
 }
 
@@ -235,7 +234,7 @@
 }
 
 .comment {
-  color: var(--faint);
+  color: var(--dim);
 }
 
 .prompt {

@@ -22,7 +22,7 @@ The acid theme stays exactly as it is. No new colours: derive tints with `color-
 | `--accent-hot` #f0ffc4 | Hover on notched buttons |
 | `--fault` #ff4f5e | Failed runs, bad pieces, errors |
 
-Lime appears in two places only: the one primary action in a region, and marks for checks that passed (a signed release, a report for the same file, a verified download). Inline code reads in `--text`.
+Lime appears in two places only: the one primary action in a region, and marks for checks that passed (a signed release, a report for the same file, a verified download). A seeder count is data, so it stays in text colours. Inline code reads in `--text`.
 
 ## Type
 
@@ -30,7 +30,7 @@ Lime appears in two places only: the one primary action in a region, and marks f
 - **Geist** (`--font`): body text. Lede 19px, body 15px, small 13–14px.
 - **Red Hat Mono** (`--font-mono`): data. Hashes, keys, CIDs, commands, app versions, the terminal and anything the CLI prints. `code` and `pre` use it by default.
 
-Page titles are 56px at desktop, section headings 32px, subsections 28px.
+Page titles are 56px at desktop, section headings 32px, subsections 28px. A section heading is its own link (`SectionLink`). Never put a small label above it.
 
 ## Space and shape
 

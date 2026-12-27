@@ -11,19 +11,10 @@
   line-height: 1.1;
 }
 
-.label,
 .link {
   text-decoration: none;
 }
 
-.label {
-  color: var(--dim);
-  font: 600 0.75rem/1.5 var(--font-display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.label span,
 .link span {
   display: inline-block;
   margin-left: 0.4em;
@@ -37,7 +28,6 @@
   visibility: hidden;
 }
 
-.label:is(:hover, :focus-visible),
 .link:is(:hover, :focus-visible) {
   text-decoration: underline;
 }

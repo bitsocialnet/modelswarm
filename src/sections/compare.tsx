@@ -232,10 +232,9 @@ export function Compare() {
   return (
     <section id='compare' className={`${section.section} ${styles.compare}`} aria-labelledby='compare-title'>
       <div className='wrap'>
-        <SectionLink target='compare' label>
-          Comparison
-        </SectionLink>
-        <h2 id='compare-title'>Why ModelSwarm?</h2>
+        <h2 id='compare-title'>
+          <SectionLink target='compare'>Why ModelSwarm?</SectionLink>
+        </h2>
         <p className={styles.lede}>
           If modelswarm.org disappears, your copy still works. <a href='#/how#mirrors'>Host the site yourself</a>, search the catalogue and{' '}
           {example ? (
