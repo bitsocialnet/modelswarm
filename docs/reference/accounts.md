@@ -31,7 +31,7 @@ Sign-up uses the key already in the browser, or makes one if there is none. A lo
 
 ## Profiles
 
-Sign-up creates the profile on the service's node. The browser signs its first record, so the node never gets the key. A log-in only looks for a profile and never creates one. **Set up my profile** under **You** does that later.
+Sign-up creates the profile on the service's node. The browser signs its first record, so the node never gets the key. A log-in only looks for a profile and never creates one. It asks the service first, then the network if live posts are on. **Set up my profile** under **You** creates one later.
 
 After sign-up, log-in and each post, the browser copies the person's signed posts to the profile as crossposts ([BSIP-12](https://bsips.bitsocial.net/bsip-12)). It reads each post again from its hub and copies it only when the signature is valid, the key is the person's own and the hub does not use pseudonymity. If the hub's settings cannot be read, nothing is copied. A profile hosted elsewhere gets the copies too.
 

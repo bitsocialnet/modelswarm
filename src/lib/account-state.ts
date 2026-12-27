@@ -29,7 +29,8 @@ export type AccountState = {
   earlier: string[];
 };
 
-const maxCopied = 2048;
+/** How many posts of a profile this browser keeps track of. */
+export const maxCopied = 2048;
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown, limit = 512): value is string => typeof value === 'string' && value.length > 0 && value.length <= limit;
 

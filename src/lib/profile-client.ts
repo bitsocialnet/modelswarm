@@ -1,6 +1,7 @@
 import { createAnchorIpnsRecord } from '@pkcprotocol/pkc-js';
 import { CID } from 'multiformats/cid';
 import { bitsocialRouters, bounded, closing, firstUpdate, gatewayNetwork, noError, peerNetwork, publishTimeout, startPkc } from './discussion-client.ts';
+import { maxCopied } from './account-state.ts';
 import { addressForKey, DiscussionError, validateIdentity, verifyOwnPost, verifyProfileEntry, type ProfilePost } from './discussion-client-protocol.ts';
 
 // A person's profile is a community at their own key (BSIP-14). An account service can run it, but only the key can
@@ -145,28 +146,62 @@ async function openCommunity(pkc: PKC, publicKey: string, signal: AbortSignal) {
 }
 const isProfile = (community: Community) => community.suggested?.uiType === 'author';
 
-// The newest posts the profile lists that its owner signed. Nobody else's word is taken for what they posted.
-async function readEntries(pkc: PKC, community: Community, owner: string, signal: AbortSignal): Promise<ProfilePost[]> {
-  const posts = new Map<string, ProfilePost>();
+// Every entry the profile lists, newest first. A page is loaded only when the ones before it are used up.
+async function* entriesOf(community: Community, signal: AbortSignal): AsyncGenerator<Item> {
   const pages = community.posts.pages as Partial<Record<string, Page>>;
   let page = pages.new ?? Object.values(pages)[0];
   let next: string | undefined = page ? undefined : (community.posts.pageCids.new ?? Object.values(community.posts.pageCids)[0]);
-  const latest = Date.now() / 1000 + 300;
-  let seen = 0;
   while (page || next) {
     page ??= await bounded(community.posts.getPage({ cid: next! }) as Promise<Page>, signal, 10_000);
-    for (const { cid, raw, removed, deleted, pendingApproval } of page.comments) {
-      if (++seen > maxEntries || removed || deleted || pendingApproval) continue;
-      signal.throwIfAborted();
-      const post = await verifyProfileEntry(JSON.stringify(raw?.comment), cid, owner)
-        .catch(async () => verifyProfileEntry((await bounded(pkc.fetchCid({ cid }), signal, 10_000)).content, cid, owner))
-        .catch(noError);
-      if (post && post.timestamp <= latest && !posts.has(post.cid)) posts.set(post.cid, post);
-    }
-    next = seen < maxEntries && page.comments.length ? page.nextCid : undefined;
+    yield* page.comments;
+    next = page.comments.length ? page.nextCid : undefined;
     page = undefined;
   }
+}
+
+// Nobody else's word is taken for what the owner of a profile posted.
+function readEntry(pkc: PKC, { cid, raw }: Item, owner: string, signal: AbortSignal): Promise<ProfilePost | void> {
+  signal.throwIfAborted();
+  return verifyProfileEntry(JSON.stringify(raw?.comment), cid, owner)
+    .catch(async () => verifyProfileEntry((await bounded(pkc.fetchCid({ cid }), signal, 10_000)).content, cid, owner))
+    .catch(noError);
+}
+
+async function readEntries(pkc: PKC, community: Community, owner: string, signal: AbortSignal): Promise<ProfilePost[]> {
+  const posts = new Map<string, ProfilePost>();
+  const latest = Date.now() / 1000 + 300;
+  let seen = 0;
+  for await (const item of entriesOf(community, signal)) {
+    const post = item.removed || item.deleted || item.pendingApproval ? undefined : await readEntry(pkc, item, owner, signal);
+    if (post && post.timestamp <= latest && !posts.has(post.cid)) posts.set(post.cid, post);
+    if (++seen === maxEntries) break;
+  }
   return [...posts.values()];
+}
+
+// Which of these posts the profile has a copy of, however old it is. One its owner took down counts, so it stays down.
+async function alreadyCopied(pkc: PKC, profile: Community, owner: string, cids: ReadonlySet<string>, signal: AbortSignal): Promise<Set<string>> {
+  const found = new Set<string>();
+  let seen = 0;
+  for await (const item of entriesOf(profile, signal)) {
+    const post = await readEntry(pkc, item, owner, signal);
+    if (post && cids.has(post.cid)) found.add(post.cid);
+    if (found.size === cids.size || ++seen === maxCopied) break;
+  }
+  return found;
+}
+
+/** Whether a profile is published at a key, on whichever node runs it. Throws when nothing was found there. */
+export async function hasProfile(owner: string, signal: AbortSignal): Promise<boolean> {
+  validateIdentity(owner);
+  const pkc = await startPkc(peerNetwork(bitsocialRouters), signal);
+  try {
+    const community = await openCommunity(pkc, owner, signal);
+    await closing(community.stop(), 1500);
+    return isProfile(community);
+  } finally {
+    await closing(pkc.destroy(), 3000);
+  }
 }
 
 /** The posts in the profile at a key, or null if that key has no profile. Throws when none could be loaded. */
@@ -202,7 +237,7 @@ export async function copyPosts({ key, posts, signal, onSettled }: CopyPostsOpti
     const profile = await openCommunity(pkc, owner, signal);
     open.push(profile);
     if (!isProfile(profile)) throw new DiscussionError('This key has no profile yet.');
-    const present = new Set((await readEntries(pkc, profile, owner, signal)).map(({ cid }) => cid));
+    const present = await alreadyCopied(pkc, profile, owner, new Set(posts.map(({ cid }) => cid)), signal);
     const signer = await pkc.createSigner({ type: 'ed25519', privateKey: key });
     for (const hub of new Set(posts.map((post) => post.hub))) {
       const waiting = posts.filter((post) => post.hub === hub);

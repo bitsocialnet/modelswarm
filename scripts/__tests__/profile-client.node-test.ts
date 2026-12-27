@@ -23,7 +23,7 @@ const author = { uiType: 'author' };
 type Signed = Awaited<ReturnType<typeof record>>;
 
 const copyOf = ({ cid, comment }: Pick<Signed, 'cid' | 'comment'>, signer = reader) => record(signer, { crosspost: { cid, comment } }, 0, owner);
-const listed = (entries: readonly Signed[]) => entries.map(({ cid, comment }) => ({ cid, raw: { comment } }));
+const listed = (entries: readonly Signed[]) => entries.map((entry) => ({ ...entry, raw: { comment: entry.comment } }));
 
 function communityWith(entries: readonly Signed[], fields: object = {}) {
   const loaded = Object.assign(new EventEmitter(), {
@@ -106,6 +106,14 @@ test('logging in finds a profile and never creates one', async (t) => {
   assert.deepEqual([none.calls, ready.calls, unfinished.calls], [[], [], ['prepare']]);
   assert.equal(await unfinished.host('known-key'), 'here');
   assert.deepEqual(unfinished.calls, ['prepare', 'prepare', 'publish', 'start']);
+});
+
+test('a profile on another node is found on the network, and only when it says it is one', async (t) => {
+  browserStorage(t);
+  const has = (found: object): Promise<boolean> => callMockProfile(pkcWith({ createCommunity: async () => found }), 'hasProfile', owner, signal());
+  assert.equal(await has(communityWith([], { suggested: author })), true);
+  assert.equal(await has(communityWith([])), false);
+  await assert.rejects(has(communityWith([], { update: async () => Promise.reject(new Error('No peers')) })));
 });
 
 test('a node that returns someone else as owner is refused, and errors never repeat the session token', async (t) => {
@@ -222,6 +230,19 @@ test('posts are copied once, with the exact record the hub published', async (t)
   assert.equal(sent.length, 1);
   assert.equal(sent[0].communityPublicKey, owner);
   assert.deepEqual(sent[0].crosspost, { cid: reply.cid, comment: reply.comment });
+});
+
+test('a copy far down a long profile is not made again, and neither is one its owner took down', async (t) => {
+  browserStorage(t);
+  const old = await record(reader, { content: 'My first post' }, 0);
+  const deleted = await record(reader, { content: 'I took this copy down' }, 0);
+  const newer = await Promise.all(Array.from({ length: 70 }, async (_, i) => copyOf(await record(reader, { content: `Post ${i}` }, 0))));
+  const { sent, settled } = await copy([old, deleted], { entries: [...newer, { ...(await copyOf(deleted)), deleted: true } as Signed, await copyOf(old)] });
+  assert.deepEqual(settled, [
+    [old.cid, true],
+    [deleted.cid, true],
+  ]);
+  assert.deepEqual(sent, []);
 });
 
 test('nothing is copied from a hub that hides who posts, or that somebody else signed', async (t) => {

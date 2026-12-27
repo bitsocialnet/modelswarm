@@ -112,7 +112,8 @@ export const readMockHubs = (pkc: object, ...args: unknown[]) => invokeMock(hubU
 export const sendMockVote = (pkc: object, ...args: unknown[]) => invokeMock(hubURL, pkc, 'sendVote', ...args);
 
 const profileURL = new URL('../../src/lib/profile-client.ts', import.meta.url).href;
-export const callMockProfile = (pkc: object, method: 'hostProfile' | 'readProfile' | 'copyPosts', ...args: unknown[]) => invokeMock(profileURL, pkc, method, ...args);
+export const callMockProfile = (pkc: object, method: 'hostProfile' | 'hasProfile' | 'readProfile' | 'copyPosts', ...args: unknown[]) =>
+  invokeMock(profileURL, pkc, method, ...args);
 
 const invokeMockClient = (pkc: object, method: 'connectDiscussion' | 'readPublicGateway', ...args: unknown[]) => invokeMock(clientURL, pkc, method, ...args);
 

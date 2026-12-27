@@ -6,6 +6,7 @@ import { hubsNow } from './hub-reader';
 import { savedKey } from './identity';
 import { copyPosts, hostProfile } from './profile-client';
 import { ownPosts, type SharedPost } from './profile-feed';
+import { hasOwnProfile } from './profile-reader';
 
 // Setting up a profile and copying posts to it happen behind whatever the person is doing. A post never waits for them.
 export type ProfileSync = { phase: 'idle' | 'finding' | 'creating' | 'copying'; missing?: true; problem?: string };
@@ -41,30 +42,30 @@ export async function setUpProfile(create: boolean): Promise<void> {
   if (sync.phase === 'finding' || sync.phase === 'creating') return;
   const { session, key } = account;
   const { node, host } = session.service;
-  if (!node) {
-    wanted = false;
-    return change({ phase: 'idle', missing: true, problem: `${host} does not run profiles.` });
-  }
   try {
     let found: Awaited<ReturnType<typeof hostProfile>>;
     do {
       const creating = wanted;
       wanted = false;
-      change({ phase: creating ? 'creating' : 'finding' });
-      found = await hostProfile({
-        node,
-        token: session.token,
-        key,
-        signal: AbortSignal.timeout(240_000),
-        ...(creating && { create: session.newKey ? 'new-key' : 'known-key' }),
-      });
-    } while (found === 'none' && wanted && accountState().session?.token === session.token);
+      change({ phase: creating && node ? 'creating' : 'finding' });
+      found = !node
+        ? 'none'
+        : await hostProfile({
+            node,
+            token: session.token,
+            key,
+            signal: AbortSignal.timeout(240_000),
+            ...(creating && { create: session.newKey ? 'new-key' : 'known-key' }),
+          });
+      // The service knows only the profiles it runs. A key that is older than the account can have one on another node.
+      if (found === 'none' && !session.newKey && (await hasOwnProfile(session.address))) found = 'elsewhere';
+    } while (node && found === 'none' && wanted && accountState().session?.token === session.token);
     const now = accountState();
     // Someone logged out, or in as someone else, while the service answered.
     if (now.session?.token !== session.token) return change({ phase: 'idle' });
     if (found === 'none') {
       updateAccountState({ profile: undefined });
-      return change({ phase: 'idle', missing: true });
+      return change({ phase: 'idle', missing: true, ...(!node && { problem: `${host} does not run profiles.` }) });
     }
     updateAccountState({ session: { ...now.session, newKey: undefined }, profile: withCopied(now.profile, session.address, []) });
   } catch (cause) {
