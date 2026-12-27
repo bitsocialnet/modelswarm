@@ -18,7 +18,15 @@ export const canonicalScreenshot = (value: string) => {
 type Widget = {
   render: (
     target: HTMLElement,
-    options: { sitekey: string; appearance: string; callback: (token: string) => void; 'error-callback': () => void; 'expired-callback': () => void },
+    options: {
+      sitekey: string;
+      appearance: string;
+      callback: (token: string) => void;
+      'error-callback': () => void;
+      'expired-callback': () => void;
+      'timeout-callback': () => void;
+      'unsupported-callback': () => void;
+    },
   ) => string;
   remove: (id: string) => void;
 };
@@ -52,15 +60,27 @@ async function verify(slot: HTMLElement, signal: AbortSignal) {
   signal.throwIfAborted();
   let id: string | undefined;
   let abort: (() => void) | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await new Promise<string>((resolve, reject) => {
       const fail = () => reject(new Error('verification'));
+      // Cover blocked frames that never invoke a callback. Allow time for an interactive check.
+      timer = setTimeout(fail, 180000);
       abort = fail;
       signal.addEventListener('abort', fail, { once: true });
-      id = api.render(slot, { sitekey, appearance: 'interaction-only', callback: resolve, 'error-callback': fail, 'expired-callback': fail });
+      id = api.render(slot, {
+        sitekey,
+        appearance: 'interaction-only',
+        callback: resolve,
+        'error-callback': fail,
+        'expired-callback': fail,
+        'timeout-callback': fail,
+        'unsupported-callback': fail,
+      });
       if (!id) fail();
     });
   } finally {
+    clearTimeout(timer);
     if (abort) signal.removeEventListener('abort', abort);
     if (id) api.remove(id);
   }
