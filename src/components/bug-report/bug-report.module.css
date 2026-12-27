@@ -33,7 +33,7 @@
   margin-inline-start: auto;
   justify-content: flex-end;
 }
-.report :is(textarea, input:not([type='file'])) {
+.report :is(textarea, input:not([type='file'], [type='checkbox'])) {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -127,7 +127,7 @@ dialog.report {
   background: var(--rule);
 }
 
-.report :is(textarea, input:not([type='file'])) {
+.report :is(textarea, input:not([type='file'], [type='checkbox'])) {
   min-width: 0;
   max-width: 100%;
   padding: 0.625rem 0.75rem;
@@ -145,6 +145,14 @@ dialog.report {
 
 .report :is(p, .attach, footer) {
   font-size: 0.875rem;
+}
+
+.destination {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  cursor: pointer;
 }
 
 .report a {

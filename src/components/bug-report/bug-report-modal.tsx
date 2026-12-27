@@ -271,6 +271,7 @@ async function submit({ draft, details, slot, controller }: Attempt, show: (stat
 
 function Report({ dismiss }: { dismiss: () => void }) {
   const [draft, setDraft] = useState(saved);
+  const [useReportsHub, setUseReportsHub] = useState(false);
   const [details] = useState(getDetails);
   const [state, show] = useState<State>({ kind: 'edit' });
   const active = useRef<AbortController | null>(null);
@@ -292,7 +293,7 @@ function Report({ dismiss }: { dismiss: () => void }) {
     if (state.kind === 'edit' && state.error) show({ kind: 'edit' });
   };
   const send = () => {
-    if (draft.needsReview || (active.current && !active.current.signal.aborted)) return;
+    if (!useReportsHub || draft.needsReview || (active.current && !active.current.signal.aborted)) return;
     if (!makeReport(draft.message, details)) return show({ kind: 'edit', error: t('bug_invalid') });
     if (draft.link.trim() && !canonicalScreenshot(draft.link)) return show({ kind: 'edit', error: 'Forge Images · https://forgeimg.net/…' });
     if (!slot.current) return;
@@ -367,6 +368,10 @@ function Report({ dismiss }: { dismiss: () => void }) {
               </div>
             </div>
           )}
+          <label className={styles.destination}>
+            <input type='checkbox' required checked={useReportsHub} onChange={(event) => setUseReportsHub(event.target.checked)} />
+            <span>Add the Bug Reports hub for this report only. Public Bitsocial routers will see the lookup.</span>
+          </label>
           <footer>
             <span>
               For discussion, visit{' '}
@@ -379,7 +384,7 @@ function Report({ dismiss }: { dismiss: () => void }) {
               <button className='button button-small' type='button' onClick={close}>
                 {t('cancel')}
               </button>
-              <button className='button button-small button-primary' type='submit' disabled={!draft.message.trim() || draft.needsReview}>
+              <button className='button button-small button-primary' type='submit' disabled={!draft.message.trim() || !useReportsHub || draft.needsReview}>
                 {t('bug_send')}
               </button>
             </div>

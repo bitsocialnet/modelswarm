@@ -8,7 +8,7 @@ export function pageKind(): string {
 export async function connectReporter(signal: AbortSignal) {
   const { bitsocialRouters, checkSigningOrigin, closing, peerNetwork, startPkc } = await import('./discussion-client');
   checkSigningOrigin();
-  // Reuse public hub discovery, without reading or saving a discussion identity.
+  // The reader added the reports hub for this send only. Never change their followed hubs.
   const pkc = await startPkc(peerNetwork(bitsocialRouters), signal);
   return { pkc, release: () => closing(pkc.destroy(), 3000) };
 }
