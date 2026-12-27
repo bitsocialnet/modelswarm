@@ -32,8 +32,8 @@ export default function Home() {
             {!introduced && (
               <>
                 <div className={styles.actions}>
-                  <a className='button button-primary button-small' href='#/release#try'>
-                    Try a model in your browser
+                  <a className='button button-primary button-small' href={isDesktop() ? '#/release#setup' : '#/release#try'}>
+                    {isDesktop() ? 'Run Qwen on this Mac' : 'Try a model in your browser'}
                   </a>
                   <a className='button button-small' href='#/models'>
                     Find a model
