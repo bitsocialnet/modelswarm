@@ -1,3 +1,4 @@
+import { bugReportingEnabled, openBugReport } from '../components/bug-report';
 import { Logo } from '../components/logo/logo';
 import { SwarmField } from '../components/swarm-field/swarm-field';
 import { REPO } from '../data/content';
@@ -14,7 +15,7 @@ const groups = [
     ['Sign a release', '#/hub#publish'],
   ],
   ['Help', ['How it works', '#/how'], ['Compare projects', '#/how#compare'], ['Common questions', '#/how#faq'], ['Mirrors', '#/how#mirrors']],
-  ['Project', ['Source code', REPO], ['Report a problem', REPO + '/issues'], ['Bitsocial', 'https://bitsocial.net']],
+  ['Project', ['Source code', REPO], ['Bitsocial', 'https://bitsocial.net']],
 ] as const;
 export function Footer() {
   return (
@@ -38,6 +39,17 @@ export function Footer() {
                     <a href={href}>{label}</a>
                   </li>
                 ))}
+                {name === 'Help' && (
+                  <li>
+                    {bugReportingEnabled ? (
+                      <button type='button' aria-haspopup='dialog' onClick={openBugReport}>
+                        Report a bug
+                      </button>
+                    ) : (
+                      <a href={REPO + '/issues'}>Report a problem</a>
+                    )}
+                  </li>
+                )}
               </ul>
             </div>
           ))}

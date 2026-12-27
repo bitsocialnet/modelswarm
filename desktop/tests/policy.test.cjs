@@ -72,8 +72,11 @@ test('accept exact replay settings, allowing peers only on an explicit transfer'
 });
 
 test('do not pass arbitrary remote pages or custom protocols to the OS', () => {
+  assert.ok(webLink('https://images.bitsocialforge.com/'));
+  assert.ok(webLink('https://seedit.app/#/s/example'));
   assert.ok(webLink('https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF'));
   for (const link of [
+    'https://images.bitsocialforge.com.example.com/',
     'mailto:me@example.com',
     'file:///tmp/foo',
     'https://github.com:9090',

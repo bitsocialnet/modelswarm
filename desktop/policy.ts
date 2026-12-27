@@ -102,6 +102,8 @@ const links = new Set([
   'modelswarm.org',
   'creativecommons.org',
   'github.com',
+  'images.bitsocialforge.com',
+  'seedit.app',
   'huggingface.co',
   'bitsocial.net',
   'bsips.bitsocial.net',

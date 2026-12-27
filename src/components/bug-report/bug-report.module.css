@@ -1,0 +1,178 @@
+.report {
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.report :where(h2, p, dl, dd) {
+  margin: 0;
+}
+.report > :is(form, .progress),
+.report .progress form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--bug-gap, 12px);
+}
+.report :is(header, footer, .attach, .images, .actions) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.report > header {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.report :is(button:enabled, summary) {
+  cursor: pointer;
+}
+.report .actions {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+.report :is(textarea, input:not([type='file'], [type='checkbox'])) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.report textarea {
+  resize: vertical;
+}
+.report .images img {
+  display: block;
+  object-fit: contain;
+  max-width: 100%;
+  width: 74px;
+  height: 60px;
+  margin-bottom: 4px;
+}
+.report details dl {
+  margin-top: var(--bug-gap, 12px);
+  font: 12px/1.6 var(--font-mono);
+  text-align: left;
+}
+.report details dl div {
+  display: grid;
+  grid-template-columns: 11ch minmax(0, 1fr);
+}
+.report iframe {
+  border: 0;
+  width: 100%;
+  height: min(55vh, 500px);
+}
+.report .attach > a {
+  text-decoration: underline;
+}
+.report [hidden] {
+  display: none;
+}
+.report .widget:empty {
+  display: none;
+}
+.report .widget {
+  max-width: 100%;
+  overflow: auto;
+}
+
+/* Match the comparison dialog, with the same fields as the discussion composer. */
+dialog.report {
+  --bug-gap: 1rem;
+  width: 32rem;
+  padding: 0 clamp(1rem, 4vw, 1.75rem) 1.5rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-block);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  overscroll-behavior: contain;
+}
+
+.report::backdrop {
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(5px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.report > header {
+  margin-bottom: var(--bug-gap);
+  padding-block: 1.125rem;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.report h2 {
+  font-size: clamp(1.4rem, 5vw, 1.75rem);
+  line-height: 1.15;
+}
+
+.report .close {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 50%;
+  color: var(--text);
+  background: none;
+  font: 1.5rem/1 var(--font);
+  cursor: pointer;
+}
+
+.report .close:hover {
+  border-color: var(--dim);
+  background: var(--rule);
+}
+
+.report :is(textarea, input:not([type='file'], [type='checkbox'])) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--console);
+  color: var(--text);
+  font: 1rem/1.5 var(--font);
+}
+
+.report :is(p, .attach span, footer > span, dt),
+.report textarea::placeholder {
+  color: var(--dim);
+}
+
+.report :is(p, .attach, footer) {
+  font-size: 0.875rem;
+}
+
+.destination {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.report a {
+  color: var(--text);
+}
+
+.report details {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--console);
+}
+
+.report summary {
+  font: 600 0.9375rem/1.5 var(--font-display);
+}
+
+.report dl {
+  font: 0.8125rem/1.7 var(--font-mono);
+}
+
+.report [role='alert'] {
+  color: var(--fault);
+}
