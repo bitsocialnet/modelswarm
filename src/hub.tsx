@@ -4,6 +4,7 @@ import { DesktopRun } from './components/desktop/desktop-run';
 import { FileCheck } from './components/run-setup/file-check';
 import { Copy, RunSetup } from './components/run-setup/run-setup';
 import { ReleaseDiscussion } from './components/discussion/discussion';
+import { ArrowLeftIcon } from './components/icons/icons';
 import { Signer } from './components/person/person';
 import { personFor } from './lib/people';
 import { Footer } from './sections/footer';
@@ -17,6 +18,7 @@ import { hubFile, hubPage, hubQuery, inspectHub, readHubSelection, signCommand, 
 import { readPins, pinKey, pinPage, type ModelPin } from './lib/saved-models';
 import type { VerifiedBundle } from './lib/verify-bundle';
 import { sampleFromLink, settingsFromLink, settingsPage } from './lib/model-fit';
+import modelPage from './model-page.module.css';
 import styles from './hub.module.css';
 
 function Browse({ pins, publish }: { pins: ModelPin[]; publish: boolean }) {
@@ -481,9 +483,10 @@ export default function Hub() {
   return (
     <>
       <main id='main' className={'wrap ' + styles.main}>
-        <p>
-          <a href='#/models'>Models</a> / <a href='#/hub'>Open a model</a>
-        </p>
+        <a className={modelPage.back} href={selection || publish ? '#/hub' : '#/models'}>
+          <ArrowLeftIcon size={14} />
+          {selection || publish ? 'Open a model' : 'Models'}
+        </a>
         <h1 id={!selection && publish ? 'publish' : undefined}>{selection?.repo || (publish ? 'Sign a release' : 'Open a model')}</h1>
         {!selection ? (
           <Browse pins={pins} publish={publish} />

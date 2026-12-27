@@ -3,7 +3,7 @@
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 1rem;
-  padding-block: 3rem 6rem;
+  padding-block: 2rem 6rem;
   overflow-wrap: anywhere;
 }
 .main > *,
