@@ -21,6 +21,7 @@ export async function publishReport(
   report: { title: string; content: string },
   signal: AbortSignal,
   onCheck: (check: Check, answer: (value: string) => void) => void,
+  onSent?: () => void,
 ) {
   signal.throwIfAborted();
   const signer = await pkc.createSigner();
@@ -59,7 +60,9 @@ export async function publishReport(
           void post.publishChallengeAnswers({ challengeAnswers: { [index]: value } }).catch(fail);
         });
       });
-      void post.publish().catch(fail);
+      void post.publish().then(() => {
+        if (!asked && !signal.aborted) onSent?.();
+      }, fail);
     });
   } finally {
     // This post is single use. Leave the user's shared PKC client running.

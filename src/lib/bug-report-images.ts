@@ -70,22 +70,27 @@ async function verify(slot: HTMLElement, signal: AbortSignal) {
 async function imageBody(file: File) {
   const image = await createImageBitmap(file);
   try {
-    if (image.width * image.height > 32_000_000) throw new Error('image size');
     const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
     const context = canvas.getContext('2d');
     if (!context) throw new Error('canvas');
-    context.drawImage(image, 0, 0);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, file.type, 0.94));
-    if (!blob || blob.size > 10_000_000) throw new Error('image size');
-    return blob;
+    // Re-encoding can increase the byte count, especially if the browser
+    // falls back to PNG. Resize from the original pixels to stay under 10 MB.
+    let scale = Math.min(1, 8192 / Math.max(image.width, image.height), Math.sqrt(32_000_000 / (image.width * image.height)));
+    for (;;) {
+      canvas.width = Math.max(1, Math.floor(image.width * scale));
+      canvas.height = Math.max(1, Math.floor(image.height * scale));
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, file.type, 0.94));
+      if (blob && blob.size > 0 && blob.size <= 10_000_000) return blob;
+      if (Math.max(canvas.width, canvas.height) <= 512) throw new Error('image size');
+      scale *= 0.7;
+    }
   } finally {
     image.close();
   }
 }
 const uploaded = new WeakMap<File, string>();
-export async function uploadScreenshots(files: File[], slot: HTMLElement, signal: AbortSignal, startUpload: () => void) {
+export async function uploadScreenshots(files: File[], slot: HTMLElement, signal: AbortSignal) {
   if (!validScreenshots(files)) throw new Error('image size');
   const urls: string[] = [];
   // Forge issues one token per file. Only one interactive check may occupy the slot.
@@ -96,7 +101,6 @@ export async function uploadScreenshots(files: File[], slot: HTMLElement, signal
       urls.push(cached);
       continue;
     }
-    startUpload();
     const blob = await imageBody(file);
     signal.throwIfAborted();
     const body = new FormData();
@@ -104,7 +108,15 @@ export async function uploadScreenshots(files: File[], slot: HTMLElement, signal
     body.append('turnstile_sitekey', sitekey);
     body.append('file', blob, 'screenshot.' + blob.type.split('/')[1]);
     signal.throwIfAborted();
-    const response = await fetch('https://img-api.bitsocialforge.com/api/upload', { method: 'POST', body, signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    // Verification can require user input. Only time the HTTP transfer.
+    const transfer = AbortSignal.any([signal, AbortSignal.timeout(300000)]);
+    const response = await fetch('https://img-api.bitsocialforge.com/api/upload', {
+      method: 'POST',
+      body,
+      signal: transfer,
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    });
     if (!response.ok) throw new Error('upload');
     const data = await response.json();
     const url = typeof data?.url === 'string' ? canonicalScreenshot(data.url) : undefined;

@@ -192,14 +192,23 @@ async function submit({ draft, details, slot, controller }: Attempt, show: (stat
   // Give each network phase its own deadline. Reading consent and
   // answering the community challenge should not consume that time.
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const startDeadline = (ms = 210000) => {
+  const startDeadline = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       controller.abort();
       show({ kind: 'edit', error: t(failure) });
-    }, ms);
+    }, 210000);
   };
-  signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+  // Closing cannot retract a publication already sent. Warn on reopen,
+  // but not if we stopped before publishing or while still answering.
+  let awaitingReceipt = false;
+  const onAbort = () => {
+    clearTimeout(timer);
+    if (awaitingReceipt) {
+      saved = { ...draft, needsReview: true };
+    }
+  };
+  signal.addEventListener('abort', onAbort, { once: true });
   try {
     startDeadline();
     const client = await connectReporter(signal);
@@ -207,30 +216,42 @@ async function submit({ draft, details, slot, controller }: Attempt, show: (stat
       signal.throwIfAborted();
       clearTimeout(timer);
       failure = 'upload_failed';
-      const links = await uploadScreenshots(draft.files, slot, signal, () => startDeadline(300000));
+      const links = await uploadScreenshots(draft.files, slot, signal);
       signal.throwIfAborted();
       const link = canonicalScreenshot(draft.link);
       if (link) links.push(link);
       const report = makeReport(draft.message, details, links);
       if (!report) throw new Error('upload');
-      failure = 'bug_unconfirmed';
+      failure = 'bug_connection';
       startDeadline();
-      const receipt = await publishReport(client.pkc, report, signal, (check, answer) => {
-        if (signal.aborted) return;
-        clearTimeout(timer);
-        show({
-          kind: 'check',
-          challenge: {
-            check,
-            answer(value) {
-              if (signal.aborted) return;
-              startDeadline();
-              show({ kind: 'sending' });
-              answer(value);
+      const sent = () => {
+        awaitingReceipt = true;
+        failure = 'bug_unconfirmed';
+      };
+      const receipt = await publishReport(
+        client.pkc,
+        report,
+        signal,
+        (check, answer) => {
+          if (signal.aborted) return;
+          clearTimeout(timer);
+          awaitingReceipt = false;
+          show({
+            kind: 'check',
+            challenge: {
+              check,
+              answer(value) {
+                if (signal.aborted) return;
+                sent();
+                startDeadline();
+                show({ kind: 'sending' });
+                answer(value);
+              },
             },
-          },
-        });
-      });
+          });
+        },
+        sent,
+      );
       if (!signal.aborted) {
         saved = empty();
         show({ kind: 'done', receipt });
@@ -244,6 +265,7 @@ async function submit({ draft, details, slot, controller }: Attempt, show: (stat
   } catch (e) {
     if (!signal.aborted) show({ kind: 'edit', error: t(e instanceof Error && e.message === 'declined' ? 'bug_declined' : failure) });
   } finally {
+    signal.removeEventListener('abort', onAbort);
     clearTimeout(timer);
     controller.abort();
   }
