@@ -18,8 +18,8 @@ import { defaultHub } from './social-state.ts';
 
 const networkFor = (addresses: readonly string[]) => peerNetwork(addresses.some((address) => address !== defaultHub) ? bitsocialRouters : []);
 
-const maxThreads = 24;
-const maxReplies = 64;
+const maxThreads = 60;
+const maxReplies = 200;
 
 // The parts of an SDK page this reader uses. Counts are the hub's own claim; authors and text are checked here.
 type PageComment = {
@@ -38,8 +38,7 @@ const line = (value: unknown, limit: number) => (typeof value === 'string' && va
 const newest = (pages: Partial<Record<string, Page>> | undefined) => pages?.new ?? pages?.hot ?? pages?.best ?? Object.values(pages ?? {})[0];
 
 const dated = ({ raw }: PageComment) => (typeof raw?.comment?.timestamp === 'number' ? raw.comment.timestamp : 0);
-const listed = (page: Page | undefined) =>
-  (page?.comments ?? []).filter((post) => !post.removed && !post.deleted && !post.pendingApproval).toSorted((a, b) => dated(b) - dated(a));
+const listed = (page: Page | undefined) => (page?.comments ?? []).filter((post) => !post.removed && !post.deleted && !post.pendingApproval);
 
 // Reads several hubs over one connection and hands over each as it arrives. A hub that cannot be read is skipped.
 export async function readHubs(addresses: readonly string[], via: 'peers' | 'gateway', signal: AbortSignal, onHub: (hub: HubSnapshot) => void): Promise<void> {
@@ -87,8 +86,16 @@ async function readHub(pkc: Awaited<ReturnType<typeof startPkc>>, address: strin
         })
       : carried;
     let complete = !page?.nextCid;
-    let replyCount = 0;
-    for (const item of listed(page)) {
+    // The limits go to the newest posts in the hub, whichever thread they are in: a run of an old release is still news.
+    const when = (post: PageComment) => (dated(post) <= latest ? dated(post) : 0);
+    const newestFirst = (posts: PageComment[]) => posts.toSorted((a, b) => when(b) - when(a));
+    const found = listed(page).map((item) => {
+      const carried = newest(item.replies?.pages);
+      return { item, answers: newestFirst(listed(carried)), more: carried ? Boolean(carried.nextCid) : Object.keys(item.replies?.pageCids ?? {}).length > 0 };
+    });
+    const chosen = new Set(newestFirst(found.flatMap(({ answers }) => answers)).slice(0, maxReplies));
+    const active = ({ item, answers }: (typeof found)[number]) => Math.max(when(item), ...answers.filter((answer) => chosen.has(answer)).map(when));
+    for (const { item, answers, more } of found.toSorted((a, b) => active(b) - active(a))) {
       if (threads.length >= maxThreads) {
         skipped.push(item.cid);
         continue;
@@ -96,18 +103,16 @@ async function readHub(pkc: Awaited<ReturnType<typeof startPkc>>, address: strin
       const post = await checked(item, (raw, cid) => verifyHubPost(raw, cid, address));
       if (!post) continue;
       const replies: HubThread['replies'] = [];
-      const answers = newest(item.replies?.pages);
-      let partial = answers ? Boolean(answers.nextCid) : Object.keys(item.replies?.pageCids ?? {}).length > 0;
+      let partial = more;
       const target = { community: address, postCid: post.cid, releaseCid: post.cid, publisher: address };
-      for (const answer of listed(answers)) {
-        if (replyCount >= maxReplies) {
+      for (const answer of answers) {
+        if (!chosen.has(answer)) {
           partial = true;
           skipped.push(answer.cid);
           continue;
         }
         const reply = await checked(answer, (raw, cid) => verifyDiscussionReply(raw, cid, target));
         if (!reply) continue;
-        replyCount++;
         replies.push({ ...reply, upvotes: count(answer.upvoteCount) });
       }
       if (partial) complete = false;

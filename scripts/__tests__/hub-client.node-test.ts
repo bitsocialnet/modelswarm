@@ -125,7 +125,24 @@ test('a thread says when the hub has more replies than were read', async (t) => 
   assert.deepEqual(await partial({ pages: { new: { comments } } }), [1, undefined]);
   assert.deepEqual(await partial({ pages: { new: { comments, nextCid: 'older' } } }), [1, true]);
   assert.deepEqual(await partial({ pages: {}, pageCids: { new: 'not carried' } }), [0, true]);
-  assert.deepEqual(await partial({ pages: { new: { comments: Array.from({ length: 65 }, () => comments[0]) } } }), [64, true]);
+  assert.deepEqual(await partial({ pages: { new: { comments: Array.from({ length: 201 }, () => ({ ...comments[0] })) } } }), [200, true]);
+});
+
+test('a new run of an old release is read before older posts, however many threads the hub has', async (t) => {
+  browserStorage(t);
+  const { thread, target } = await makeDiscussionFixture();
+  const old = await signedReply('An early reply', target);
+  const run = await signedReply('Ran it today', target, { timestamp: 1730009999 });
+  const busy = { pages: { new: { comments: [old, run].map(({ cid, comment }) => ({ cid, raw: { comment } })) } } };
+  const questions = await Promise.all(Array.from({ length: 60 }, (_, index) => record(reader, { content: `Question ${index}`, timestamp: 1730000001 + index }, 0)));
+  const comments = [
+    ...questions.toReversed().map(({ cid, comment }) => ({ cid, raw: { comment } })),
+    { cid: thread.cid, raw: { comment: thread.comment }, replies: busy },
+  ];
+  const [hub] = await read(mockPkc(() => hubWith({ new: { comments } })));
+  assert.equal(hub.threads.length, 60);
+  assert.deepEqual([hub.threads[0].cid, hub.threads[0].replies.map(({ text }) => text)], [thread.cid, ['Ran it today', 'An early reply']]);
+  assert.deepEqual(hub.skipped, [questions[0].cid]);
 });
 
 test('the newest posts are read, whatever order the hub carries them in', async (t) => {
@@ -160,7 +177,7 @@ test('a post dated in the future is left out, so it cannot stay on top of the fe
     { cid: thread.cid, raw: { comment: thread.comment }, replies },
   ];
   const [hub] = await read(mockPkc(() => hubWith({ new: { comments } })));
-  assert.deepEqual([hub.threads.map(({ cid, replies }) => [cid, replies.length]), hub.skipped], [[[thread.cid, 0]], [question.cid, reply.cid]]);
+  assert.deepEqual([hub.threads.map(({ cid, replies }) => [cid, replies.length]), new Set(hub.skipped)], [[[thread.cid, 0]], new Set([question.cid, reply.cid])]);
 });
 
 test('a release listed from a profile its signer does not own is not shown as theirs', async (t) => {
