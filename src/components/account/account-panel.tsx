@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { accountSettingsUrl } from '../../lib/bsip26';
 import { deleteEarlier, logOut } from '../../lib/account-session';
+import { accountStart } from '../../lib/account-state';
 import { useAccountState } from '../../lib/account-store';
 import { openAccount } from '../../lib/accounts';
 import { addressForKey } from '../../lib/discussion-client-protocol';
@@ -13,7 +14,9 @@ import styles from './account.module.css';
 
 // The account on You: who the reader is signed up as, their profile, their key and how to leave.
 export default function AccountPanel({ address }: { address?: string }) {
-  const { session, earlier } = useAccountState();
+  const state = useAccountState();
+  const { session, earlier } = state;
+  const known = accountStart(state, address) === 'login';
   const active = session !== undefined && session.address === address;
   return (
     <section className={styles.account} aria-labelledby='account'>
@@ -25,17 +28,19 @@ export default function AccountPanel({ address }: { address?: string }) {
           <p>
             {session
               ? `You’re logged in as ${session.email}, but your key is no longer in this browser. Log in again to post.`
-              : address
-                ? 'You have a key in this browser and no account. Sign up to use the same key in other browsers and to get a public profile.'
-                : 'You sign up when you first post. Reading, downloading and saving runs need no account.'}
+              : known
+                ? 'You’re logged out. Your key is still in this browser. Log in again to post.'
+                : address
+                  ? 'You have a key in this browser and no account. Sign up to use the same key in other browsers and to get a public profile.'
+                  : 'You sign up when you first post. Reading, downloading and saving runs need no account.'}
           </p>
           <div className={styles.buttons}>
-            {!session && (
+            {!known && (
               <button type='button' className='button button-small' onClick={() => void openAccount('signup')}>
                 Sign up
               </button>
             )}
-            <button type='button' className={`button button-small ${session ? '' : 'button-quiet'}`} onClick={() => void openAccount('login')}>
+            <button type='button' className={`button button-small ${known ? '' : 'button-quiet'}`} onClick={() => void openAccount('login')}>
               Log in
             </button>
           </div>

@@ -60,7 +60,7 @@ async function open(pending: Pending, token: string, key: string) {
   try {
     if (savedKey() !== key) throw problem('key_changed');
     const { profile } = accountState();
-    updateAccountState({ session, pending: undefined, ownKey: undefined, profile: profile?.address === session.address ? profile : undefined });
+    updateAccountState({ session, pending: undefined, ownKey: undefined, loggedOut: undefined, profile: profile?.address === session.address ? profile : undefined });
   } catch (error) {
     await revoke(session);
     throw error instanceof LocalError ? error : problem('not_saved');
@@ -172,7 +172,7 @@ export function deleteEarlier(key: string) {
 export function markOwnKey(address: string) {
   const { session } = accountState();
   if (session?.address === address) return;
-  updateAccountState({ ownKey: address, session: undefined, pending: undefined });
+  updateAccountState({ ownKey: address, session: undefined, pending: undefined, loggedOut: undefined });
   if (session) void revoke(session);
 }
 
@@ -193,7 +193,7 @@ export async function logOut(removeKey: boolean): Promise<void> {
   const { session } = accountState();
   if (!session) return;
   const key = savedKey();
-  updateAccountState({ session: undefined, profile: undefined });
+  updateAccountState({ session: undefined, profile: undefined, loggedOut: removeKey ? undefined : session.address });
   if (removeKey && key && addressForKey(key) === session.address) localStorage.removeItem(identityStorageKey);
   await revoke(session);
 }

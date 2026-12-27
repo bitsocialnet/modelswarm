@@ -19,6 +19,8 @@ export type AccountState = {
   pending?: Pending;
   /** The public half of a key its owner brought. It can post without an account. */
   ownKey?: string;
+  /** The key someone logged out of and left here. It has an account, so they are asked to log in rather than sign up. */
+  loggedOut?: string;
   /** The account service the reader chose instead of the one this build names. */
   host?: string;
   /** The key whose profile the service runs, and the posts already copied there. */
@@ -61,7 +63,7 @@ export function readAccountState(stored: string | null): AccountState {
     return { earlier: [] };
   }
   if (!isObject(value)) return { earlier: [] };
-  const { session: open, ownKey, host, profile, backedUp } = value;
+  const { session: open, ownKey, loggedOut, host, profile, backedUp } = value;
   const session = readPending(open);
   const token = isObject(open) ? open.token : undefined;
   const pending = readPending(value.pending);
@@ -69,6 +71,7 @@ export function readAccountState(stored: string | null): AccountState {
     ...(session && typeof token === 'string' && /^[\w-]{16,256}$/.test(token) ? { session: { ...session, token } } : {}),
     ...(pending ? { pending } : {}),
     ...(isKey(ownKey) ? { ownKey } : {}),
+    ...(isKey(loggedOut) ? { loggedOut } : {}),
     ...(text(host, 255) ? { host } : {}),
     ...(isObject(profile) && isKey(profile.address) && Array.isArray(profile.copied)
       ? { profile: { address: profile.address, copied: profile.copied.filter((cid): cid is string => text(cid, 128)).slice(-maxCopied) } }
@@ -81,6 +84,10 @@ export function readAccountState(stored: string | null): AccountState {
 /** Whether a key can post: its owner signed up with it, or brought it themself. */
 export const mayPostAs = ({ session, ownKey }: AccountState, address: string | undefined) =>
   address !== undefined && (session?.address === address || ownKey === address);
+
+/** What to open for someone who cannot post yet: log-in if the key here has an account, sign-up otherwise. */
+export const accountStart = ({ session, loggedOut }: AccountState, address: string | undefined) =>
+  session || (address !== undefined && loggedOut === address) ? 'login' : 'signup';
 
 /** The profile record after posts were copied to it. */
 export const withCopied = (profile: AccountState['profile'], address: string, cids: readonly string[]) => ({

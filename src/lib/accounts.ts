@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ComponentType } from 'react';
-import { mayPostAs } from './account-state';
+import { accountStart, mayPostAs } from './account-state';
 import { accountState } from './account-store';
 import type { SharedPost } from './profile-feed';
 import { savedAddress } from './identity';
@@ -48,8 +48,9 @@ export async function openAccount(start: AccountDialogProps['start'], waiting?: 
 
 /** Asks for an account before a first post or vote. Someone who signed up, or brought their own key, is not asked. */
 export async function requireAccount(waiting: 'post' | 'vote'): Promise<boolean> {
-  if (!import.meta.env.VITE_ACCOUNT_SERVICE || mayPostAs(accountState(), await savedAddress())) return true;
-  return openAccount(accountState().session ? 'login' : 'signup', waiting);
+  if (!import.meta.env.VITE_ACCOUNT_SERVICE) return true;
+  const address = await savedAddress();
+  return mayPostAs(accountState(), address) || openAccount(accountStart(accountState(), address), waiting);
 }
 
 /** Lets a key post without an account, because its owner put it here themself. */

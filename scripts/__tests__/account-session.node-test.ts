@@ -4,7 +4,7 @@ import { addressForKey } from '../../src/lib/discussion-client-protocol.ts';
 import { browserModule, browserStorage } from './discussion-client-fixture.ts';
 
 const { accountProblem, bringKey, deleteEarlier, logIn, logOut, markOwnKey, signUp, verifySignUp } = await browserModule('account-session.ts');
-const { mayPostAs, readAccountState, withCopied } = await browserModule('account-state.ts');
+const { accountStart, mayPostAs, readAccountState, withCopied } = await browserModule('account-state.ts');
 const { accountState, updateAccountState } = await browserModule('account-store.ts');
 const { deriveAccountSecrets, encryptAccountKey } = await browserModule('bsip26.ts');
 const { identityStorageKey, savedKey } = await browserModule('identity.ts');
@@ -182,9 +182,13 @@ test('logging out ends the session at the service and removes the key only when 
   await logOut(false);
   assert.deepEqual([savedKey(), accountState().session, accountState().profile, seen.at(-1)!.authorization], [here, undefined, undefined, 'Bearer ' + token]);
   assert.equal(mayPostAs(accountState(), addressForKey(here)), false);
+  assert.equal(accountStart(accountState(), addressForKey(here)), 'login', 'The key left here has an account');
+  assert.equal(accountStart(accountState(), addressForKey(elsewhere)), 'signup');
   await signUp(form);
+  assert.equal(accountState().loggedOut, undefined);
   await logOut(true);
   assert.equal(savedKey(), null);
+  assert.equal(accountStart(accountState(), undefined), 'signup');
   storage.setItem(identityStorageKey, here);
   await signUp(form);
   markOwnKey(addressForKey(elsewhere));

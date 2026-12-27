@@ -1,5 +1,6 @@
 import { updateAccountState } from '../../lib/account-store';
 import { addressForKey } from '../../lib/discussion-client-protocol';
+import { savedKey } from '../../lib/identity';
 
 /** Downloads a private key as the plain text any Bitsocial app can import, and returns the file's name. */
 export function saveKeyFile(key: string): string {
@@ -11,6 +12,7 @@ export function saveKeyFile(key: string): string {
   link.download = name;
   link.click();
   URL.revokeObjectURL(url);
-  updateAccountState({ backedUp: address });
+  // An earlier key can be saved too. That says nothing about the one in use.
+  if (savedKey() === key) updateAccountState({ backedUp: address });
   return name;
 }
