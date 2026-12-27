@@ -32,11 +32,14 @@ export default function Home() {
             {!introduced && (
               <>
                 <div className={styles.actions}>
-                  <a className='button button-small' href='#/how'>
-                    How it works
+                  <a className='button button-primary button-small' href='#/release#try'>
+                    Try a model in your browser
                   </a>
-                  <a className='button button-small button-quiet' href='#/models'>
+                  <a className='button button-small' href='#/models'>
                     Find a model
+                  </a>
+                  <a className='button button-small button-quiet' href='#/how'>
+                    How it works
                   </a>
                 </div>
                 <button type='button' className={styles.close} aria-label='Hide this introduction' onClick={() => updateSocialState({ introduced: true })}>
