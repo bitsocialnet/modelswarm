@@ -107,13 +107,21 @@ This updates `src/data/qwen-thread.json`. Rerun the export to refresh the saved 
 
 You can save a local run for any curated GGUF. To enable signed replies, first share a signed release in a Bitsocial community as above. A catalogue operator can then link that specific crosspost to each matching file.
 
+If the original publisher has not signed a release, you can sign a copy. Write its manifest from the pinned files first. This needs no key.
+
+```sh
+cli/.venv/bin/python catalogue/curated_manifest.py OWNER/REPO --output release.json
+```
+
+The command downloads each curated file of the repository from its pinned revision, checks its size, SHA-256 and BitTorrent pieces root against the catalogue, and deletes it before the next one. The largest file needs 37 GB of free space; `--work-dir` picks the disk. If a download fails or takes longer than an hour, run the same command again and it continues. It raises the piece size where needed, so the manifest stays within the 1 MiB that a node reads from an `ipfs://` address. Add the manifest to IPFS, then [publish and share it](../cli/RELEASES.md). Keep the repository’s own name: the site uses it, with the signing key, to say that the project signed a copy and did not make the model. Say the same in the model card, and keep the card short, because every reader of the hub downloads it.
+
 ```sh
 cli/.venv/bin/python catalogue/community.py wire-curated COMMUNITY POST_CID
 ```
 
 The exporter verifies the crosspost and signed announcement, fetches the manifest by its signed digest and checks its name and version. Only GGUFs with the exact path, size, SHA-256 and BitTorrent pieces root in the curated catalogue qualify. The catalogue supplies the quantization. A third party can sign a copy, so check the signing key separately from the upstream repository. Each refresh replaces only that crosspost and preserves other threads.
 
-The default export writes an ignored development preview in `src/data/curated-threads.local.json`. To include an **already public** thread in static builds, run the command again with `--public`. This writes `src/data/curated-threads.json` after a complete scan. Review the identifiers and reply text before distributing a build. No RPC credentials or signing keys belong in snapshots.
+The default export writes an ignored development preview in `src/data/curated-threads.local.json`. To include an **already public** thread in static builds, run the command again with `--public`. This updates `src/data/curated-threads.json` after a complete scan. It is empty until a public thread is linked. Review the identifiers and reply text before distributing a build. No RPC credentials or signing keys belong in snapshots.
 
 ## Check pinned download availability
 

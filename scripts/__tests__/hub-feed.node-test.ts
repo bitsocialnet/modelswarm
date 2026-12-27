@@ -1,15 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { curatedThreads } from '../../src/data/curated-threads.ts';
 import { savedHubs } from '../../src/data/hubs.ts';
+import { projectCopy, reportedFile } from '../../src/lib/bundled-hub.ts';
 import { accepts, allReplies, feedItems, ranOn, repliesTo, tally, unlisted, upvotesAfter, withReplies, withSaved, type HubSnapshot } from '../../src/lib/hub-feed.ts';
 
 const author = '12D3KooWAnQ5KXPm4KsJznawGTHHSoB2p8rUb1wGR8N3uQa8jyHG';
 const you = '12D3KooWPScxBcVT3CadVmLrbCKnWg3Ciputo9MYWAz2dU9BEvmJ';
-const [saved] = savedHubs;
+// The Qwen thread alone, so that connecting curated files to the hub does not change these tests.
+const saved: HubSnapshot = { ...savedHubs[0], threads: savedHubs[0].threads.slice(0, 1) };
 const reply = (cid: string, text: string, by = author, timestamp = 1800000000) => ({ cid, author: by, text, timestamp, upvotes: 0 });
 
 test('the saved hub fills the feed with its release and both signed runs, newest first', () => {
-  const items = feedItems(savedHubs);
+  const items = feedItems([saved]);
   assert.deepEqual(
     items.map(({ kind }) => kind),
     ['run', 'run', 'release'],
@@ -18,6 +21,23 @@ test('the saved hub fills the feed with its release and both signed runs, newest
   // The release belongs to the key that signed it, not to the moderator who listed it.
   assert.equal(items[2].author, saved.threads[0].release?.publisher);
   assert.notEqual(items[2].author, saved.threads[0].author);
+});
+
+test('only the project’s own key marks a release as its copy of a catalogue model', () => {
+  const { release } = saved.threads[0];
+  assert.ok(release);
+  const name = 'unsloth/SmolLM2-360M-Instruct-GGUF';
+  assert.equal(projectCopy({ publisher: release.publisher, name })?.repo, name);
+  assert.equal(projectCopy({ publisher: author, name }), undefined);
+  // The Qwen release carries the project's name and stays news.
+  assert.equal(projectCopy(release), undefined);
+});
+
+test('every curated thread names bundled files and appears once in the saved hub', () => {
+  for (const { file } of curatedThreads) assert.ok(reportedFile(file)?.file.curated, file.path);
+  const wired = curatedThreads.filter(({ community }) => community === saved.address).map(({ postCid }) => postCid);
+  assert.deepEqual(new Set(savedHubs[0].threads.slice(1).map(({ cid }) => cid)), new Set(wired));
+  assert.equal(new Set(savedHubs[0].threads.map(({ cid }) => cid)).size, savedHubs[0].threads.length);
 });
 
 test('a hub accepts a kind of post only when every challenge lets a new reader skip it', () => {

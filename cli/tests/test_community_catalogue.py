@@ -85,7 +85,8 @@ class CommunityExportTests(unittest.TestCase):
             manifest = {**release, "files": [{"format": "gguf", "path": f["path"], "size": f["bytes"],
                                               "sha256": f["sha256"], "pieces_root": f["piecesRoot"]} for f in files]}
             reply = {"cid": "reply", "author": "author", "text": "works", "timestamp": 1, "extra": "sensitive"}
-            post = {"postCid": "post", "releaseCid": "release", "publisher": "mirror", "replies": [reply], "release": release}
+            post = {"postCid": "post", "releaseCid": "release", "publisher": "mirror", "replies": [reply], "release": release,
+                    "author": "maintainer", "timestamp": 20, "releasedAt": 10}
             feed = {"entries": [post], "community": "hub", "truncated": False}
             rpc = "ws://localhost/sensitive"
             with patch.object(exporter, "SITE_DATA", data), patch.object(exporter, "bridge", return_value=feed), \
@@ -96,6 +97,9 @@ class CommunityExportTests(unittest.TestCase):
                 self.assertEqual(output.name, "curated-threads.local.json")
                 self.assertEqual(result["files"], len(files))
                 self.assertNotIn("sensitive", output.read_text())
+                saved = json.loads(output.read_bytes())["entries"][0]
+                self.assertEqual((saved["author"], saved["timestamp"], saved["release"]),
+                                 ("maintainer", 20, {"name": "mirror/release", "version": "1", "timestamp": 10}))
                 self.assertEqual([e["file"]["quantization"] for e in json.loads(output.read_bytes())["entries"]],
                                  [f["quantization"] for f in files])
                 manifest["files"] = [manifest["files"][0]]

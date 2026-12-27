@@ -1,11 +1,15 @@
 import type { HubSnapshot } from '../lib/hub-feed.ts';
 import { defaultHub } from '../lib/social-state.ts';
+import { curatedThreads } from './curated-threads.ts';
 import thread from './qwen-thread.json' with { type: 'json' };
 import release from './demo-release.json' with { type: 'json' };
 
-// What the bundled hub held when its thread was saved. It shows at once and stays readable while the hub is
-// unreachable. Every field was read from the hub's signed records.
-export const savedAt = thread.observedAt;
+// A release of several files has one thread and one entry for each file.
+const curated = new Map(curatedThreads.filter(({ community }) => community === defaultHub).map((entry) => [entry.postCid, entry]));
+
+// What the bundled hub held when its threads were saved. It shows at once and stays readable while the hub is
+// unreachable. Every field was read from the hub's signed records. The oldest copy dates them all.
+export const savedAt = [thread, ...curated.values()].map(({ observedAt }) => observedAt).toSorted()[0];
 export const savedHubs: HubSnapshot[] = [
   {
     address: defaultHub,
@@ -26,6 +30,15 @@ export const savedHubs: HubSnapshot[] = [
         upvotes: 0,
         replies: thread.replies.map((reply) => ({ ...reply, upvotes: 0 })),
       },
+      ...Array.from(curated.values(), ({ postCid, community, author, timestamp, releaseCid, publisher, release: { name, version, timestamp: signedAt }, replies }) => ({
+        cid: postCid,
+        hub: community,
+        author,
+        timestamp,
+        release: { cid: releaseCid, publisher, name, version, timestamp: signedAt },
+        upvotes: 0,
+        replies: replies.map((reply) => ({ ...reply, upvotes: 0 })),
+      })),
     ],
   },
 ];

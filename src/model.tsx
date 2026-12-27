@@ -11,6 +11,8 @@ import { isEndangered } from './lib/preservation';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { reportFileFor } from './lib/run-report';
 import { findWeight, importedModelPage } from './data/catalogue-links';
+import { curatedThread } from './data/curated-threads';
+import { personFor } from './lib/people';
 import { settingsPage } from './lib/model-fit';
 import { RunSetup } from './components/run-setup/run-setup';
 import { DesktopRun } from './components/desktop/desktop-run';
@@ -90,6 +92,10 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
   const observed = observedAt?.slice(0, 10);
   const listing = model.file ? openFaceListing(model.name) : `https://pirateface.co/${model.name.split('/').map(encodeURIComponent).join('/')}`;
   const upstream = model.upstream?.startsWith('https://') ? model.upstream : undefined;
+  // Someone else can sign a copy so that runs have a thread. The page keeps that apart from the people behind the model.
+  const thread = (file ? [file] : weights).map(({ sha256 }) => curatedThread(sha256)).find(Boolean);
+  const signer = thread && personFor(thread.publisher);
+  const signerLink = signer && <a href={signer.href}>{signer.name ?? `the key …${thread.publisher.slice(-6)}`}</a>;
 
   return (
     <>
@@ -99,7 +105,13 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
           Models
         </a>
         <Signer name={owner ?? 'Unknown publisher'}>
-          <span>Not signed. Listed by {source}.</span>
+          {signerLink ? (
+            <span>
+              Not signed by {owner ?? 'its publisher'}. A copy is signed by {signerLink}.
+            </span>
+          ) : (
+            <span>Not signed. Listed by {source}.</span>
+          )}
           {owner && <a href={catalogueSearch(owner)}>More from {owner}</a>}
         </Signer>
         <h1>{repo}</h1>
@@ -160,6 +172,12 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
               <SectionLink target='source'>Where it comes from</SectionLink>
             </h2>
             <p>{source} indexed this torrent. Check the original publisher and license before you use or redistribute the files.</p>
+            {signerLink && (
+              <p>
+                {signerLink} signed a copy of this file list so you can share how the files run. It did not make the model, and {owner ?? 'the publisher'} has not signed
+                it.
+              </p>
+            )}
             {isEndangered(model.seeders) && (
               <p>
                 <strong>Endangered swarm</strong> · {formatSeeders(model.seeders)} on {source}
@@ -192,6 +210,14 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
                 <div>
                   <dt>{file ? 'Selected file' : 'Files include'}</dt>
                   <dd>{file?.path ?? variant}</dd>
+                </div>
+              )}
+              {thread && (
+                <div>
+                  <dt>Copy signed by</dt>
+                  <dd>
+                    <code>{thread.publisher}</code>
+                  </dd>
                 </div>
               )}
               {model.infohash && (

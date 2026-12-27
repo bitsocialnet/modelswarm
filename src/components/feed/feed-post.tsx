@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { demoModel } from '../../data/demo-model';
 import release from '../../data/demo-release.json';
-import { savedHubs } from '../../data/hubs';
+import bundledThread from '../../data/qwen-thread.json';
+import { curatedThreads } from '../../data/curated-threads';
 import { formatBytes, formatLicense, modelPage, type Model } from '../../data/catalogue';
-import { reportedFile } from '../../lib/bundled-hub';
+import { bundledByHash, projectCopy, reportedFile } from '../../lib/bundled-hub';
 import { isDesktop } from '../../lib/desktop';
 import { hubPage } from '../../lib/hub';
 import { seeditThread, type FeedItem, type HubSnapshot } from '../../lib/hub-feed';
@@ -19,14 +20,43 @@ import styles from '../post/post.module.css';
 
 const bundled = (item: FeedItem) => item.thread.release?.cid === release.release_cid;
 const title = (item: FeedItem) => (bundled(item) ? demoModel.title : (item.thread.release?.name ?? item.thread.title ?? 'a post'));
-// ModelSwarm shows the whole of the thread it bundles. Another hub can list the same release, with its own replies.
-// Seedit cannot find ModelSwarm's own hub, so other threads there open on its page here.
+// The pages that show the whole of a thread this copy bundles.
+const pages = new Map(curatedThreads.map(({ postCid, file }) => [postCid, bundledByHash.get(file.sha256)?.file.page]));
+pages.set(bundledThread.postCid, demoModel.page);
+// Another hub can list the same release, with its own replies. Seedit cannot find ModelSwarm's own hub, so other
+// threads there open on its page here.
 function conversation({ hub, thread }: FeedItem) {
   if (hub !== defaultHub) return seeditThread(hub, thread.cid);
-  return thread.cid === savedHubs[0].threads[0].cid ? '#/release#discussion-title' : `#/hubs?hub=${hub}`;
+  const page = pages.get(thread.cid);
+  return page ? page + '#discussion-title' : `#/hubs?hub=${hub}`;
+}
+
+// A copy the project signed so that readers have somewhere to report runs. The card names who published the files.
+function CopyCard({ copy: { repo, files } }: { copy: NonNullable<ReturnType<typeof projectCopy>> }) {
+  const [owner, name] = repo.split('/');
+  const [smallest, ...others] = files.filter(({ curated }) => curated);
+  return (
+    <div className={styles.card}>
+      <h3>
+        <a href={smallest.page}>{name}</a>
+      </h3>
+      <p className={styles.quiet}>{owner} published these files. ModelSwarm signed a copy so you can share how they run. It did not make the model.</p>
+      <ul className='meta' aria-label='Details'>
+        <li>{[smallest, ...others].map(({ quantization }) => quantization).join(', ')}</li>
+        <li>From {formatBytes(smallest.bytes)}</li>
+      </ul>
+      <div className={styles.buttons}>
+        <a className='button button-small' href={smallest.page + '#run-reports'}>
+          Run reports
+        </a>
+      </div>
+    </div>
+  );
 }
 
 function ReleaseCard({ item }: { item: Extract<FeedItem, { kind: 'release' }> }) {
+  const copy = projectCopy(item.release);
+  if (copy) return <CopyCard copy={copy} />;
   if (!bundled(item))
     return (
       <div className={styles.card}>
@@ -84,7 +114,7 @@ export function FeedPost({ item, hub, you }: FeedPostProps) {
   let action: ReactNode;
   let content: ReactNode;
   if (item.kind === 'release') {
-    action = 'signed a release';
+    action = projectCopy(item.release) ? 'signed a copy' : 'signed a release';
     content = <ReleaseCard item={item} />;
   } else if (item.kind === 'run') {
     // The file decides the name, not the thread: anyone can reply to a release with a report about another file.

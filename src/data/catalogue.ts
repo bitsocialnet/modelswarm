@@ -2,6 +2,7 @@ import { threadsForFile, type RunReportFile, type WeightIdentity } from '../lib/
 import { demoModel } from './demo-model';
 import release from './demo-release.json';
 import curated from './openface.json';
+import { curatedThreads } from './curated-threads';
 import { curatedImport, demoMirror, type CuratedSources } from '../lib/model-sources';
 import { importedModelPage } from './catalogue-links';
 import { importModel, type ImportedModel } from './catalogue-imports';
@@ -96,11 +97,9 @@ const publicThread = import.meta.glob<ReleaseDiscussionSnapshot>('./qwen-thread.
 const localCurated = import.meta.env.DEV
   ? import.meta.glob<CuratedThreads>('./curated-threads.local.json', { import: 'default' })['./curated-threads.local.json']
   : undefined;
-const publicCurated = import.meta.glob<CuratedThreads>('./curated-threads.json', { import: 'default' })['./curated-threads.json'];
 
 export async function loadCuratedDiscussions(file: WeightIdentity): Promise<ReleaseDiscussionSnapshot[]> {
-  const index = await (localCurated ?? publicCurated)?.();
-  if (!index) return [];
+  const index = (await localCurated?.()) ?? { version: 1, entries: curatedThreads };
   return threadsForFile(index, file).map(({ publisher, releaseCid, community, postCid, observedAt, replies }) => ({
     publisher,
     releaseCid,

@@ -11,15 +11,15 @@ import {
   publishTimeout,
   startPkc,
 } from './discussion-client.ts';
-import { addressForKey, DiscussionError, validateCid, validateIdentity, verifyDiscussionReply, verifyHubPost } from './discussion-client-protocol.ts';
+import { addressForKey, DiscussionError, validateCid, validateIdentity, verifyDiscussionReply, verifyHubPost, type HubPost } from './discussion-client-protocol.ts';
 import { identityStorageKey, savedKey } from './identity.ts';
 import { accepts, type HubSnapshot, type HubThread } from './hub-feed.ts';
 import { defaultHub } from './social-state.ts';
 
 const networkFor = (addresses: readonly string[]) => peerNetwork(addresses.some((address) => address !== defaultHub) ? bitsocialRouters : []);
 
-const maxThreads = 24;
-const maxReplies = 64;
+const maxThreads = 60;
+const maxReplies = 200;
 
 // The parts of an SDK page this reader uses. Counts are the hub's own claim; authors and text are checked here.
 type PageComment = {
@@ -38,8 +38,7 @@ const line = (value: unknown, limit: number) => (typeof value === 'string' && va
 const newest = (pages: Partial<Record<string, Page>> | undefined) => pages?.new ?? pages?.hot ?? pages?.best ?? Object.values(pages ?? {})[0];
 
 const dated = ({ raw }: PageComment) => (typeof raw?.comment?.timestamp === 'number' ? raw.comment.timestamp : 0);
-const listed = (page: Page | undefined) =>
-  (page?.comments ?? []).filter((post) => !post.removed && !post.deleted && !post.pendingApproval).toSorted((a, b) => dated(b) - dated(a));
+const listed = (page: Page | undefined) => (page?.comments ?? []).filter((post) => !post.removed && !post.deleted && !post.pendingApproval);
 
 // Reads several hubs over one connection and hands over each as it arrives. A hub that cannot be read is skipped.
 export async function readHubs(addresses: readonly string[], via: 'peers' | 'gateway', signal: AbortSignal, onHub: (hub: HubSnapshot) => void): Promise<void> {
@@ -74,7 +73,6 @@ async function readHub(pkc: Awaited<ReturnType<typeof startPkc>>, address: strin
       if (post && post.timestamp <= latest && !(post.release && post.release.timestamp > latest)) return post;
       skipped.push(cid);
     };
-    const threads: HubThread[] = [];
     // A hub carries its "hot" page, where votes choose the posts. Unless that is all of them, ask for the newest.
     const pages = hub.posts.pages as Partial<Record<string, Page>>;
     const carried = newest(pages);
@@ -87,32 +85,41 @@ async function readHub(pkc: Awaited<ReturnType<typeof startPkc>>, address: strin
         })
       : carried;
     let complete = !page?.nextCid;
-    let replyCount = 0;
-    for (const item of listed(page)) {
-      if (threads.length >= maxThreads) {
-        skipped.push(item.cid);
+    // The limits go to the newest posts in the hub, whichever thread they are in: a run of an old release is still news.
+    const when = (post: PageComment) => (dated(post) <= latest ? dated(post) : 0);
+    const found = listed(page).map((item) => {
+      const carried = newest(item.replies?.pages);
+      const answers = listed(carried).toSorted((a, b) => when(b) - when(a));
+      const partial = carried ? Boolean(carried.nextCid) : Object.keys(item.replies?.pageCids ?? {}).length > 0;
+      return { item, answers, partial, active: Math.max(when(item), ...answers.slice(0, 1).map(when)) };
+    });
+    const kept: ((typeof found)[number] & { post: HubPost; replies: HubThread['replies'] })[] = [];
+    for (const entry of found.toSorted((a, b) => b.active - a.active)) {
+      if (kept.length >= maxThreads) {
+        skipped.push(entry.item.cid);
         continue;
       }
-      const post = await checked(item, (raw, cid) => verifyHubPost(raw, cid, address));
-      if (!post) continue;
-      const replies: HubThread['replies'] = [];
-      const answers = newest(item.replies?.pages);
-      let partial = answers ? Boolean(answers.nextCid) : Object.keys(item.replies?.pageCids ?? {}).length > 0;
-      const target = { community: address, postCid: post.cid, releaseCid: post.cid, publisher: address };
-      for (const answer of listed(answers)) {
-        if (replyCount >= maxReplies) {
-          partial = true;
-          skipped.push(answer.cid);
-          continue;
-        }
-        const reply = await checked(answer, (raw, cid) => verifyDiscussionReply(raw, cid, target));
-        if (!reply) continue;
-        replyCount++;
-        replies.push({ ...reply, upvotes: count(answer.upvoteCount) });
-      }
-      if (partial) complete = false;
-      threads.push({ ...post, upvotes: count(item.upvoteCount), replies, ...(partial && { partial }) });
+      const post = await checked(entry.item, (raw, cid) => verifyHubPost(raw, cid, address));
+      if (post) kept.push({ ...entry, post, replies: [] });
     }
+    // Only what was checked counts, so replies nobody will see cannot push out the ones that can be shown.
+    let replyCount = 0;
+    const answers = kept.flatMap((thread) => thread.answers.map((answer) => ({ thread, answer })));
+    for (const { thread, answer } of answers.toSorted((a, b) => when(b.answer) - when(a.answer))) {
+      if (replyCount >= maxReplies) {
+        thread.partial = true;
+        skipped.push(answer.cid);
+        continue;
+      }
+      const { cid: postCid } = thread.post;
+      const target = { community: address, postCid, releaseCid: postCid, publisher: address };
+      const reply = await checked(answer, (raw, cid) => verifyDiscussionReply(raw, cid, target));
+      if (!reply) continue;
+      replyCount++;
+      thread.replies.push({ ...reply, upvotes: count(answer.upvoteCount) });
+    }
+    const threads: HubThread[] = kept.map(({ post, item, replies, partial }) => ({ ...post, upvotes: count(item.upvoteCount), replies, ...(partial && { partial }) }));
+    if (kept.some(({ partial }) => partial)) complete = false;
     let people: HubSnapshot['people'];
     if (hub.statsCid)
       try {

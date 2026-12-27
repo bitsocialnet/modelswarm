@@ -4,8 +4,9 @@ import smol from '../../data/smollm2-runs.json';
 import { demoModel } from '../../data/demo-model';
 import type { DiscussionReply, DiscussionSnapshot } from '../../lib/discussion-client';
 import type { ReportReference } from '../../lib/discussion-links';
+import { reportedFile } from '../../lib/bundled-hub';
 import { isProjectReport, personFor } from '../../lib/people';
-import { readLocalRun, readRunReport, type RunReportFile, type RunReportInput } from '../../lib/run-report';
+import { parseRunReport, readLocalRun, readRunReport, type RunReportFile, type RunReportInput } from '../../lib/run-report';
 import { Post, Posts } from '../post/post';
 import { RunCard } from '../post/run-card';
 import postStyles from '../post/post.module.css';
@@ -18,7 +19,11 @@ function timestamp(value: number) {
   return Number.isFinite(date.getTime()) ? date.toLocaleString() : 'Time unavailable';
 }
 
-export type ThreadPost = DiscussionReply & { report?: RunReportInput };
+export type ThreadPost = DiscussionReply & {
+  report?: RunReportInput;
+  /** The file a report names when it is another one, because a release of several files has one thread. */
+  other?: RunReportFile;
+};
 
 // Every signed reply is a post. One that parses as a run report for this exact file is a table row too.
 // Match project trials and signed replies to the same file before comparing them.
@@ -28,7 +33,8 @@ export function splitThread(live: DiscussionSnapshot | null, snapshot: ReleaseDi
   const posts: ThreadPost[] = [];
   for (const reply of replies) {
     const report = readRunReport(reply.text, reportFile) ?? undefined;
-    posts.push({ ...reply, report });
+    const elsewhere = report ? null : parseRunReport(reply.text);
+    posts.push({ ...reply, report: report ?? elsewhere?.report, other: elsewhere?.file });
     if (report)
       rows.push({
         key: reply.cid,
@@ -86,19 +92,24 @@ type RepliesProps = {
   onAsk?: (report: ReportReference) => void;
 };
 
+function OtherFile({ file }: { file: RunReportFile }) {
+  const page = reportedFile(file)?.file.page;
+  return <h3>{page ? <a href={page + '#run-reports'}>{file.path}</a> : file.path}</h3>;
+}
+
 export function DiscussionReplies({ posts, publisher, you, onAsk }: RepliesProps) {
   if (!posts.length) return null;
   return (
     <Posts label='Discussion replies'>
-      {posts.map(({ cid, author, text, timestamp: posted, report }) => (
+      {posts.map(({ cid, author, text, timestamp: posted, report, other }) => (
         <li key={cid}>
           <Post
             person={personFor(author, { you, project: isProjectReport(cid) })}
-            action={(report ? 'ran this file' : 'replied') + (author === publisher ? ' · signed this release' : '')}
+            action={(other ? 'ran another file' : report ? 'ran this file' : 'replied') + (author === publisher ? ' · signed this release' : '')}
             date={posted}
             actions={
               <>
-                {report && (
+                {report && !other && (
                   <button type='button' className='button button-small' disabled={!onAsk} onClick={() => onAsk?.({ author, cid })}>
                     Ask author
                   </button>
@@ -123,7 +134,13 @@ export function DiscussionReplies({ posts, publisher, you, onAsk }: RepliesProps
               </>
             }
           >
-            {report ? <RunCard report={report} sameFile /> : <p className={postStyles.text}>{text}</p>}
+            {report ? (
+              <RunCard report={report} sameFile={!other}>
+                {other && <OtherFile file={other} />}
+              </RunCard>
+            ) : (
+              <p className={postStyles.text}>{text}</p>
+            )}
           </Post>
         </li>
       ))}

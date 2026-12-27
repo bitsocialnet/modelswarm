@@ -1,6 +1,7 @@
 import { use, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { catalogueSnapshot } from '../../data/catalogue';
+import { projectCopy } from '../../lib/bundled-hub';
 import { feedItems, ranOn, type FeedItem } from '../../lib/hub-feed';
 import { useHubs } from '../../lib/hub-reader';
 import { measuredGroups } from '../../lib/measured-feed';
@@ -58,7 +59,11 @@ export function Feed() {
   const requested = params.get('show') as Tab | 'following' | null;
   const tab = requested && Object.hasOwn(options, requested) ? requested : 'all';
   const items = feedItems(hubs);
-  const shown = items.filter((item) => (tab === 'following' ? people.includes(item.author) : tab === 'all' || item.kind === tab));
+  // The project signs copies of other people's models so that runs have a thread. They are listings, not news, and
+  // would bury what people posted, so only Releases shows them.
+  const copies = new Set(items.flatMap((item) => (item.kind === 'release' && projectCopy(item.release)?.repo) || []));
+  const listing = (item: FeedItem) => item.kind === 'release' && projectCopy(item.release) !== undefined;
+  const shown = items.filter((item) => (tab === 'following' ? people.includes(item.author) : tab === 'all' ? !listing(item) : item.kind === tab));
   // Runs on hardware like the reader's come first. The rest keep their order.
   const near = (match: boolean) => (match ? 0 : 1);
   if (machine) shown.sort((a, b) => near(a.kind === 'run' && ranOn(a.report, machine)) - near(b.kind === 'run' && ranOn(b.report, machine)));
@@ -104,7 +109,7 @@ export function Feed() {
           )}
         </Section>
       )}
-      {(tab === 'all' || tab === 'release') && <Listings limit={tab === 'all' ? 3 : 8} />}
+      {(tab === 'all' || tab === 'release') && <Listings limit={tab === 'all' ? 3 : 8} except={tab === 'all' ? undefined : copies} />}
       <p className={styles.end}>
         You’re up to date{followed.length > 0 && ` with ${followed.length} ${followed.length === 1 ? 'hub' : 'hubs'}`}.{' '}
         <a href='#/hubs'>{followed.length === 1 ? 'Follow another hub' : 'Choose hubs'}</a>
@@ -113,9 +118,9 @@ export function Feed() {
   );
 }
 
-function Listings({ limit }: { limit: number }) {
+function Listings({ limit, except }: { limit: number; except?: Set<string> }) {
   const snapshot = use(catalogueSnapshot());
-  const models = snapshot?.models.filter((model) => model.kind === 'import' && model.file).slice(0, limit) ?? [];
+  const models = snapshot?.models.filter((model) => model.kind === 'import' && model.file && !except?.has(model.name)).slice(0, limit) ?? [];
   if (!models.length) return null;
   return (
     <Section
