@@ -3,8 +3,8 @@
 import argparse
 import json
 from pathlib import Path
+import shutil
 import sys
-import tempfile
 from urllib.parse import quote
 
 from modelswarm.cli import write_new
@@ -28,22 +28,35 @@ def piece_size(total):
     return size
 
 
-def curated_manifest(entry, version, work_dir=None):
+def curated_manifest(entry, version, work):
+    """Checks one file at a time in the folder `work`. After an interruption, the same folder continues the work."""
     name, revision = entry["name"], entry["revision"]
     pieces = piece_size(sum(file["bytes"] for file in entry["files"]))
+    work.mkdir(mode=0o700, exist_ok=True)
+    cache, checked = work / "hub", work / "checked.json"
+    done = json.loads(checked.read_bytes()) if checked.exists() else {}
     files = []
     for file in sorted(entry["files"], key=lambda item: item["path"]):
         path = file["path"]
-        print(f"Checking {name}@{revision}/{path} ({file['bytes']} bytes)", file=sys.stderr, flush=True)
-        # One file is on disk at a time, because a whole repository can take 90 GB.
-        with tempfile.TemporaryDirectory(dir=work_dir) as scratch, \
-                _hub_payload(PublicHub(Path(scratch), timeout=PublicHub.MAX_TIMEOUT), name, revision, path, None) as payload:
-            validate_file_format(payload, "gguf")
-            url = f"https://huggingface.co/{name}/resolve/{revision}/{quote(path, safe='/')}"
-            found = describe_file(payload, path, "gguf", [{"type": "http", "url": url}], pieces)
+        key = f"{revision}/{pieces}/{path}"
+        found = done.get(key)
+        fetched = found is None
+        if fetched:
+            print(f"Checking {name}@{revision}/{path} ({file['bytes']} bytes)", file=sys.stderr, flush=True)
+            with _hub_payload(PublicHub(cache, timeout=PublicHub.MAX_TIMEOUT), name, revision, path, None) as payload:
+                validate_file_format(payload, "gguf")
+                url = f"https://huggingface.co/{name}/resolve/{revision}/{quote(path, safe='/')}"
+                found = describe_file(payload, path, "gguf", [{"type": "http", "url": url}], pieces)
         if (found["size"], found["sha256"], found["pieces_root"]) != (file["bytes"], file["sha256"], file["piecesRoot"]):
             raise ValueError(f"{path} differs from the curated catalogue")
         files.append(found)
+        if fetched:
+            done[key] = found
+            partial = work / "checked.json.new"
+            partial.write_text(json.dumps(done), encoding="utf-8")
+            partial.replace(checked)
+            # One file is on disk at a time, because a whole repository can take 90 GB.
+            shutil.rmtree(cache, ignore_errors=True)
     encoded = encode_manifest(validate_manifest({
         "schema": SCHEMA, "name": name, "version": version, "license": entry["license"], "files": files}))
     if len(encoded) > MAX_IPFS_MANIFEST_BYTES:
@@ -56,7 +69,7 @@ def main():
     parser.add_argument("repo", help="a repository in src/data/openface.json, such as Qwen/Qwen3-14B-GGUF")
     parser.add_argument("-o", "--output", type=Path, required=True, help="new manifest file")
     parser.add_argument("--version", default="curated-v1", help="release version (default: curated-v1)")
-    parser.add_argument("--work-dir", type=Path, help="directory with room for the largest file (default: the system's)")
+    parser.add_argument("--work-dir", type=Path, help="directory with room for the largest file (default: next to the manifest)")
     args = parser.parse_args()
     try:
         if args.output.exists() or not args.output.parent.is_dir():
@@ -64,9 +77,14 @@ def main():
         entry = next((item for item in json.loads(CATALOGUE.read_bytes())["entries"] if item["name"] == args.repo), None)
         if entry is None:
             raise ValueError("this repository is not in the curated catalogue")
-        encoded = curated_manifest(entry, args.version, args.work_dir)
+        work = (args.work_dir or args.output.parent) / f"{args.output.name}.work"
+        encoded = curated_manifest(entry, args.version, work)
         write_new(args.output, encoded)
-    except (OSError, ValueError, UpstreamError) as error:
+        (work / "checked.json").unlink()
+        work.rmdir()
+    except UpstreamError as error:
+        parser.exit(1, f"{error}\nRun the same command again to continue.\n")
+    except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps({"manifest": str(args.output), "files": len(entry["files"]), "bytes": len(encoded)}))
 

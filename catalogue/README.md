@@ -113,7 +113,7 @@ If the original publisher has not signed a release, you can sign a copy. Write i
 cli/.venv/bin/python catalogue/curated_manifest.py OWNER/REPO --output release.json
 ```
 
-The command downloads each curated file of the repository from its pinned revision, checks its size, SHA-256 and BitTorrent pieces root against the catalogue, and deletes it before the next one. The largest file needs 37 GB of free space; `--work-dir` picks the disk. It raises the piece size where needed, so the manifest stays within the 1 MiB that a node reads from an `ipfs://` address. Add the manifest to IPFS, then [publish and share it](../cli/RELEASES.md). Keep the repository’s own name: the site uses it, with the signing key, to say that the project signed a copy and did not make the model. Say the same in the model card, and keep the card short, because every reader of the hub downloads it.
+The command downloads each curated file of the repository from its pinned revision, checks its size, SHA-256 and BitTorrent pieces root against the catalogue, and deletes it before the next one. The largest file needs 37 GB of free space; `--work-dir` picks the disk. If a download fails or takes longer than an hour, run the same command again and it continues. It raises the piece size where needed, so the manifest stays within the 1 MiB that a node reads from an `ipfs://` address. Add the manifest to IPFS, then [publish and share it](../cli/RELEASES.md). Keep the repository’s own name: the site uses it, with the signing key, to say that the project signed a copy and did not make the model. Say the same in the model card, and keep the card short, because every reader of the hub downloads it.
 
 ```sh
 cli/.venv/bin/python catalogue/community.py wire-curated COMMUNITY POST_CID
