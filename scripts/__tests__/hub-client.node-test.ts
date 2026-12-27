@@ -145,6 +145,29 @@ test('a new run of an old release is read before older posts, however many threa
   assert.deepEqual(hub.skipped, [questions[0].cid]);
 });
 
+test('replies that cannot be shown leave room for the ones that can', async (t) => {
+  browserStorage(t);
+  const { thread, target } = await makeDiscussionFixture();
+  const report = await signedReply('Works here', target);
+  const elsewhere = await signedReply('About another post', { ...target, postCid: target.releaseCid }, { timestamp: 1730009999 });
+  const picture = await record(reader, { link: 'https://example.com/a.png', timestamp: 1730000001 }, 0);
+  const many = Array.from({ length: 200 }, () => ({ cid: elsewhere.cid, raw: { comment: elsewhere.comment } }));
+  const comments = [
+    { cid: picture.cid, raw: { comment: picture.comment }, replies: { pages: { new: { comments: many } } } },
+    { cid: thread.cid, raw: { comment: thread.comment }, replies: { pages: { new: { comments: [...many, { cid: report.cid, raw: { comment: report.comment } }] } } } },
+  ];
+  const [hub] = await read(
+    mockPkc(
+      () => hubWith({ new: { comments } }),
+      async () => ({ content: '{}' }),
+    ),
+  );
+  assert.deepEqual(
+    hub.threads.map(({ cid, replies, partial }) => [cid, replies.map(({ text }) => text), partial]),
+    [[thread.cid, ['Works here'], undefined]],
+  );
+});
+
 test('the newest posts are read, whatever order the hub carries them in', async (t) => {
   browserStorage(t);
   const [older, newer] = [await record(reader, { content: 'Older' }, 0), await record(reader, { content: 'Newer', timestamp: 1730000001 }, 0)];

@@ -11,7 +11,7 @@ import {
   publishTimeout,
   startPkc,
 } from './discussion-client.ts';
-import { addressForKey, DiscussionError, validateCid, validateIdentity, verifyDiscussionReply, verifyHubPost } from './discussion-client-protocol.ts';
+import { addressForKey, DiscussionError, validateCid, validateIdentity, verifyDiscussionReply, verifyHubPost, type HubPost } from './discussion-client-protocol.ts';
 import { identityStorageKey, savedKey } from './identity.ts';
 import { accepts, type HubSnapshot, type HubThread } from './hub-feed.ts';
 import { defaultHub } from './social-state.ts';
@@ -73,7 +73,6 @@ async function readHub(pkc: Awaited<ReturnType<typeof startPkc>>, address: strin
       if (post && post.timestamp <= latest && !(post.release && post.release.timestamp > latest)) return post;
       skipped.push(cid);
     };
-    const threads: HubThread[] = [];
     // A hub carries its "hot" page, where votes choose the posts. Unless that is all of them, ask for the newest.
     const pages = hub.posts.pages as Partial<Record<string, Page>>;
     const carried = newest(pages);
@@ -88,36 +87,39 @@ async function readHub(pkc: Awaited<ReturnType<typeof startPkc>>, address: strin
     let complete = !page?.nextCid;
     // The limits go to the newest posts in the hub, whichever thread they are in: a run of an old release is still news.
     const when = (post: PageComment) => (dated(post) <= latest ? dated(post) : 0);
-    const newestFirst = (posts: PageComment[]) => posts.toSorted((a, b) => when(b) - when(a));
     const found = listed(page).map((item) => {
       const carried = newest(item.replies?.pages);
-      return { item, answers: newestFirst(listed(carried)), more: carried ? Boolean(carried.nextCid) : Object.keys(item.replies?.pageCids ?? {}).length > 0 };
+      const answers = listed(carried).toSorted((a, b) => when(b) - when(a));
+      const partial = carried ? Boolean(carried.nextCid) : Object.keys(item.replies?.pageCids ?? {}).length > 0;
+      return { item, answers, partial, active: Math.max(when(item), ...answers.slice(0, 1).map(when)) };
     });
-    const chosen = new Set(newestFirst(found.flatMap(({ answers }) => answers)).slice(0, maxReplies));
-    const active = ({ item, answers }: (typeof found)[number]) => Math.max(when(item), ...answers.filter((answer) => chosen.has(answer)).map(when));
-    for (const { item, answers, more } of found.toSorted((a, b) => active(b) - active(a))) {
-      if (threads.length >= maxThreads) {
-        skipped.push(item.cid);
+    const kept: ((typeof found)[number] & { post: HubPost; replies: HubThread['replies'] })[] = [];
+    for (const entry of found.toSorted((a, b) => b.active - a.active)) {
+      if (kept.length >= maxThreads) {
+        skipped.push(entry.item.cid);
         continue;
       }
-      const post = await checked(item, (raw, cid) => verifyHubPost(raw, cid, address));
-      if (!post) continue;
-      const replies: HubThread['replies'] = [];
-      let partial = more;
-      const target = { community: address, postCid: post.cid, releaseCid: post.cid, publisher: address };
-      for (const answer of answers) {
-        if (!chosen.has(answer)) {
-          partial = true;
-          skipped.push(answer.cid);
-          continue;
-        }
-        const reply = await checked(answer, (raw, cid) => verifyDiscussionReply(raw, cid, target));
-        if (!reply) continue;
-        replies.push({ ...reply, upvotes: count(answer.upvoteCount) });
-      }
-      if (partial) complete = false;
-      threads.push({ ...post, upvotes: count(item.upvoteCount), replies, ...(partial && { partial }) });
+      const post = await checked(entry.item, (raw, cid) => verifyHubPost(raw, cid, address));
+      if (post) kept.push({ ...entry, post, replies: [] });
     }
+    // Only what was checked counts, so replies nobody will see cannot push out the ones that can be shown.
+    let replyCount = 0;
+    const answers = kept.flatMap((thread) => thread.answers.map((answer) => ({ thread, answer })));
+    for (const { thread, answer } of answers.toSorted((a, b) => when(b.answer) - when(a.answer))) {
+      if (replyCount >= maxReplies) {
+        thread.partial = true;
+        skipped.push(answer.cid);
+        continue;
+      }
+      const { cid: postCid } = thread.post;
+      const target = { community: address, postCid, releaseCid: postCid, publisher: address };
+      const reply = await checked(answer, (raw, cid) => verifyDiscussionReply(raw, cid, target));
+      if (!reply) continue;
+      replyCount++;
+      thread.replies.push({ ...reply, upvotes: count(answer.upvoteCount) });
+    }
+    const threads: HubThread[] = kept.map(({ post, item, replies, partial }) => ({ ...post, upvotes: count(item.upvoteCount), replies, ...(partial && { partial }) }));
+    if (kept.some(({ partial }) => partial)) complete = false;
     let people: HubSnapshot['people'];
     if (hub.statsCid)
       try {
