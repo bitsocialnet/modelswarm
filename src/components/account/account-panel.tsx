@@ -89,7 +89,7 @@ function SignedIn({ address }: { address: string }) {
             See my profile
           </a>
         )}
-        {phase === 'idle' && !hosted && (
+        {phase === 'idle' && !hosted && session.service.node && (
           <button type='button' className='button button-small' onClick={() => void setUpProfile(true)}>
             Set up my profile
           </button>
