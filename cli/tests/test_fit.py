@@ -165,6 +165,10 @@ class FitTests(unittest.TestCase):
         choose = lambda options: fit.recommend(self.metadata.return_value, options, fit.memory("gpu:16"), 2048, "f16")[0]
         self.assertEqual(choose(files), files[2])
         self.assertEqual(choose(files[:2]), files[1])
+        # An MTP marker after the quantization does not hide it.
+        for name in ("demo-Q8_0-mtp.gguf", "demo-Q8_0-MTP-00001-of-00002.gguf"):
+            mtp = UpstreamFile(name, 4500, "b" * 64, "sha256")
+            self.assertEqual(choose([files[0], mtp]), mtp)
 
     def test_standard_variants_first_and_header_requires_an_exact_pin(self):
         self.assertEqual(self.command("fit", REPO, "--memory", "gpu:16")["file"]["path"], Q8)

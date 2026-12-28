@@ -130,8 +130,8 @@ def memory_budget(capacity):
 
 
 def _whole(path):
-    # Rank a split model by its quantization, not as an unnamed file.
-    return re.sub(r"-\d{5}-of-\d{5}(?=\.gguf$)", "", path, flags=re.I)
+    # Rank a split model, or one with an MTP head, by its quantization instead of as an unnamed file.
+    return re.sub(r"(?:[._-]mtp)?(?:-\d{5}-of-\d{5})?(?=\.gguf$)", "", path, count=1, flags=re.I)
 
 
 def _rank(file):

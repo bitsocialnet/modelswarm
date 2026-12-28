@@ -51,7 +51,7 @@ export function recommend(files: HubFile[], memory: Memory, settings: RunSetting
   // Match cli/src/modelswarm/fit.py. A larger custom variant of the same
   // precision need not displace a common format such as Q8_0.
   const ranked = files.map((file) => {
-    const variant = /(?:^|[/._-])(?:UD[-_])?(I?Q([4568])(?:_[a-z0-9]+)+)\.gguf$/i.exec(file.path.replace(/-\d{5}-of-\d{5}(?=\.gguf$)/i, ''));
+    const variant = /(?:^|[/._-])(?:UD[-_])?(I?Q([4568])(?:_[a-z0-9]+)+)\.gguf$/i.exec(file.path.replace(/(?:[._-]mtp)?(?:-\d{5}-of-\d{5})?(?=\.gguf$)/i, ''));
     const common = !!variant && ['Q4_K_M', 'Q5_K_M', 'Q6_K', 'Q8_0'].includes(variant[1].toUpperCase());
     return { file, bits: Number(variant?.[2] ?? 0), common };
   });
