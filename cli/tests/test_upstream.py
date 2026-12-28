@@ -13,7 +13,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from modelswarm import __version__
-from modelswarm.upstream import PublicHub, UpstreamError
+from modelswarm.upstream import PublicHub, UpstreamError, _retry_hint
 
 
 @dataclass
@@ -158,6 +158,11 @@ def public_hub_fixture(files=None, lfs_paths=()):
 
 
 class UpstreamTests(unittest.TestCase):
+    def test_rate_limit_says_when_to_try_again(self):
+        self.assertEqual(_retry_hint('"api";r=0;t=212', None), "Try again in 4 minutes")
+        self.assertEqual(_retry_hint(None, "30"), "Try again in 1 minute")
+        self.assertEqual(_retry_hint(None, "Wed, 21 Oct 2026 07:28:00 GMT"), "Try again in a few minutes")
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name).resolve()

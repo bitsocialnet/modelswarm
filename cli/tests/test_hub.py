@@ -167,6 +167,79 @@ class HubTests(unittest.TestCase):
             self.assertFalse(launch.called)
             self.assertFalse(list(self.cache.rglob("snapshots")))
 
+    def test_a_split_model_is_one_choice_and_runs_from_its_first_part(self):
+        parts = ["big/demo-Q5_K_M-00001-of-00002.gguf", "big/demo-Q5_K_M-00002-of-00002.gguf"]
+        for number, path in enumerate(parts):
+            self.state.files[path] = GGUF + bytes([number])
+            self.state.lfs_paths.add(path)
+        with patch("modelswarm.runtime.shutil.which", return_value="llama-cli"), patch("modelswarm.runtime.launch") as launch:
+            self.command("run", self.state.repo, "--file", parts[0], "--prompt", "hi")
+            result = launch.call_args.args[2]
+            self.assertEqual(result["files"], parts)
+            self.assertTrue(all((Path(result["snapshot"]) / path).is_file() for path in parts))
+            launch.reset_mock()
+            # Rejected before a download: the wrong part, and runtimes or reports that take one file.
+            self.command("run", self.state.repo, "--file", parts[1], expected=1)
+            self.command("run", self.state.repo, "--file", parts[0], "--runtime", "ollama", expected=1)
+            refused = self.command("run", self.state.repo, "--file", parts[0], "--report", str(self.root / "r.json"), "--sample", "planet-v1", expected=1)
+            self.assertIn("--report covers single-file models", refused)
+            self.assertFalse(launch.called)
+        with patch("modelswarm.runtime.subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as process:
+            with patch("modelswarm.runtime.shutil.which", return_value="/bin/llama-completion"):
+                self.command("run", self.state.repo, "--file", parts[0], "--sample", "planet-v1", "--offline",
+                             "--revision", self.state.commit)
+            command = process.call_args.args[0]
+            self.assertTrue(Path(command[command.index("-m") + 1]).as_posix().endswith(parts[0]))
+        choice = self.command("fit", self.state.repo, "--memory", "gpu:16", "--file", parts[0])["file"]
+        self.assertEqual((choice["bytes"], [part["path"] for part in choice["parts"]]), (2 * len(GGUF) + 2, parts))
+
+    def test_a_hash_pins_a_split_model_only_with_its_commit(self):
+        parts = ["demo-Q5_K_M-00001-of-00002.gguf", "demo-Q5_K_M-00002-of-00002.gguf"]
+        for number, path in enumerate(parts):
+            self.state.files[path] = GGUF + b"part" + bytes([number])
+            self.state.lfs_paths.add(path)
+        digest = hashlib.sha256(self.state.files[parts[0]]).hexdigest()
+        with patch("modelswarm.runtime.shutil.which", return_value="llama-cli"), patch("modelswarm.runtime.launch") as launch:
+            for chosen in ([], ["--file", parts[0]], ["--revision", "main"]):
+                refused = self.command("run", self.state.repo, *chosen, "--sha256", digest, expected=1)
+                self.assertIn(f"--revision {self.state.commit}", refused)
+            self.assertFalse(launch.called)
+            self.assertFalse(self.payloads())
+            self.command("run", self.state.repo, "--sha256", digest, "--revision", self.state.commit)
+            self.assertEqual(launch.call_args.args[2]["files"], parts)
+
+    def test_fit_skips_split_models_when_the_run_needs_one_file(self):
+        self.state.files.pop(Q8)
+        parts = ["demo-Q8_0-00001-of-00002.gguf", "demo-Q8_0-00002-of-00002.gguf"]
+        for number, path in enumerate(parts):
+            self.state.files[path] = GGUF + bytes([number])
+            self.state.lfs_paths.add(path)
+        fit = ("run", self.state.repo, "--fit", "gpu:16", "--sample", "planet-v1")
+        with patch("modelswarm.runtime.shutil.which", return_value="/bin/tool"), patch("modelswarm.runtime.launch") as launch:
+            for args, files in (((), parts), (("--runtime", "ollama"), [Q4]), (("--runtime", "lmstudio"), [Q4]),
+                                (("--report", str(self.root / "r.json")), [Q4])):
+                with self.subTest(args=args):
+                    self.command(*fit, *args)
+                    self.assertEqual(launch.call_args.args[2]["files"], files)
+
+    def test_split_and_mtp_files_do_not_change_an_obvious_default(self):
+        split = ["big/demo-Q4_K_M-00001-of-00002.gguf", "big/demo-Q4_K_M-00002-of-00002.gguf"]
+        mtp, q6 = "demo-MTP-Q4_K_M.gguf", "demo-Q6_K.gguf"
+        for names, expected in (([Q4, Q8, mtp], [Q4]), ([Q4, *split], [Q4]), ([Q8, *split], [Q8]), ([Q8, mtp], [Q8]),
+                                ([Q8, q6, *split], split), (["demo-Q4_K_M-mtp.gguf", "demo-Q8_0-mtp.gguf"], ["demo-Q4_K_M-mtp.gguf"]),
+                                ([Q8, q6, mtp], [mtp]), (split, split), ([Q8, q6], None)):
+            with self.subTest(names=names):
+                self.state.files = {name: GGUF + name.encode() for name in names}
+                self.state.lfs_paths = set(names)
+                result = self.command("pull", self.state.repo, expected=0 if expected else 1)
+                self.assertEqual(result.get("files"), expected)
+        self.state.files = {name: GGUF + name.encode() for name in [Q8, *split]}
+        self.state.lfs_paths = set(self.state.files)
+        with patch("modelswarm.runtime.shutil.which", return_value="/bin/tool"), patch("modelswarm.runtime.launch") as launch:
+            for args in (("--runtime", "ollama"), ("--runtime", "lmstudio"), ("--report", str(self.root / "r.json"))):
+                self.command("run", self.state.repo, "--sample", "planet-v1", *args)
+                self.assertEqual(launch.call_args.args[2]["files"], [Q8])
+
     def test_offline_pull_rechecks_bytes_and_does_not_resolve_aliases_online(self):
         result = self.command("pull", self.state.repo)
         count = len(self.state.requests)

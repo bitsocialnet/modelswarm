@@ -62,7 +62,8 @@ export function addVote(cid: string, vote: Vote, address: string) {
   void refreshAddress();
 }
 
-// A check that began while live posts were on. Turning them off, here or in another tab, ends it.
+// The latest check, and the latest one that began while live posts were on. Turning them off, here or in another tab, ends that one.
+let latest: AbortController | undefined;
 let whileLive: AbortController | undefined;
 let opened = false;
 watchSocialState(() => {
@@ -75,7 +76,9 @@ export async function checkHubs(): Promise<void> {
   if (!canReadHubs || reading.phase === 'checking') return;
   const { hubs, live } = socialState();
   if (!hubs.length) return;
-  const { signal } = live ? (whileLive = new AbortController()) : new AbortController();
+  latest = new AbortController();
+  if (live) whileLive = latest;
+  const { signal } = latest;
   const within = (limit: number) => AbortSignal.any([signal, AbortSignal.timeout(limit)]);
   const missing = new Set(hubs);
   const found = (hub: HubSnapshot) => {
@@ -100,6 +103,13 @@ export async function checkHubs(): Promise<void> {
   // Live posts were turned off and on again, or a hub was followed while this check ran.
   const now = socialState();
   if (now.live && (signal.aborted || now.hubs.some((address) => !hubs.includes(address)))) return checkHubs();
+}
+
+/** Reads again through the services the reader just chose. A check still using the old ones ends first, then starts over. */
+export function recheckHubs() {
+  if (!socialState().live) return;
+  if (reading.phase === 'checking') latest?.abort();
+  else void checkHubs();
 }
 
 // Once per visit, after the page has painted. The reader's code is large and the saved posts are already up.

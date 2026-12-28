@@ -153,7 +153,7 @@ test('peer discovery skips transient WebTransport ports and keeps the SDK WebRTC
     assert.ok(Array.isArray(clients));
     const denied = (path: string) => clients[0].libp2pOptions.connectionGater.denyDialMultiaddr({ toString: () => path });
     const policy = readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8');
-    assert.match(policy, /connect-src [^;"]*https:\/\/159\.195\.210\.230:4402\b/);
+    assert.match(policy, /connect-src 'self' https: wss:/);
     const transport = '/ip4/159.195.210.230/udp/4402/quic-v1/webtransport/certhash/rotating';
     assert.equal(denied(transport), false);
     assert.equal(denied(transport.replace('/4402/', '/7182/')), true);

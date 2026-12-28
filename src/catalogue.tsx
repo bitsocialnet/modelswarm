@@ -6,12 +6,13 @@ import { Suspense, use, useDeferredValue, useMemo, useRef, useState } from 'reac
 import { Footer } from './sections/footer';
 
 import { DownloadIcon, SeedIcon } from './components/icons/icons';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { demoModel } from './data/demo-model';
 import { catalogueSnapshot, demoEntry, formatBytes, formatCount, formatLicense, modelPage, type CommunityFile, type ImportCoverage, type Model } from './data/catalogue';
 import { groupVariants, selectModels } from './data/catalogue-selection';
 import { communityHttpsLink, communityTorrentLink } from './lib/community-links';
 import { Bones } from './components/bones/bones';
+import { HubSearch } from './components/hub-search/hub-search';
 import modelsList from './bones/models-list.bones.json';
 import styles from './catalogue.module.css';
 
@@ -63,6 +64,7 @@ function ModelDirectory({
   failed?: boolean;
 }) {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const query = params.get('q') ?? '';
   // Keep a pasted URL out of the catalogue and the browser history. Only
   // navigate after parsing the supported model, revision and path fields.
@@ -121,7 +123,7 @@ function ModelDirectory({
             spellCheck={false}
             autoCapitalize='none'
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && hub) window.location.assign(hub);
+              if (event.key === 'Enter' && hub) void navigate(hub.slice(1), { state: { check: true } });
             }}
             disabled={loading}
             onChange={(event) => {
@@ -183,7 +185,9 @@ function ModelDirectory({
       </search>
       {hub ? (
         <p className={styles.note}>
-          <a href={hub}>Open this model on the Hub page</a>
+          <Link to={hub.slice(1)} state={{ check: true }}>
+            Open {value.trim().length > 80 ? 'this model' : value.trim()}
+          </Link>
         </p>
       ) : (
         address && (
@@ -222,8 +226,9 @@ function ModelDirectory({
           )}
         </>
       ) : (
-        <p className={styles.empty}>No models match. Try a shorter search or change the filters.</p>
+        <p className={styles.empty}>Nothing in the bundled catalogue matches{format || limit ? '. Try clearing the filters.' : '.'}</p>
       )}
+      {!loading && !hub && !address && deferredQuery.trim().length > 1 && <HubSearch query={deferredQuery.trim()} />}
       <div className={styles.notes}>
         <p>
           New to local models? See <a href='#/how#faq'>which file to download</a>. To open a model that is not listed, paste its Hugging Face address above or{' '}

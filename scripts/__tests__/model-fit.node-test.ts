@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defaults, estimate, recommend, sampleFromLink, settingsPage, settingsFromLink } from '../../src/lib/model-fit.ts';
+import { defaults, estimate, memoryBudget, recommend, sampleFromLink, settingsPage, settingsFromLink } from '../../src/lib/model-fit.ts';
 import { hubFile } from '../../src/lib/hub.ts';
 import catalogue from '../../src/data/openface.json' with { type: 'json' };
 
@@ -20,6 +20,17 @@ test('16 GiB Qwen3-14B choice changes with context, memory type, cache precision
   assert.equal(recommend(files, { ...gpu, gib: 64 }, { ...defaults, context: 65536 }).context, 32768);
   assert.equal(recommend(files, { ...gpu, gib: 2 }, defaults).file, undefined);
   assert.equal(estimate({ ...files[0], sha256: 'f'.repeat(64) }, defaults).rough, true);
+});
+
+test('a unified memory budget stays within what macOS lets the GPU use', () => {
+  // Same shares as cli/src/modelswarm/fit.py. A 48 GiB Mac measures 37.44 GiB.
+  for (const [gib, budget] of [
+    [16, 16 * (2 / 3)],
+    [36, 24],
+    [48, 36],
+    [128, 96],
+  ])
+    assert.ok(Math.abs(memoryBudget({ kind: 'unified', gib }) - budget) < 1e-9);
 });
 
 test('a full Hub listing includes exact cache costs for variants outside the shortlist', () => {
@@ -49,6 +60,16 @@ test('a small model defaults to a fitting quantization over a larger full precis
   const q6 = hubFile(repo.name, repo.revision, 'model-Q6_K.gguf', 'd'.repeat(64), 310000000);
   assert.equal(recommend([xl, q8, q6], gpu, defaults).file, q8);
   assert.equal(recommend([xl, q6], gpu, defaults).file, xl);
+  // An MTP marker after the quantization does not hide it.
+  for (const name of ['model-Q8_0-mtp.gguf', 'model-Q8_0-MTP-00001-of-00002.gguf']) {
+    const mtp = hubFile(repo.name, repo.revision, name, 'e'.repeat(64), 386404960);
+    assert.equal(recommend([q6, mtp], gpu, defaults).file, mtp);
+  }
+  // At the same quantization the plain file wins, though the extra head makes the other larger.
+  for (const name of ['model-Q8_0-mtp.gguf', 'model-MTP-Q8_0.gguf', 'model-Q8_0-MTP-00001-of-00002.gguf']) {
+    const mtp = hubFile(repo.name, repo.revision, name, 'e'.repeat(64), 400000000);
+    assert.equal(recommend([mtp, q8], gpu, defaults).file, q8);
+  }
 });
 
 test('settings links accept only bounded structured values and the two sample prompts', () => {

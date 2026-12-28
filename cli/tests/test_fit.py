@@ -16,7 +16,7 @@ from unittest.mock import MagicMock, patch
 
 from modelswarm import fit, hub
 from modelswarm.cache import check_windows_paths
-from modelswarm.cli import main
+from modelswarm.cli import fit_text, main
 from modelswarm.upstream import PublicHub, UpstreamFile, UpstreamModel
 
 
@@ -47,9 +47,22 @@ class MemoryTests(unittest.TestCase):
 
     def test_apple_silicon_and_intel_are_distinguished(self):
         with (patch.object(sys, "platform", "darwin"), patch.object(fit, "_ram", return_value=24 * fit.GIB),
+              patch.object(fit, "_metal_gib", return_value=18.0),
               patch.object(fit.platform, "machine", side_effect=["arm64", "x86_64"])):
             self.assertEqual(fit.detect()["kind"], "unified")
             self.assertEqual(fit.detect()["kind"], "cpu")
+
+    def test_apple_budget_follows_the_metal_limit_or_a_safe_share(self):
+        # A 48 GiB Mac reports 37.44 GiB to Metal, less than the 80% used before.
+        measured = {"kind": "unified", "gib": 48, "source": "test", "gpu_limit_gib": 37.44}
+        self.assertEqual(fit.memory_budget(measured), 37.44)
+        for gib, budget in ((16, 16 * 2 / 3), (36, 24), (48, 36), (128, 96)):
+            self.assertAlmostEqual(fit.memory_budget(fit.memory(f"unified:{gib}")), budget)
+        with (patch.object(sys, "platform", "darwin"), patch.object(fit, "_ram", return_value=48 * fit.GIB),
+              patch.object(fit, "_metal_gib", side_effect=[37.44, None]),
+              patch.object(fit.platform, "machine", return_value="arm64")):
+            self.assertEqual(fit.detect()["gpu_limit_gib"], 37.44)
+            self.assertNotIn("gpu_limit_gib", fit.detect())
 
     def test_linux_cpu_obeys_container_limit_and_avoids_gpu_probe(self):
         with (patch.object(sys, "platform", "linux"), patch.object(fit, "_nvidia_gib", side_effect=AssertionError),
@@ -152,6 +165,14 @@ class FitTests(unittest.TestCase):
         choose = lambda options: fit.recommend(self.metadata.return_value, options, fit.memory("gpu:16"), 2048, "f16")[0]
         self.assertEqual(choose(files), files[2])
         self.assertEqual(choose(files[:2]), files[1])
+        # An MTP marker after the quantization does not hide it.
+        for name in ("demo-Q8_0-mtp.gguf", "demo-Q8_0-MTP-00001-of-00002.gguf"):
+            mtp = UpstreamFile(name, 4500, "b" * 64, "sha256")
+            self.assertEqual(choose([files[0], mtp]), mtp)
+        # At the same quantization the plain file wins, though the extra head makes the other larger.
+        for name in ("demo-Q8_0-mtp.gguf", "demo-MTP-Q8_0.gguf", "demo-Q8_0-MTP-00001-of-00002.gguf"):
+            mtp = UpstreamFile(name, 4700, "b" * 64, "sha256")
+            self.assertEqual(choose([mtp, files[2]]), files[2])
 
     def test_standard_variants_first_and_header_requires_an_exact_pin(self):
         self.assertEqual(self.command("fit", REPO, "--memory", "gpu:16")["file"]["path"], Q8)
@@ -278,6 +299,21 @@ class FitTests(unittest.TestCase):
         self.assertFalse(part.exists())
         self.assertEqual(self.client.blob_path(item).read_bytes(), GGUF)
         self.assertEqual(self.launch.call_args.args[2]["files"], [Q4])
+
+    def test_fit_reads_memory_by_default_and_prints_the_command_to_run(self):
+        capacity = {"kind": "gpu", "gib": 16, "source": "NVIDIA VRAM"}
+        with patch.object(fit, "detect", return_value=capacity):
+            result = self.command("fit", REPO, "--offline")
+        self.assertEqual(result["memory"], capacity)
+        text = fit_text({**result, "context": 1024})
+        self.assertIn(f"modelswarm run {REPO} --revision {result['revision']} --file={Q8} --context 1024 --prompt", text)
+        self.assertIn("reduced from 2,048 to fit", text)
+        dashed = fit_text({**result, "file": {**result["file"], "path": "-demo-Q8_0.gguf"}})
+        self.assertIn(" --file=-demo-Q8_0.gguf --context", dashed)
+
+    def test_the_suggested_command_keeps_what_the_estimate_assumed(self):
+        text = fit_text(self.command("fit", REPO, "--offline", "--memory", "cpu:16", "--cache-type", "q4_0"))
+        self.assertIn(" --gpu-layers 0 --cache-type q4_0 --prompt", text)
 
     def test_detect_uses_only_metadata_but_auto_run_requires_available_bytes(self):
         capacity = {"kind": "gpu", "gib": 16, "source": "NVIDIA VRAM"}

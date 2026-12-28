@@ -46,6 +46,10 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(command[command.index("--temp") + 1], "0")
         if isinstance(self.result, Exception):
             raise self.result
+        self.commands = [*getattr(self, "commands", []), command]
+        self.timeouts = [*getattr(self, "timeouts", []), options.get("timeout")]
+        if getattr(self, "refuse_template", False) and "--jinja" not in command:
+            return subprocess.CompletedProcess(command, -6, "", "std::runtime_error: this custom template is not supported, try using --jinja")
         return self.result
 
     def execute(self, *extra, expected=0):
@@ -55,6 +59,29 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(code, expected, err.getvalue())
         self.messages = err.getvalue()
         return out.getvalue()
+
+    def test_an_unlisted_chat_template_is_retried_instead_of_reported_as_a_crash(self):
+        self.refuse_template = True
+        self.assertEqual(self.execute("--sample", "planet-v1"), "Jupiter\n")
+        self.assertEqual(["--jinja" in command for command in self.commands], [False, True])
+        self.assertEqual(json.loads(self.output.read_text())["verdict"], "works")
+        self.output.unlink()
+        self.commands, self.refuse_template = [], False
+        self.enterContext(patch("modelswarm.completion._peak", return_value=None))
+        self.execute("--sample", "planet-v1")
+        self.assertEqual(["--jinja" in command for command in self.commands], [False])
+        self.output.unlink()
+        # An ordinary prompt takes the same path without a report.
+        self.commands, self.refuse_template = [], True
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["run", "some/model", "--prompt", "hi"]), 0)
+        self.assertEqual(["--jinja" in command for command in self.commands], [False, True])
+
+    def test_a_retry_only_gets_what_is_left_of_the_three_minutes(self):
+        self.refuse_template = True
+        with patch("modelswarm.completion.monotonic", side_effect=[0, 0, 170]):
+            self.execute("--sample", "planet-v1")
+        self.assertEqual(self.timeouts, [180, 10])
 
     def test_sample_miss_is_visible_even_without_opening_a_saved_report(self):
         self.result.stdout = "Bin 083 contains 42 nylon spacers. [end of text]"
@@ -92,9 +119,10 @@ class ReportTests(unittest.TestCase):
         for name in ["fp16", "MXFP4_MOE"]:
             file = {**self.file, "path": f"model-{name}.gguf"}
             self.assertEqual(_report_header("llama-completion", self.path, file)["quantization"], name.upper())
+        self.assertEqual(_report_header("llama-completion", self.path, {**self.file, "path": "model-IQ3_S-mtp.gguf"})["quantization"], "IQ3_S")
 
     def test_custom_token_limit_still_reaches_the_runtime(self):
-        with patch("modelswarm.runtime._invoke") as invoke, redirect_stderr(io.StringIO()):
+        with patch("modelswarm.runtime.subprocess.run", return_value=subprocess.CompletedProcess([], 0, None, "")) as invoke, redirect_stderr(io.StringIO()):
             self.assertEqual(main(["run", "some/model", "--sample", "planet-v1", "--max-tokens", "27"]), 0)
         command, = invoke.call_args.args
         self.assertEqual(command[command.index("-n") + 1], "27")

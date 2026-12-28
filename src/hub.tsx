@@ -1,19 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { DesktopRun } from './components/desktop/desktop-run';
 import { FileCheck } from './components/run-setup/file-check';
 import { Copy, RunSetup } from './components/run-setup/run-setup';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { ArrowLeftIcon } from './components/icons/icons';
+import { SignedPosts } from './components/feed/feed';
+import { LiveStatus } from './components/feed/live-status';
+import { SectionLink } from './components/section-head/section-head';
 import { Signer } from './components/person/person';
 import { personFor } from './lib/people';
 import { Footer } from './sections/footer';
 import { bundledModels, bundledSnapshot } from './lib/bundled-hub';
-import { formatBytes } from './data/catalogue';
+import { formatBytes, openThread } from './data/catalogue';
 import { doc } from './data/content';
 import { isDesktop, useDesktopSnapshot, useDesktopActivity } from './lib/desktop';
 import { isSharedGatewayPath } from './lib/discussion-origin';
-import { threadLink } from './lib/discussion-links';
+import { reportBadge, threadLink } from './lib/discussion-links';
+import { feedItems } from './lib/hub-feed';
+import { useHubs } from './lib/hub-reader';
 import { hubFile, hubPage, hubQuery, inspectHub, readHubSelection, signCommand, publisherKey, type HubFile, type HubSelection, type HubSnapshot } from './lib/hub';
 import { readPins, pinKey, pinPage, type ModelPin } from './lib/saved-models';
 import type { VerifiedBundle } from './lib/verify-bundle';
@@ -23,6 +28,7 @@ import styles from './hub.module.css';
 
 function Browse({ pins, publish }: { pins: ModelPin[]; publish: boolean }) {
   const [error, setError] = useState('');
+  const navigate = useNavigate();
   return (
     <>
       {publish && (
@@ -35,7 +41,7 @@ function Browse({ pins, publish }: { pins: ModelPin[]; publish: boolean }) {
         onSubmit={(event) => {
           event.preventDefault();
           const url = hubQuery(String(new FormData(event.currentTarget).get('model')).trim());
-          if (url) window.location.assign(url + (publish ? '#publish' : ''));
+          if (url) void navigate(url.slice(1) + (publish ? '#publish' : ''), { state: { check: true } });
           else setError('Paste a public Hugging Face model URL or owner/model without credentials. For a subfolder, use an exact file URL.');
         }}
       >
@@ -193,6 +199,31 @@ function SignRelease({ repo, revision, file, expanded }: { repo: string; revisio
   );
 }
 
+// Anyone can report a run of a public file by its hash, whether or not this copy of the catalogue lists it.
+function FileRuns({ sha256, page }: { sha256: string; page?: string }) {
+  const { hubs, phase } = useHubs();
+  const runs = feedItems(hubs).filter((item) => item.kind === 'run' && item.file.sha256 === sha256);
+  return (
+    <section className={styles.runs} aria-labelledby='run-reports'>
+      <h2 id='run-reports'>
+        <SectionLink target='run-reports'>Who ran this file</SectionLink>
+      </h2>
+      <LiveStatus />
+      {runs.length > 0 && <SignedPosts items={runs} label='Runs of this file' />}
+      {!runs.length && phase !== 'checking' && <p>No run of this exact file in the hubs you follow yet.</p>}
+      {page && (
+        <>
+          <p>
+            Ran it with the terminal command above? <a href='#/share'>Open the report it saved</a> to {openThread ? 'share' : 'keep'} what you measured.
+          </p>
+          <p>Is this your model? Put a badge on its model card. It opens this page, where people can see the runs of this exact file.</p>
+          <Copy text={reportBadge(page)}>Copy badge for a model card</Copy>
+        </>
+      )}
+    </section>
+  );
+}
+
 type Library = { resume?: ReturnType<typeof useDesktopActivity>; pins: ModelPin[]; save?: (pins: ModelPin[]) => void };
 
 function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnapshot; selection: HubSelection; bundle?: VerifiedBundle; library: Library }) {
@@ -204,7 +235,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
   const picked = selection.path || selection.file;
   const file = picked
     ? files.find((f) => (!selection.path || selection.path === f.path) && (!selection.file || selection.file === f.sha256))
-    : (files.find((f) => f.quantization === 'Q4_K_M') ?? files[0]);
+    : (files.find((f) => /^(?:UD-)?Q4_K_M$/.test(f.quantization)) ?? files[0]);
   const state = useDesktopSnapshot();
   const [checked, setChecked] = useState<{ sha256: string; bytes: number; root: string }>();
   const [discussion, setDiscussion] = useState<ReturnType<typeof threadLink>>();
@@ -213,9 +244,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
     return (
       <div role='status'>
         <p>
-          {picked
-            ? 'The requested file is unavailable, split into parts or unsupported. No other file was selected.'
-            : 'This repository has no standalone GGUF with a published SHA-256 that this client can run.'}
+          {picked ? 'The requested file is unavailable or unsupported. No other file was selected.' : 'This repository has no complete GGUF with a published SHA-256.'}
         </p>
         <p>
           <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>Inspect all {snapshot.count} files on Hugging Face</a> or{' '}
@@ -245,8 +274,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
     <>
       <div className={styles.lookup}>
         <p>
-          {files.length} {files.length === 1 ? 'standalone GGUF' : 'standalone GGUFs'} · Revision{' '}
-          <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>{revision.slice(0, 10)}</a>
+          {files.length} {files.length === 1 ? 'GGUF' : 'GGUFs'} · Revision <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>{revision.slice(0, 10)}</a>
           {!bundle && (snapshot.bundled ? ' · Bundled snapshot from ' : ' · Listed ') + snapshot.observedAt.slice(0, 10)}
         </p>
         {cataloguePage && (
@@ -258,6 +286,23 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
           files={files}
           file={file}
           page={sharePage}
+          actions={
+            !bundle &&
+            !file.parts &&
+            library.save && (
+              <button
+                type='button'
+                className='button button-small'
+                onClick={() =>
+                  library.save?.(
+                    kept ? library.pins.filter((pin) => pinPage(pin) !== page) : [{ repo, revision, file, observedAt: snapshot.observedAt }, ...library.pins],
+                  )
+                }
+              >
+                {kept ? 'Remove saved link' : 'Save file link for offline use'}
+              </button>
+            )
+          }
           choose={(next, config, sample) =>
             void navigate(
               settingsPage(hubPage({ repo, revision, path: next.path, file: next.sha256, release: bundle?.cid, thread: selection.thread }), config, sample).slice(1) +
@@ -266,7 +311,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
           }
         >
           {(config, onSample) =>
-            isDesktop() ? (
+            isDesktop() && !file.parts ? (
               <DesktopRun
                 key={page}
                 onSample={onSample}
@@ -278,27 +323,34 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
               />
             ) : (
               <div>
-                <a className='button button-primary' href={file.https}>
-                  Download {formatBytes(file.bytes)}
-                </a>
-                <p>{file.path}</p>
+                {file.parts ? (
+                  <>
+                    <p>
+                      This model comes in {file.parts.length} parts, {formatBytes(file.bytes)} together. Keep them in one folder and open the first. The terminal command
+                      below downloads and checks all of them.
+                    </p>
+                    <ul className={styles.parts}>
+                      {file.parts.map((part) => (
+                        <li key={part.path}>
+                          <a href={part.https}>{part.path.split('/').at(-1)}</a> · {formatBytes(part.bytes)}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <>
+                    <a className='button button-primary' href={file.https}>
+                      Download {formatBytes(file.bytes)}
+                    </a>
+                    <p>{file.path}</p>
+                  </>
+                )}
               </div>
             )
           }
         </RunSetup>
-        {!bundle && library.save && (
-          <button
-            type='button'
-            className='button button-small'
-            onClick={() =>
-              library.save?.(kept ? library.pins.filter((pin) => pinPage(pin) !== page) : [{ repo, revision, file, observedAt: snapshot.observedAt }, ...library.pins])
-            }
-          >
-            {kept ? 'Remove saved link' : 'Save file link for offline use'}
-          </button>
-        )}
-        {isDesktop() && !bundle && !known && !kept && <p>Save this link to reopen the download from “On this Mac” after you quit.</p>}
-        {!isDesktop() && (
+        {isDesktop() && !file.parts && !bundle && !known && !kept && <p>Save this link to reopen the download from “On this Mac” after you quit.</p>}
+        {!isDesktop() && !file.parts && (
           <FileCheck
             key={page}
             file={file}
@@ -308,7 +360,12 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
         )}
         <details>
           <summary>Check file identity</summary>
-          <code>SHA-256 · {file.sha256}</code>
+          {(file.parts ?? [file]).map((part) => (
+            <code key={part.path}>
+              SHA-256 · {part.sha256}
+              {file.parts && ' · ' + part.path.split('/').at(-1)}
+            </code>
+          ))}
           {root && <code>Pieces root · {root}</code>}
           <p>
             {bundle ? 'The publisher signed this file digest.' : 'Hugging Face supplied the digest.'} Check the source and license before running or sharing. Direct
@@ -320,8 +377,10 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
             Signing requires an owner and model name. <a href='#/hub#publish'>Choose another repository</a>.
           </p>
         )}
-        {!bundle && repo.includes('/') && <SignRelease key={'publish/' + page} repo={repo} revision={revision} file={file} expanded={publish} />}
+        {file.parts && <p>Signed releases and public run reports cover single-file models for now, because each one names a single file hash.</p>}
+        {!bundle && !file.parts && repo.includes('/') && <SignRelease key={'publish/' + page} repo={repo} revision={revision} file={file} expanded={publish} />}
       </div>
+      {!root && !file.parts && <FileRuns sha256={file.sha256} page={hubPage({ repo, revision, file: file.sha256, path: file.path })} />}
       {root && (
         <div className={styles.reports}>
           {bundle ? (
@@ -352,7 +411,8 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
   const [params] = useSearchParams();
   const shared = settingsFromLink(params);
   const available = revision === 'main' && !selection.file && !selection.path ? bundledModels.find((m) => m.repo.toLowerCase() === repo.toLowerCase()) : undefined;
-  const publish = useLocation().hash === '#publish';
+  const location = useLocation();
+  const publish = location.hash === '#publish';
   const offline = available && hubPage(available);
   const saved = library.pins.find((pin) => pinPage(pin) === hubPage(selection));
   const snapshot =
@@ -361,12 +421,21 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
       : (library.resume?.hub?.snapshot ??
         bundledSnapshot(selection) ??
         (saved ? { repo, revision, files: [saved.file], observedAt: saved.observedAt, count: 1 } : undefined));
+  // A reader who just searched for or typed this repository already asked for
+  // its file list. A link opened from elsewhere waits for the button. The header
+  // search can ask again, or for another revision, while this page is open.
+  const asked = (location.state as { check?: boolean } | null)?.check === true;
+  const start = useEffectEvent(() => {
+    if (asked && !snapshot) void lookup();
+  });
   useEffect(
     () => () => {
       pending.current?.abort();
+      pending.current = null;
     },
-    [],
+    [revision],
   );
+  useEffect(() => start(), [location.key]);
   async function lookup() {
     if (pending.current) return;
     const controller = new AbortController();
@@ -378,11 +447,13 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
       const result = await inspectHub(selection, controller.signal);
       setChecked({ snapshot: result, ref: revision });
     } catch (e) {
+      if (pending.current !== controller) return;
       setError(e instanceof Error && e.name === 'Error' ? e.message : 'Couldn’t reach the public listing. Check your connection, then try again.');
     } finally {
       window.clearTimeout(timer);
-      pending.current = null;
-      setLoading(false);
+      // A newer check may have replaced this one. It ends the loading state itself.
+      if (pending.current === controller) pending.current = null;
+      if (!pending.current) setLoading(false);
     }
   }
   return (
@@ -394,9 +465,10 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
           {selection.file && <code>SHA-256 · {selection.file}</code>}
           {error && <p role='alert'>{error}</p>}
           <button type='button' disabled={loading} className='button button-primary' onClick={() => void lookup()}>
-            {loading ? 'Checking…' : 'Check Hugging Face'}
+            {loading ? 'Checking…' : 'Load files from Hugging Face'}
           </button>
-          <p>Fetch the public file list from huggingface.co. No weights are downloaded yet.</p>
+          <p>Shows the sizes, what fits your machine and the command to run it. No weights are downloaded yet.</p>
+          {selection.file && <FileRuns sha256={selection.file} />}
           {offline && available && (
             <a href={publish ? offline + '#publish' : shared ? settingsPage(offline, shared, sampleFromLink(params)) + '#setup' : offline}>
               Browse {available.count} bundled files offline at revision {available.revision.slice(0, 10)}

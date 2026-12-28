@@ -16,7 +16,7 @@ On a curated model page, choose a file or follow a quantization link under **Run
 
 The three [SmolLM2 project runs](../../src/data/smollm2-runs.json) used the Mac worker on 14 December 2026. Each file was checked against its pinned SHA-256. We ran each once with the same short explanation prompt, a 2,048-token context, a 128-token output limit and temperature zero. Memory is peak process resident size. These observations are a starting point for comparison. They are separate from signed community reports.
 
-A curated page saves runs on this device until a hub lists a signed release of its files. An operator can [link that verified discussion](../../catalogue/README.md#connect-a-curated-file-to-a-signed-discussion) to each matching file. One release can hold several quantizations, so its thread also shows runs of the other files, each with its file name. The release signer may be a mirror. The page names the signer and says the original publisher has not signed. The home page lists the project’s copies under **Releases** and leaves them out of **Everything**.
+A curated page takes public reports once a hub lists a signed release of its files. An operator can [link that verified discussion](../../catalogue/README.md#connect-a-curated-file-to-a-signed-discussion) to each matching file. One release can hold several quantizations, so its thread also shows runs of the other files, each with its file name. The release signer may be a mirror. The page names the signer and says the original publisher has not signed. The home page lists the project’s copies under **Releases** and leaves them out of **Everything**.
 
 ### Compare and replay measurements
 
@@ -26,7 +26,16 @@ Open the same file and choose **Compare reports from another device** to inspect
 
 For a [portable release](../../cli/RELEASES.md#share-a-portable-release), open the matching `.modelswarm` file to verify the signature on this device. Compare the public key with the publisher’s own page. A badge can include the community and crosspost. Connecting verifies the discussion before a report can be published. Signing a bundle by itself creates no public thread.
 
+### Any other GGUF
+
+A hub accepts new threads only from its moderators, so most files have none. The hub can offer one open thread for them. Its moderator posts a text thread, and a copy of the site names it in `src/data/open-thread.json` as `{"community": "...", "postCid": "..."}`. Every file without a thread of its own then shows the signed runs in that thread that match its hash, and readers can add theirs. Without that file, those pages save runs on this device only. The site reads up to 32 replies per thread, so open another before a thread grows past that.
+
+In development, `src/data/open-thread.local.json` replaces the setting and Git ignores it. Use it with a private hub to test publishing.
+
 ## Share a result
+
+To share a run from the terminal, add `--sample planet-v1 --report run.json` to `modelswarm run`, then choose **Open a report** on **Share a run**. The form fills in from the file. In the app:
+
 
 1. Run Qwen in the browser or a supported GGUF in the Mac app and choose to review the result. You can also choose **Add your run** and enter observations from another runtime.
 2. Check the hardware, runtime and outcome. Add any context length, speeds, peak memory or notes you want to share. Leave unknown values blank. A failure report needs no benchmark numbers.
@@ -49,9 +58,9 @@ The client scans up to 32 direct replies. A partial scan is labelled. **Refresh*
 
 Follow the [catalogue instructions](../../catalogue/README.md#open-the-qwen-discussion-in-the-browser) to export a public thread or preview a private one. The exporter verifies the release and crosspost and refuses an incomplete public scan. It writes the public selectors, observation time and verified replies. It never needs an RPC URL or signing key in the static site.
 
-The default connection uses PKC’s browser libp2p client. It requests public peer addresses through `delegated-ipfs.dev` and retrieves records over IPFS. When a reader follows a hub other than the default one, the feed also asks the public Bitsocial routers listed in the [client](../../src/lib/discussion-client.ts), because most communities announce there. A mirror’s content security policy has to allow them. Router and gateway operators can see requests. Direct peers can see the connecting IP address. A gateway read from `ipfs.filebase.io` can verify signatures if direct connections fail. Publishing requires a peer connection or a compatible PKC node selected in **Discussion settings**. A custom node replaces public discovery for that connection.
+The default connection uses PKC’s browser libp2p client. It requests public peer addresses through `delegated-ipfs.dev` and retrieves records over IPFS. When a reader follows a hub other than the default one, the feed also asks the public Bitsocial routers listed in the [defaults](../../src/lib/social-state.ts), because most communities announce there. **You → Routers and gateway** can replace these services. Only a changed service is saved, so changing the gateway alone keeps the default rule about which router is asked. A changed router list is used for every hub. A mirror’s content security policy has to allow any HTTPS host for that choice to work. Router and gateway operators can see requests. Direct peers can see the connecting IP address. A gateway read, from `ipfs.filebase.io` by default, can verify signatures if direct connections fail. Publishing requires a peer connection or a compatible PKC node selected in **Discussion settings**. A custom node replaces public discovery for that connection.
 
-For direct browser posting, keep a peer online that serves the release crosspost and replies, participates in the hub’s pubsub topic and publishes IPNS updates over pubsub. Advertise browser-compatible WebTransport or secure WebSocket addresses through the public router. The web client checks current certificate hashes from the peer addresses. When you change WebTransport hosts or ports, update the [dial filter](../../src/lib/discussion-client.ts), the host’s [content security policy](../../vercel.json) and the [transport test](../../scripts/__tests__/discussion-identity.node-test.ts) together. Keep Kubo administration and write credentials private.
+For direct browser posting, keep a peer online that serves the release crosspost and replies, participates in the hub’s pubsub topic and publishes IPNS updates over pubsub. Advertise browser-compatible WebTransport or secure WebSocket addresses through the public router. The web client checks current certificate hashes from the peer addresses. When you change WebTransport hosts or ports, update the [dial filter](../../src/lib/discussion-client.ts) and the [transport test](../../scripts/__tests__/discussion-identity.node-test.ts) together. Keep Kubo administration and write credentials private.
 
 ## Check a mirror without posting
 

@@ -46,12 +46,13 @@ Before publishing:
 3. Run the relevant [repository checks](verification.md), including interrupt/resume and a signed, peer-only WAN pull with default checkpoint settings. Run the signed integration suite with its pinned Kubo version when verifying signed publishing or reading.
 4. Write release notes with installation commands, changes, supported platforms, and known limitations. Verify the published tag’s source and install path. Treat PyPI, standalone installers, and new platform support as separate distribution decisions.
 
-After publishing, install from the new tag once more, check that GitHub shows it as the latest release, and add a row below.
+After publishing, change the tag in the install command in [content.ts](../../src/data/content.ts), the [README](../../README.md) and the [CLI guide](../../cli/README.md). Then install from the new tag once more, check that GitHub shows it as the latest release, and add a row below.
 
 | Release                                                                    | Date       | Why this number                                                | Checked on                                                                                                                           |
 | -------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | [`v0.1.0`](https://github.com/bitsocialnet/modelswarm/releases/tag/v0.1.0) | 2026-11-26 | First experimental CLI, installed from source                  | macOS arm64 and [Linux x86-64](https://github.com/bitsocialnet/modelswarm/actions/runs/45834809533/job/139960727104)                 |
 | [`v0.2.0`](https://github.com/bitsocialnet/modelswarm/releases/tag/v0.2.0) | 2026-12-28 | New commands to find, run, sign and share models; none removed | [Linux x64 and arm64, Windows x64, macOS arm64](https://github.com/bitsocialnet/modelswarm/actions/runs/52316518502) and a local Mac |
+| [`v0.3.0`](https://github.com/bitsocialnet/modelswarm/releases/tag/v0.3.0) | 2026-12-28 | Runs split models and files with an MTP head; none removed     | [Linux x64 and arm64, Windows x64](https://github.com/bitsocialnet/modelswarm/actions/runs/52361574716) and a local Mac              |
 
 ## Readiness for 1.0
 

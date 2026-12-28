@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 
+from .formats import MTP
+
 
 GIB = 2**30
 CONTEXTS = (512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072)
@@ -65,6 +67,23 @@ def _nvidia_gib():
     return None
 
 
+def _metal_gib():
+    """The memory macOS lets the GPU wire, including any iogpu.wired_limit_mb override."""
+    try:
+        metal = ctypes.CDLL("/System/Library/Frameworks/Metal.framework/Metal")
+        objc = ctypes.CDLL("/usr/lib/libobjc.A.dylib")
+        metal.MTLCreateSystemDefaultDevice.restype = ctypes.c_void_p
+        objc.sel_registerName.restype = ctypes.c_void_p
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        device = metal.MTLCreateSystemDefaultDevice()
+        if not device:
+            return None
+        send = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        return send(device, objc.sel_registerName(b"recommendedMaxWorkingSetSize")) / GIB
+    except (AttributeError, OSError):
+        return None
+
+
 def detect(*, cpu_only=False):
     """Use only local capacity, rounded down. CPU estimates imply CPU inference."""
     if not cpu_only and sys.platform in ("linux", "win32"):
@@ -78,7 +97,11 @@ def detect(*, cpu_only=False):
     if not 1 <= gib <= 4096:
         raise ValueError("could not detect local memory. Enter a manual capacity, e.g. --memory cpu:16 for fit or --fit cpu:16 for run")
     if sys.platform == "darwin" and platform.machine() == "arm64" and not cpu_only:
-        return {"kind": "unified", "gib": gib, "source": "Apple unified memory"}
+        found = {"kind": "unified", "gib": gib, "source": "Apple unified memory"}
+        limit = _metal_gib()
+        if limit and 0 < limit <= gib:
+            found["gpu_limit_gib"] = round(limit, 2)
+        return found
     return {"kind": "cpu", "gib": gib, "source": "system RAM"}
 
 
@@ -98,12 +121,29 @@ def catalogue_files(repo, commit):
             if r["url"][:len(base)].lower() == base.lower()}
 
 
+def memory_budget(capacity):
+    """Mirrors memoryBudget in src/lib/model-fit.ts, which cannot ask macOS for the real limit."""
+    gib = capacity["gib"]
+    if capacity["kind"] == "unified":
+        # macOS keeps part of unified memory from the GPU: about a third up to
+        # 36 GiB and a quarter above. A larger model fails to load or swaps.
+        return capacity.get("gpu_limit_gib") or gib * (2 / 3 if gib <= 36 else 3 / 4)
+    return gib - (max(0.5, 0.05 * gib) if capacity["kind"] == "gpu" else max(2, 0.2 * gib))
+
+
+def _whole(path):
+    # Rank a split model, or one with an MTP head, by its quantization instead of as an unnamed file.
+    return re.sub(r"(?:[._-]mtp)?(?:-\d{5}-of-\d{5})?(?=\.gguf$)", "", path, count=1, flags=re.I)
+
+
 def _rank(file):
-    variant = STANDARD.search(file.path)
+    # An MTP head makes a file larger at the same precision. That must not beat the plain file.
+    plain = not MTP.search(file.path)
+    variant = STANDARD.search(_whole(file.path))
     if not variant:
-        return 0, False, file.size
+        return 0, False, plain, file.size
     common = variant[1].upper() in ("Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0")
-    return int(variant[2]), common, file.size
+    return int(variant[2]), common, plain, file.size
 
 
 def _cells(length):
@@ -117,8 +157,7 @@ def recommend(model, files, capacity, context, cache_type, *, pinned=False, avai
     Mirrors src/lib/model-fit.ts. Only the repository id is case-insensitive.
     """
     gib = capacity["gib"]
-    reserve = max(0.5, 0.05 * gib) if capacity["kind"] == "gpu" else max(2, 0.2 * gib)
-    budget = gib - reserve
+    budget = memory_budget(capacity)
     probes = catalogue_files(model.repo, model.commit)
     ordered = sorted(files, key=_rank, reverse=True)
     missing = False
@@ -147,7 +186,7 @@ def recommend(model, files, capacity, context, cache_type, *, pinned=False, avai
             if recurrent:
                 detail += f" and {recurrent * 1024:.2f} MiB of fixed recurrent state"
             change = f" Reduced from {context} tokens to fit." if length != context else ""
-            reason = "highest fitting 4-8 bit precision, common formats first" if STANDARD.search(file.path) else "largest eligible alternative"
+            reason = "highest fitting 4-8 bit precision, common formats first" if STANDARD.search(_whole(file.path)) else "largest eligible alternative"
             if pinned:
                 reason = "explicit selection"
             if available is not None:

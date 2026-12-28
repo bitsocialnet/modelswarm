@@ -5,7 +5,7 @@ import struct
 import tempfile
 import unittest
 
-from modelswarm.formats import detect_format, is_flagged, is_flagged_path, validate_file_format
+from modelswarm.formats import detect_format, is_flagged, is_flagged_path, split_paths, standalone_path, validate_file_format
 
 
 class FormatTests(unittest.TestCase):
@@ -79,6 +79,18 @@ class FormatTests(unittest.TestCase):
         contents = struct.pack("<Q", len(header)) + header + b"\0" * 4
         self.assertEqual(detect_format(self.file("weights.py", contents)), "code")
         self.assertEqual(detect_format(self.file("weights.bin", contents)), "pickle")
+
+    def test_model_names_are_told_apart_from_sidecars_and_parts(self):
+        # Same names as scripts/__tests__/hub.node-test.ts, taken from popular repositories.
+        for path in ("Qwen3.6-35B-A3B-UD-Q4_K_M.gguf", "Contour-C2-Lite-95B-A7B-MTP.gguf", "Qwopus3.8-27B-Flash-V2-MTP-Q4_K_M.gguf",
+                     "Qwen3.8-27B-GSQ-RCO-IQ3_S-mtp.gguf"):
+            self.assertTrue(standalone_path(path), path)
+        for path in ("MTP/dflash-Qwen4-35B-A3B-Q8_0.gguf", "MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf", "mtp-Qwen3.8-27B-Q4_0.gguf",
+                     "mmproj-F16.gguf", "demo-imatrix.gguf", "demo-LoRA.gguf", "demo-00001-of-00002.gguf"):
+            self.assertFalse(standalone_path(path), path)
+        self.assertEqual(split_paths("Q8_0/demo-00001-of-00003.gguf"), [f"Q8_0/demo-0000{part}-of-00003.gguf" for part in (1, 2, 3)])
+        for path in ("demo-00002-of-00003.gguf", "mmproj-demo-00001-of-00002.gguf", "demo-00001-of-00001.gguf", "demo.gguf"):
+            self.assertIsNone(split_paths(path), path)
 
     def test_json_text_and_empty_file(self):
         self.assertEqual(detect_format(self.file("config.json", b'{"model_type":"qwen2"}')), "json")

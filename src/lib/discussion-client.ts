@@ -3,6 +3,8 @@ import { Buffer } from 'buffer';
 import { CID } from 'multiformats/cid';
 import { isSharedGatewayPath } from './discussion-origin';
 import { identityStorageKey } from './identity';
+import { defaultNetwork, ownRouter } from './social-state';
+import { socialState } from './social-store';
 import { readDiscussionReplies, type DiscussionSnapshot } from './discussion-snapshot';
 import {
   DiscussionError,
@@ -128,9 +130,9 @@ export function bounded<T>(work: Promise<T>, signal: AbortSignal, timeout: numbe
   });
 }
 
-// Public routers can advertise transient NAT ports. Skip WebTransport dials outside the
-// site's connect-src policy before the browser attempts them. Supplying a connection
-// gater replaces PKC's default, so preserve its WebRTC exclusions too.
+// Public routers can advertise transient NAT ports. Skip WebTransport dials to any host but the ModelSwarm hub's,
+// because each one fails only after a timeout. Supplying a connection gater replaces PKC's default, so preserve its
+// WebRTC exclusions too.
 function denyDialMultiaddr(address: { toString(): string }) {
   const path = address.toString();
   const parts = path.split('/');
@@ -139,23 +141,14 @@ function denyDialMultiaddr(address: { toString(): string }) {
 }
 
 type Network = Parameters<typeof PKC>[0];
-// Where Seedit, 5chan and other Bitsocial apps look for communities. ModelSwarm's own hub is listed on the public
-// IPFS router, so these are asked only for a hub the reader added. Keep both content security policies in step.
-export const bitsocialRouters = [
-  'https://peers.pleb.bot',
-  'https://routing.lol',
-  'https://peers.forumindex.com',
-  'https://peers.plebpubsub.xyz',
-  'https://routerofbitsocial.xyz',
-  'https://bsotracker.online',
-];
+// The reader's own list under You replaces every default router, for every hub.
 export const peerNetwork = (routers: readonly string[] = []): Network => ({
   libp2pJsClientsOptions: [{ key: 'libp2pjs', libp2pOptions: { connectionGater: { denyDialMultiaddr } } }],
-  httpRoutersOptions: ['https://delegated-ipfs.dev', ...routers],
+  httpRoutersOptions: socialState().network?.routers ?? [ownRouter, ...routers],
   ipfsGatewayUrls: [],
 });
 // A gateway can still serve signed records on networks where direct browser transports are blocked.
-export const gatewayNetwork = (): Network => ({ ipfsGatewayUrls: ['https://ipfs.filebase.io'], httpRoutersOptions: [] });
+export const gatewayNetwork = (): Network => ({ ipfsGatewayUrls: [socialState().network?.gateway ?? defaultNetwork.gateway], httpRoutersOptions: [] });
 
 export async function startPkc(network: Network, signal: AbortSignal): Promise<NativePKC> {
   if (signal.aborted) throw canceled();
@@ -260,7 +253,7 @@ async function openClient(network: Network, target: DiscussionTarget, onIdentity
     ...target,
     // Older RPC nodes compare the default UnixFS CID as a string. Normalize equivalent selectors.
     postCid: CID.parse(target.postCid).toV0().toString(),
-    releaseCid: CID.parse(target.releaseCid).toV0().toString(),
+    releaseCid: target.releaseCid && CID.parse(target.releaseCid).toV0().toString(),
   };
   const lifetime = new AbortController();
   const pkc = await startPkc(network, signal ?? lifetime.signal);

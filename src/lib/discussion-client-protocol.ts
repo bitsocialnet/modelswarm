@@ -9,8 +9,9 @@ import { of as ipfsHash } from 'typestub-ipfs-only-hash';
 export type DiscussionTarget = {
   community: string;
   postCid: string;
-  releaseCid: string;
-  publisher: string;
+  /** The release the thread crossposts. An open thread takes reports on any file and has neither. */
+  releaseCid?: string;
+  publisher?: string;
 };
 export type DiscussionReply = { cid: string; author: string; text: string; timestamp: number };
 
@@ -83,9 +84,10 @@ export function sameCid(left: string, right: string): boolean {
 
 export function validateTarget(target: DiscussionTarget): void {
   validateIdentity(target.community);
-  validateIdentity(target.publisher);
   validateCid(target.postCid);
-  validateCid(target.releaseCid);
+  if (target.publisher === undefined && target.releaseCid === undefined) return;
+  validateIdentity(target.publisher ?? '');
+  validateCid(target.releaseCid ?? '');
 }
 
 export function validateReply(text: string): void {
@@ -202,23 +204,28 @@ export async function verifyPublisherRecord(raw: string, cid: string, publisher:
 }
 
 export async function verifyDiscussionThread(raw: string, target: DiscussionTarget): Promise<void> {
+  const { publisher, releaseCid } = target;
+  if (publisher === undefined || releaseCid === undefined) {
+    if ((await verifyHubPost(raw, target.postCid, target.community)).release) invalid('This thread belongs to one release.');
+    return;
+  }
   const { comment } = await verifyPublication(raw, target.postCid, target.community, 0, ['communityPublicKey', 'timestamp', 'protocolVersion', 'crosspost']);
   object(comment.crosspost);
   if (
     Object.keys(comment.crosspost).length !== 2 ||
     typeof comment.crosspost.cid !== 'string' ||
     !Object.hasOwn(comment.crosspost, 'comment') ||
-    !sameCid(comment.crosspost.cid, target.releaseCid)
+    !sameCid(comment.crosspost.cid, releaseCid)
   ) {
     invalid('This discussion does not crosspost the selected release.');
   }
-  const original = await verifyPublication(JSON.stringify(comment.crosspost.comment), target.releaseCid, target.publisher, 0, [
+  const original = await verifyPublication(JSON.stringify(comment.crosspost.comment), releaseCid, publisher, 0, [
     'communityPublicKey',
     'timestamp',
     'protocolVersion',
     'content',
   ]);
-  if (original.author !== target.publisher) invalid('Crossposted release is not signed by the selected publisher.');
+  if (original.author !== publisher) invalid('Crossposted release is not signed by the selected publisher.');
 }
 
 export async function verifyDiscussionReply(raw: string, cid: string, target: DiscussionTarget): Promise<DiscussionReply> {

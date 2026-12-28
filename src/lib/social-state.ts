@@ -13,6 +13,8 @@ export type SocialState = {
   /** Time of the newest reply shown on the reader's own page, in seconds. */
   seen: number;
   machine?: Machine;
+  /** Only the services the reader changed. The defaults below stay in charge of the rest. */
+  network?: Partial<Network>;
   /** The posts a key has upvoted. Hubs publish only totals, and another key has not voted. */
   upvoted?: Upvoted;
 };
@@ -20,6 +22,54 @@ export type Upvoted = { address: string; posts: string[] };
 
 export const defaultHub = '12D3KooWGWxwdnwk8vagkyqg1Kz7cC2Cddci1Gu8txDhautYaHaJ';
 export const maxHubs = 8;
+
+export type Network = { routers: string[]; gateway: string };
+// ModelSwarm's own hub is listed on the public IPFS router. The others are where Seedit, 5chan and other Bitsocial
+// apps look for communities, so they are asked only for a hub the reader added. The gateway serves signed records on
+// networks where browsers cannot reach peers. A reader can replace all of them under You.
+export const ownRouter = 'https://delegated-ipfs.dev';
+export const bitsocialRouters = [
+  'https://peers.pleb.bot',
+  'https://routing.lol',
+  'https://peers.forumindex.com',
+  'https://peers.plebpubsub.xyz',
+  'https://routerofbitsocial.xyz',
+  'https://bsotracker.online',
+];
+export const defaultNetwork: Network = { routers: [ownRouter, ...bitsocialRouters], gateway: 'https://ipfs.filebase.io' };
+const maxRouters = 12;
+
+/** The address of a service, or nothing when a page could not or should not call it. */
+export function serviceUrl(value: string): string | undefined {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'https:' || url.username || url.password || /[?#]/.test(url.href)) return;
+    const address = url.href.replace(/\/+$/, '');
+    return address.length <= 512 ? address : undefined;
+  } catch {
+    return;
+  }
+}
+
+export function readNetwork(value: unknown): Network | undefined {
+  if (!isObject(value) || !Array.isArray(value.routers) || typeof value.gateway !== 'string') return;
+  const routers = value.routers.map((router) => (typeof router === 'string' ? serviceUrl(router) : undefined));
+  const gateway = serviceUrl(value.gateway);
+  if (!gateway || !routers.length || routers.length > maxRouters || routers.some((router) => !router)) return;
+  return { routers: [...new Set(routers as string[])], gateway };
+}
+
+/** The services that differ from the defaults. Saving a default router list would ask every router about every hub. */
+export function changedServices({ routers, gateway }: Network): Partial<Network> | undefined {
+  const same = routers.length === defaultNetwork.routers.length && defaultNetwork.routers.every((router) => routers.includes(router));
+  if (same && gateway === defaultNetwork.gateway) return;
+  return { ...(same ? {} : { routers }), ...(gateway === defaultNetwork.gateway ? {} : { gateway }) };
+}
+
+function readServices(value: unknown): Partial<Network> | undefined {
+  const network = isObject(value) ? readNetwork({ ...defaultNetwork, ...value }) : undefined;
+  return network && changedServices(network);
+}
 const maxPeople = 256;
 const maxUpvoted = 512;
 const initial: SocialState = { people: [], hubs: [defaultHub], live: true, noted: false, introduced: false, seen: 0 };
@@ -54,6 +104,7 @@ export function readSocialState(text: string | null): SocialState {
   if (!isObject(value)) return initial;
   const { live, noted, introduced, seen, machine } = value;
   const upvoted = readUpvoted(value.upvoted);
+  const network = readServices(value.network);
   return {
     people: keys(value.people, maxPeople) ?? [],
     hubs: keys(value.hubs, maxHubs) ?? initial.hubs,
@@ -62,6 +113,7 @@ export function readSocialState(text: string | null): SocialState {
     introduced: introduced === true,
     seen: typeof seen === 'number' && Number.isSafeInteger(seen) && seen > 0 ? seen : 0,
     ...(typeof machine === 'string' && Object.hasOwn(machines, machine) ? { machine: machine as Machine } : {}),
+    ...(network ? { network } : {}),
     ...(upvoted ? { upvoted } : {}),
   };
 }

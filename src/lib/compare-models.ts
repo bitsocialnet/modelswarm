@@ -97,6 +97,12 @@ export function compareFit(context: number, memory?: Memory, view: 'picks' | 'te
     })
     .filter((row) => (view === 'tested' ? row.fits && row.result : !memory || !picksOnly || row.selected))
     .sort((a, b) => {
+      if (picksOnly && memory) {
+        // Start with the largest model this memory holds, not the smallest download.
+        const failed = (row: typeof a) => row.result === 'Missed' || row.result === 'Run failed';
+        const rank = Number(b.limit === context) - Number(a.limit === context) || Number(failed(a)) - Number(failed(b));
+        return rank || b.cost.required - a.cost.required || a.name.localeCompare(b.name);
+      }
       if (view !== 'all') {
         const rank = Number(b.limit === context) - Number(a.limit === context) || Number(b.result === 'Matched') - Number(a.result === 'Matched');
         if (rank) return rank;

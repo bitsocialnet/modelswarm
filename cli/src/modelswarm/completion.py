@@ -7,6 +7,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from time import monotonic
 
 
 EXPECTED_TEXT = {"planet-v1": "Jupiter", "inventory-v1": "34 copper rings"}
@@ -43,6 +44,15 @@ def completion_options(path):
             if prefix[24:].startswith(_KEY + struct.pack("<Q", len(arch)) + arch):
                 return ["--jinja", "--chat-template", template]
     return []
+
+
+def needs_jinja(log):
+    """llama-completion aborts on a chat template outside its built-in list.
+
+    Retry with --jinja only then. Using it everywhere would change the prompt of
+    models that already work and break comparison with earlier measurements.
+    """
+    return "custom template is not supported" in log
 
 
 def final_answer(output):
@@ -128,9 +138,17 @@ def measured_turn(executable, path, prompt, settings, samples):
             "--no-display-prompt", "--no-escape", "--color", "off", "-f", str(source),
         ]
         before = _peak()
+        # A retry shares the three-minute limit with the attempt it replaces.
+        deadline = monotonic() + 180
+
+        def turn(*extra):
+            return subprocess.run([*args, *extra], capture_output=True, stdin=subprocess.DEVNULL, env=env,
+                                  timeout=max(0, deadline - monotonic()), text=True, encoding="utf-8", errors="replace")
+
         try:
-            result = subprocess.run(args, capture_output=True, stdin=subprocess.DEVNULL, env=env,
-                                    timeout=180, text=True, encoding="utf-8", errors="replace")
+            result = turn()
+            if result.returncode and needs_jinja(result.stderr):
+                result = turn("--jinja")
         except subprocess.TimeoutExpired:
             answer, verdict, log = "", "timed-out", ""
         else:

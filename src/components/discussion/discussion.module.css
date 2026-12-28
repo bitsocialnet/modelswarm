@@ -240,6 +240,13 @@
   grid-column: 1 / -1;
 }
 
+.measurements .settings {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-items: start;
+  gap: 0.5rem;
+}
+
 .status:empty {
   display: none;
 }

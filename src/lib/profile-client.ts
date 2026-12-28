@@ -1,6 +1,7 @@
 import { createAnchorIpnsRecord } from '@pkcprotocol/pkc-js';
 import { CID } from 'multiformats/cid';
-import { bitsocialRouters, bounded, closing, firstUpdate, gatewayNetwork, noError, peerNetwork, publishTimeout, startPkc } from './discussion-client.ts';
+import { bounded, closing, firstUpdate, gatewayNetwork, noError, peerNetwork, publishTimeout, startPkc } from './discussion-client.ts';
+import { bitsocialRouters } from './social-state.ts';
 import { maxCopied } from './account-state.ts';
 import { addressForKey, DiscussionError, validateIdentity, verifyOwnPost, verifyProfileEntry, type ProfilePost } from './discussion-client-protocol.ts';
 

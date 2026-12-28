@@ -1,15 +1,18 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { ReleaseDiscussion } from './components/discussion/discussion';
+import { openThread } from './data/catalogue';
 import { curatedThread } from './data/curated-threads';
 import release from './data/demo-release.json';
 import { formatBytes } from './data/catalogue';
 import { bundledModels } from './lib/bundled-hub';
 import { savedRuns } from './lib/private-runs';
+import { parseRunReport } from './lib/run-report';
 import { defaultHub } from './lib/social-state';
 import { Footer } from './sections/footer';
 import styles from './hubs.module.css';
 
 const files = bundledModels.flatMap(({ repo, files: weights }) => weights.map((file) => ({ repo, file })));
-const hubFor = (sha256: string) => (sha256 === release.weights.sha256 ? defaultHub : curatedThread(sha256)?.community);
+const hubFor = (sha256: string) => (sha256 === release.weights.sha256 ? defaultHub : (curatedThread(sha256)?.community ?? openThread?.community));
 // Files whose release a hub lists come first, because a run of them can be posted now.
 files.sort((a, b) => Number(hubFor(b.file.sha256) !== undefined) - Number(hubFor(a.file.sha256) !== undefined));
 
@@ -26,6 +29,27 @@ export default function Share() {
     .toLowerCase()
     .split(/[\s/]+/)
     .filter(Boolean);
+  const picker = useRef<HTMLInputElement>(null);
+  const [run, setRun] = useState<NonNullable<ReturnType<typeof parseRunReport>> & { opened: number }>();
+  const [problem, setProblem] = useState('');
+  const latest = useRef(0);
+  async function open(file: File) {
+    const opened = ++latest.current;
+    const text = file.size <= 4096 ? await file.text().catch(() => undefined) : '';
+    // A slow read must not replace a report chosen after it.
+    if (opened !== latest.current) return;
+    const parsed = text ? parseRunReport(text) : null;
+    setRun(parsed ? { ...parsed, opened } : undefined);
+    setProblem(
+      parsed
+        ? ''
+        : text === undefined
+          ? `Couldn’t read ${file.name}. Check that it is still there, then open it again.`
+          : `${file.name} is not a ModelSwarm report. Choose the .json file that “modelswarm run” saved.`,
+    );
+  }
+  // Qwen has its own release thread. Any other file finds its thread by hash.
+  const thread = run?.file.sha256 === release.weights.sha256 ? { publisher: release.publisher, releaseCid: release.release_cid } : {};
   const matches = files.filter(({ repo, file }) => words.every((word) => `${repo} ${file.path} ${file.quantization}`.toLowerCase().includes(word)));
   return (
     <>
@@ -39,6 +63,34 @@ export default function Share() {
               : 'No account needed: your first post creates a key on this device.'}
           </p>
         </header>
+        <section className={styles.section} aria-labelledby='open-report'>
+          <h2 id='open-report'>Open a report from the terminal</h2>
+          <p>
+            Add <code>--sample planet-v1 --report run.json</code> to <code>modelswarm run</code>. The file holds the exact hashes and what was measured, so there is
+            nothing to retype. It works for any GGUF, listed here or not. Opening it uploads nothing.
+          </p>
+          <button type='button' className='button button-primary' onClick={() => picker.current?.click()}>
+            {run ? 'Open another report' : 'Open report file'}
+          </button>
+          <input
+            ref={picker}
+            type='file'
+            accept='.json,application/json'
+            aria-label='Open report file'
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void open(file);
+            }}
+          />
+          {problem && <p role='alert'>{problem}</p>}
+        </section>
+        {run && (
+          <div className={styles.opened}>
+            <ReleaseDiscussion key={run.opened} {...thread} page='#/share' reportPage={null} reportFile={run.file} draft={run.report} />
+          </div>
+        )}
         {saved.length > 0 && (
           <section className={styles.section} aria-labelledby='saved-runs'>
             <h2 id='saved-runs'>Saved on this device</h2>
@@ -60,9 +112,9 @@ export default function Share() {
           </section>
         )}
         <section className={styles.section} aria-labelledby='pick-file'>
-          <h2 id='pick-file'>Which file did you run?</h2>
+          <h2 id='pick-file'>Or fill it in by hand</h2>
           <label className={styles.field}>
-            Search by model or quantization
+            Which file did you run?
             <input type='search' value={query} placeholder='qwen q4_k_m' autoComplete='off' spellCheck={false} onChange={(event) => setQuery(event.target.value)} />
           </label>
           <ul className={styles.list}>

@@ -71,6 +71,7 @@ The design is in [how-it-could-work.md](how-it-could-work.md#discussion-and-run-
 - Keys are free. How does a reader tell honest reports from fake ones: the hub's challenge, the reporter's history, the number of reports that agree?
 - A report reveals its author's hardware. Should the CLI offer a separate key for reports?
 - Can a hub require the structured format, or reject reports without numbers?
+- The site can send reports for any GGUF to one open thread in the hub, but it reads only 32 replies per thread and does not follow later pages. Should the reader follow them, or should the hub open a thread per month? A copy of the site names only one thread, so it would also need a list of earlier ones to keep their reports on each file's page.
 
 ## Sponsor Links
 
@@ -87,6 +88,7 @@ Decided on 2026-12-07 and revised on 2026-12-11: the website is a static app tha
 - Decided on 2026-12-22: a copy follows the ModelSwarm hub by default. A reader changes the list, up to eight hubs, on the Hubs page. The app shows saved posts first, then reads the followed hubs from peers, or from a read-only gateway if peers do not answer. This happens on opening unless the reader turns it off. A compatible RPC stays optional for the release thread. Which approach works best for longer hub lists?
 - The ModelSwarm hub is announced only on the public IPFS router, while most Bitsocial communities use the Bitsocial routers. So other Bitsocial clients cannot open the hub yet. Should its host announce to both? A local test on 2026-12-27 showed that one Kubo node can announce to the public network and to HTTP routers together.
 - The hub accepts replies from new readers but not votes. Which rate limit would let upvotes in without inviting abuse? A test hub on 2026-12-27 limited votes and replies separately. The limit counts each key, and a new key is free, so it slows one voter and does not stop someone with many keys. Upvotes should not decide the order of posts until voting costs something.
+- Decided on 2026-12-28: a reader can replace the routers and the fallback gateway under You. Each copy ships defaults, and nobody has to use them.
 - Without an indexer, search means filtering the followed hubs' listings on the reader's machine. How large can a hub get before that is too slow? When a copy does use indexers, an indexer sees what readers search for.
 - How old may the bundled snapshot get before the page says it is showing old data?
 - The intended ENS name is `modelswarm.eth`. How should independent operators share pinning and prove an upgrade or recovery? Only list the name as live after checking its contenthash and opening the site through it.

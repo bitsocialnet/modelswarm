@@ -17,6 +17,22 @@
   gap: 2.5rem;
   margin-top: 2rem;
 }
+.main > .runs,
+.lookup > .runs {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  width: 100%;
+  margin-top: 2rem;
+}
+.main .runs > h2 {
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  line-height: 1.1;
+}
+.main .runs > :is(section, div, ul, ol) {
+  width: 100%;
+  max-width: 50rem;
+}
 .lookup,
 .signed,
 .details {
@@ -137,4 +153,11 @@
 .license {
   display: grid;
   gap: 0.5rem;
+}
+.parts {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

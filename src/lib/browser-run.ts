@@ -1,5 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
+import { rateLimited } from './hub.ts';
 import type { RunReportInput } from './run-report.ts';
 
 export class ModelFileError extends Error {}
@@ -19,7 +20,7 @@ export async function verifiedWeights(
   const response = typeof source === 'string' ? await fetch(source, request) : new Response(source);
   if (response.status !== 200 || !response.body) {
     await response.body?.cancel();
-    throw new ModelFileError('Could not download Qwen. Try again or choose a local GGUF.');
+    throw new ModelFileError(rateLimited(response) ?? 'Could not download Qwen. Try again or choose a local GGUF.');
   }
 
   const hash = sha256.create();

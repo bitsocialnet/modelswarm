@@ -38,7 +38,7 @@ The [external RTX 2080 result](../src/data/external-results.json) is a separate 
 
 ## Repeat the tests
 
-With the [CLI](../cli/README.md) and llama-completion b13171 on PATH, use **Use settings** on a result, then **Run in another app** to copy the command. For example, to reproduce the CPU inventory test and keep a private report, run
+With the [CLI](../cli/README.md) and llama-completion b13171 on PATH, use **Use settings** on a result, then copy the terminal command from the file's page. For example, to reproduce the CPU inventory test and keep a private report, run
 
 ```sh
 modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF \

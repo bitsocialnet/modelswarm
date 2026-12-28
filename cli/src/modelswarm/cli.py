@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shlex
 import signal
 import stat
 import sys
@@ -292,10 +293,34 @@ def pull(args):
 def fit(args):
     if not hub.is_model_ref(args.manifest) or args.manifest.startswith("pkc://"):
         raise ValueError("fit requires a public Hub owner/model or Hugging Face URL")
-    if not args.detect and args.memory == "auto":
+    if args.memory == "auto":
         raise ValueError("use --detect to read local memory or specify --memory with a capacity")
-    args.fit = "auto" if args.detect else args.memory
+    args.fit = args.memory or "auto"
     return hub.pull(args, progress)
+
+
+def fit_text(result):
+    memory, file, change = result["memory"], result["file"], ""
+    if result["context"] != result["requested_context"]:
+        change = f" (reduced from {result['requested_context']:,} to fit)"
+    # The command must run the same bytes with the settings the estimate assumed.
+    settings = f"--revision {result['revision']} --file={shlex.quote(file['path'])} --context {result['context']}"
+    if memory["kind"] == "cpu":
+        settings += " --gpu-layers 0"
+    if result["cache_type"] != "f16":
+        settings += f" --cache-type {result['cache_type']}"
+    size = f"{file['bytes'] / 1e9:.2f} GB"
+    if file.get("parts"):
+        size += f" in {len(file['parts'])} parts"
+    return "\n".join([
+        f"{result['name']}",
+        f"  Best fit   {file['path']} · {size}",
+        f"  Needs      about {result['required_gib']:.1f} GiB at {result['context']:,} tokens of context{change}",
+        f"  You have   {result['budget_gib']:.1f} GiB for models, of {memory['gib']:g} GiB {memory['source']}",
+        "",
+        "Download, check and run it:",
+        f"  modelswarm run {result['name']} {settings} --prompt \"Hello\"",
+    ])
 
 
 def run(args):
@@ -451,8 +476,8 @@ def parser():
     command = commands.add_parser("fit", help="estimate a public GGUF and context from metadata without downloading weights")
     command.add_argument("manifest", metavar="model", help="owner/model or Hugging Face URL")
     hub_options(command, metadata_only=True)
-    memory = command.add_mutually_exclusive_group(required=True)
-    memory.add_argument("--detect", action="store_true", help="read local memory capacity for this estimate")
+    memory = command.add_mutually_exclusive_group()
+    memory.add_argument("--detect", action="store_true", help="read local memory capacity for this estimate (default)")
     memory.add_argument("--memory", metavar="KIND:GiB", help="manual capacity, e.g. gpu:16, cpu:32 or unified:24")
     command.add_argument("--file", action="append", default=[], help="restrict the estimate to one GGUF")
     command.add_argument("--context", type=int, default=DEFAULT_CONTEXT, help="preferred context in tokens (default: 2048)")
@@ -544,7 +569,9 @@ def main(argv=None):
         if args.command == "run":
             return 0
         result["ok"] = not result.get("errors")
-        if not readable:
+        if args.command == "fit" and sys.stdout.isatty():
+            print(fit_text(result), flush=True)
+        elif not readable:
             print(json.dumps(result, sort_keys=True), flush=True)
         return 0 if result["ok"] else 1
     except KeyboardInterrupt:

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { splitPaths } from '../../desktop/target.mts';
 import { hubFile, hubPage, hubQuery, hubSnapshot, readHubSelection, runCommand, runnablePath, inspectHub, signCommand } from '../../src/lib/hub.ts';
 import { readPins, pinPage } from '../../src/lib/saved-models.ts';
 
@@ -77,7 +78,8 @@ test('do not forward credentials, fragments, arbitrary paths, repositories or UR
     '../test.gguf',
     '/etc/file.gguf',
     'mmproj.gguf',
-    'a-MTP.gguf',
+    'MTP/dflash-a-Q8_0.gguf',
+    'mtp-a-Q4_0.gguf',
     'LoRA/x.gguf',
     'foo-00001-of-00002.gguf',
     'foo.imatrix.gguf',
@@ -89,6 +91,25 @@ test('do not forward credentials, fragments, arbitrary paths, repositories or UR
     assert.equal(signCommand(repo, revision, { ...file, path: bad }, 'mit', true), undefined);
     assert.equal(runCommand(repo, revision, { ...file, path: bad }, { context: 2048, cacheType: 'f16', gpuLayers: 'auto' }, 'llama.cpp'), undefined);
   }
+});
+
+test('models with an MTP head are listed and draft files are not', () => {
+  // Same names as cli/tests/test_formats.py, taken from popular repositories.
+  for (const [name, quantization] of [
+    ['Contour-C2-Lite-95B-A7B-MTP.gguf', 'GGUF'],
+    ['Qwopus3.8-27B-Flash-V2-MTP-Q4_K_M.gguf', 'Q4_K_M'],
+    ['Qwen3.8-27B-GSQ-RCO-IQ3_S-mtp.gguf', 'IQ3_S'],
+  ]) {
+    assert.equal(runnablePath(name), true, name);
+    assert.equal(hubFile(repo, revision, name, sha256, 24).quantization, quantization);
+  }
+});
+
+test('a split model is listed only when a link to its first part can be opened', () => {
+  const folders = 'a'.repeat(200) + '/' + 'b'.repeat(200) + '/';
+  const first = (length: number) => folders + 'c'.repeat(length - folders.length - 20) + '-00001-of-00002.gguf';
+  assert.equal(splitPaths(first(512))?.length, 2);
+  assert.equal(splitPaths(first(513)), undefined);
 });
 
 test('publisher commands sign the exact selected GGUF and take a local path only on request', () => {
@@ -135,6 +156,29 @@ test('a listing must agree on model, revision, file size and digest before expos
   for (const change of [{ private: true }, { gated: 'manual' }, { gated: 'auto' }, { siblings: Array(4097).fill(sibling) }]) {
     assert.throws(() => hubSnapshot({ ...metadata, ...change }, selected, observed));
   }
+});
+
+test('a complete split model is one file with the size of all its parts', () => {
+  const part = (index: number, size: number) => ({
+    ...sibling,
+    rfilename: `Q8_0/big-UD-Q8_0-0000${index}-of-00002.gguf`,
+    size,
+    lfs: { size, sha256: String(index).repeat(64) },
+  });
+  const list = (siblings: object[]) => hubSnapshot({ ...metadata, siblings }, selected, observed).files;
+  const [split, ...rest] = list([part(2, 1000), part(1, 3000)]);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([split.path, split.bytes, split.quantization, split.sha256], [part(1, 0).rfilename, 4000, 'UD-Q8_0', '1'.repeat(64)]);
+  assert.deepEqual(
+    split.parts?.map((item) => item.bytes),
+    [3000, 1000],
+  );
+  const settings = { context: 2048, cacheType: 'f16', gpuLayers: 'auto' } as const;
+  assert.match(runCommand(repo, revision, split, settings, 'llama.cpp')!, /--file Q8_0\/big-UD-Q8_0-00001-of-00002\.gguf --sha256 1{64} /);
+  assert.equal(runCommand(repo, revision, split, settings, 'ollama'), undefined);
+  assert.equal(signCommand(repo, revision, split, 'mit', false), undefined);
+  assert.deepEqual(list([part(1, 3000)]), []);
+  assert.deepEqual(list([part(2, 1000)]), []);
 });
 
 test('the Hub fetch uses a fixed origin and omits credentials, redirects and referrers', async (t) => {

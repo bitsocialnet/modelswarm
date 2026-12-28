@@ -12,7 +12,7 @@ import tempfile
 
 from .cache import _open_regular
 from . import reports
-from .completion import completion_options
+from .completion import completion_options, needs_jinja
 
 
 def executable(args):
@@ -42,7 +42,17 @@ def executable(args):
         command = shutil.which(name)
         if command:
             return command
-    raise ValueError(f"install {' or '.join(choices)} and put it on PATH before running a model")
+    raise ValueError(f"{' or '.join(choices)} was not found on PATH. " + _install_hint(args.runtime))
+
+
+def _install_hint(runtime):
+    if runtime == "ollama":
+        return "Install Ollama from https://ollama.com/download, open it once and run this command again"
+    if runtime == "lmstudio":
+        return "Install LM Studio from https://lmstudio.ai, open it once and run this command again"
+    install = "Run 'brew install llama.cpp'" if sys.platform == "darwin" else (
+        "Run 'winget install llama.cpp'" if sys.platform == "win32" else "Install llama.cpp with Homebrew, Nix or your package manager")
+    return install + ", or unpack a build from https://github.com/ggml-org/llama.cpp/releases, then run this command again"
 
 
 def _invoke(command, *, setup=False, prompt=None, env=None):
@@ -76,8 +86,16 @@ def _llama(args, executable, path):
     with tempfile.TemporaryDirectory(prefix="modelswarm-prompt-") as private:
         prompt = Path(private) / "prompt.txt"
         prompt.write_text(args.prompt, encoding="utf-8")
-        _invoke([*command, "--temp", "0", "--reasoning", "off", "--single-turn", "--no-display-prompt",
-                 "--no-escape", "--color", "off", "-f", str(prompt)], env=env)
+        command += ["--temp", "0", "--reasoning", "off", "--single-turn", "--no-display-prompt",
+                    "--no-escape", "--color", "off", "-f", str(prompt)]
+        result = subprocess.run(command, env=env, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+        log = result.stderr or ""
+        if result.returncode and needs_jinja(log):
+            _invoke([*command, "--jinja"], env=env)
+            return
+        sys.stderr.write(log)
+        if result.returncode:
+            raise RuntimeError(f"{Path(executable).name} exited with status {result.returncode}")
 
 
 def _ollama(args, executable, path, digest):
@@ -119,9 +137,10 @@ def _lmstudio(args, executable, path, digest):
 
 
 def launch(args, command, result):
-    file, = result["verified"]
+    # llama.cpp opens the first part of a split model and finds the rest by name.
+    file, *parts = result["verified"]
     path = Path(result["snapshot"]) / file["path"]
-    if args.report or (args.sample and args.runtime == "llama.cpp" and Path(command).stem == "llama-completion"
+    if args.report or (not parts and args.sample and args.runtime == "llama.cpp" and Path(command).stem == "llama-completion"
                        and args.max_tokens in (None, 128)):
         reports.measure(args, command, path, file)
     elif args.runtime == "llama.cpp":

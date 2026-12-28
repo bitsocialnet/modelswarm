@@ -1,5 +1,5 @@
 import type { SharedThread } from '../../lib/hub';
-import { initialThread, prepareReply, type ReportReference } from '../../lib/discussion-links';
+import { initialThread, prepareReply, reportBadge, type ReportReference } from '../../lib/discussion-links';
 import { Copy } from '../run-setup/run-setup';
 import { SectionLink } from '../section-head/section-head';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -31,13 +31,15 @@ import releaseReports from '../../bones/release-reports.bones.json';
 import styles from './discussion.module.css';
 
 type ReleaseIdentity =
-  | (Pick<DiscussionTarget, 'publisher' | 'releaseCid'> & { page?: string; thread?: SharedThread })
+  | { publisher: string; releaseCid: string; page?: string; thread?: SharedThread }
   | { publisher?: never; releaseCid?: never; page: string; thread?: never };
 type ReleaseLayout = ReleaseIdentity & {
   reportFile: RunReportFile;
   reportPage?: string | null;
   onThreadChange?: (target?: Pick<DiscussionTarget, 'community' | 'postCid'>) => void;
   variants?: { page: string; label: string }[];
+  /** A report read from a file. It opens in the form and is not saved or posted. */
+  draft?: RunReportInput;
   /** Rendered beside the conversation, such as who signed the release. A page that passes it leads with the conversation. */
   aside?: ReactNode;
 };
@@ -48,7 +50,6 @@ function ReportLink({ page }: { page: string }) {
   const { protocol, origin, pathname } = window.location;
   const site = protocol === 'https:' || protocol === 'http:' ? origin + pathname : 'https://modelswarm.org/';
   const url = `${site}${page}#run-reports`;
-  const badge = `[![ModelSwarm hardware results](https://modelswarm.org/hardware-results.svg)](https://modelswarm.org/${page}#run-reports)`;
 
   async function copy() {
     try {
@@ -64,7 +65,7 @@ function ReportLink({ page }: { page: string }) {
       <button className='button button-small' type='button' onClick={() => void copy()}>
         Copy report link
       </button>
-      <Copy text={badge}>Copy Markdown badge</Copy>
+      <Copy text={reportBadge(page)}>Copy Markdown badge</Copy>
       <span role='status'>{status === 'copied' ? 'Link copied.' : status === 'manual' ? 'Select and copy the link.' : ''}</span>
       {status === 'manual' && <input aria-label='Link to run reports' readOnly value={url} onFocus={(event) => event.target.select()} />}
     </div>
@@ -87,7 +88,7 @@ export function ReleaseDiscussion(props: ReleaseLayout) {
   );
 }
 
-function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPage, thread, onThreadChange, variants, aside }: ReleaseLayout) {
+function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPage, thread, onThreadChange, variants, draft, aside }: ReleaseLayout) {
   const { sha256, pieces_root, quantization } = reportFile;
   const [snapshots, setSnapshots] = useState<ReleaseDiscussionSnapshot[] | null>(null);
   const [snapshotError, setSnapshotError] = useState(false);
@@ -131,7 +132,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
   const draftKey = question?.cid ?? 'reply';
   const text = drafts[draftKey] ?? '';
   const setText = (value: string) => setDrafts((previous) => ({ ...previous, [draftKey]: value }));
-  const [mode, setMode] = useState<ComposerMode>(null);
+  const [mode, setMode] = useState<ComposerMode>(draft ? 'report' : null);
   const { hash, key: visit } = useLocation();
   const { live: checkOnOpen } = useSocialState();
   const { read, address: you } = useHubs();
@@ -146,9 +147,9 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
       return null;
     }
   });
-  const [reportDraft, setReportDraft] = useState(() => runReportDraft(saved ?? undefined));
+  const [reportDraft, setReportDraft] = useState(() => runReportDraft(draft ?? saved ?? undefined));
   const [phase, setPhase] = useState<DiscussionPhase>('idle');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(draft ? 'Check each field before you share it. Nothing has been published.' : '');
   const [error, setError] = useState('');
   const [challenge, setChallenge] = useState<DiscussionChallengeForm | null>(null);
   const client = useRef<DiscussionClient | null>(null);
@@ -166,6 +167,8 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
       ? { publisher, releaseCid, community: community.trim(), postCid: postCid.trim() }
       : null;
   const linked = target !== null;
+  // The shared thread holds runs of many files, so this page shows only those of its own.
+  const open = selected !== undefined && selected.releaseCid === undefined;
   const busy = phase !== 'idle';
   // Reading takes seconds, so writing goes on meanwhile. Only a post or a key change on its way holds the forms.
   const sending = phase === 'posting' || phase === 'reporting' || phase === 'identity';
@@ -597,9 +600,10 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
 
   // The feed may have read this thread already, with newer replies than the saved copy.
   const recent = selected && read(selected.community)?.threads.find(({ cid }) => cid === selected.postCid);
+  const known = selected && { ...selected, replies: recent ? allReplies(recent, selected.replies) : selected.replies };
   const { rows, posts } = splitThread(
-    live,
-    selected && { ...selected, replies: recent ? allReplies(recent, selected.replies) : selected.replies },
+    open && live ? { ...live, replies: allReplies({ replies: live.replies, partial: live.truncated }, known!.replies) } : live,
+    known,
     releaseCid,
     reportFile,
   );
@@ -713,7 +717,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
           addExpanded={mode === 'report'}
           addDisabled={addDisabled}
           onAdd={() => changeMode(mode === 'report' ? null : 'report')}
-          onAsk={sending ? undefined : askAuthor}
+          onAsk={sending || open ? undefined : askAuthor}
         >
           {mode === 'report' && (
             <div className={styles.reportForm} id='share-run'>
@@ -733,7 +737,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         <div className={styles.threadHeading}>
           <h2 id='discussion-title'>
             <SectionLink target='discussion-title' page={page}>
-              Conversation
+              {open ? 'Signed runs of this file' : 'Conversation'}
             </SectionLink>
           </h2>
           {online && (
@@ -744,6 +748,15 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         </div>
         {snapshots === null ? (
           <p>Opening the saved discussion…</p>
+        ) : open ? (
+          <p>
+            This file has no thread of its own, so its runs go to one public thread in the ModelSwarm hub.{' '}
+            {posts.some(({ report, other }) => report && !other)
+              ? 'Hardware and performance are reported by each author.'
+              : live && !live.truncated
+                ? 'Nobody has posted a run of this exact file yet.'
+                : 'No run of this exact file has loaded so far.'}
+          </p>
         ) : online ? (
           <p>Signatures checked. Hardware and performance are reported by each author.</p>
         ) : live ? (
@@ -764,7 +777,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
           <p id='discussion-signing-warning'>This gateway shares storage between sites. Open a trusted site or an isolated IPFS subdomain to sign posts.</p>
         )}
         <div className={styles.actions}>
-          {(canPost || question || !sharedGateway) && (
+          {!open && (canPost || question || !sharedGateway) && (
             <button
               type='button'
               className={mode === 'reply' ? 'button' : 'button button-create'}
@@ -787,7 +800,12 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         {mode !== 'report' && messages}
         <DiscussionComposer scope='reply' {...composer} />
         <Bones name='release-posts' bones={releasePosts} loading={snapshots === null} label='Loading replies…'>
-          <DiscussionReplies posts={posts} publisher={target?.publisher} you={you} onAsk={sending ? undefined : askAuthor} />
+          <DiscussionReplies
+            posts={open ? posts.filter(({ report, other }) => report && !other) : posts}
+            publisher={target?.publisher}
+            you={you}
+            onAsk={open ? null : sending ? undefined : askAuthor}
+          />
         </Bones>
         <DiscussionConnection
           allowCustom={publisher !== undefined}
