@@ -92,7 +92,8 @@ def _save(path, report):
         raise ValueError("the model path or device label is too long for a portable run report")
     with open(path, "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as output:
         output.write(data)
-    print(f"Saved a private report to {path}. Review it before sharing.", file=sys.stderr)
+    print(f"Saved a private report to {path}. To share it, open the file at https://modelswarm.org/#/share. "
+          "You review it there before anything is posted.", file=sys.stderr)
 
 
 def _summary(metrics):

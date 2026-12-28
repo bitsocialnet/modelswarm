@@ -54,6 +54,15 @@ class OriginUnavailable(UpstreamError):
     """A missing or unreachable origin, distinct from a denied or invalid response."""
 
 
+def _retry_hint(limit, after):
+    # Hugging Face sends RateLimit: "api";r=0;t=212, where t is the seconds until the count resets.
+    match = re.search(r"\bt=(\d{1,5})\b", limit or "") or re.fullmatch(r"\s*(\d{1,5})\s*", after or "")
+    if not match:
+        return "Try again in a few minutes"
+    minutes = max(1, -(-int(match[1]) // 60))
+    return f"Try again in {minutes} minute{'' if minutes == 1 else 's'}"
+
+
 @dataclass(frozen=True)
 class UpstreamFile:
     path: str
@@ -320,6 +329,9 @@ class PublicHub:
                     if code not in known:
                         code = "RepoNotFound" if response.status == 404 else "UpstreamUnavailable"
                     status = response.status if response.status in (401, 403, 404, 429) else 502
+                    if response.status == 429:
+                        raise UpstreamError(429, "Hugging Face is limiting requests from this network. "
+                                            + _retry_hint(response.getheader("RateLimit"), response.getheader("Retry-After")), code)
                     unavailable = (response.status == 404 or 500 <= response.status < 600) and code != "GatedRepo"
                     error_type = OriginUnavailable if unavailable else UpstreamError
                     raise error_type(status, f"public upstream request failed ({response.status}, {code})", code)

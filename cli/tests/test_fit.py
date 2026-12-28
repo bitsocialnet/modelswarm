@@ -16,7 +16,7 @@ from unittest.mock import MagicMock, patch
 
 from modelswarm import fit, hub
 from modelswarm.cache import check_windows_paths
-from modelswarm.cli import main
+from modelswarm.cli import fit_text, main
 from modelswarm.upstream import PublicHub, UpstreamFile, UpstreamModel
 
 
@@ -291,6 +291,15 @@ class FitTests(unittest.TestCase):
         self.assertFalse(part.exists())
         self.assertEqual(self.client.blob_path(item).read_bytes(), GGUF)
         self.assertEqual(self.launch.call_args.args[2]["files"], [Q4])
+
+    def test_fit_reads_memory_by_default_and_prints_the_command_to_run(self):
+        capacity = {"kind": "gpu", "gib": 16, "source": "NVIDIA VRAM"}
+        with patch.object(fit, "detect", return_value=capacity):
+            result = self.command("fit", REPO, "--offline")
+        self.assertEqual(result["memory"], capacity)
+        text = fit_text({**result, "context": 1024})
+        self.assertIn(f"modelswarm run {REPO} --file {Q8} --context 1024", text)
+        self.assertIn("reduced from 2,048 to fit", text)
 
     def test_detect_uses_only_metadata_but_auto_run_requires_available_bytes(self):
         capacity = {"kind": "gpu", "gib": 16, "source": "NVIDIA VRAM"}

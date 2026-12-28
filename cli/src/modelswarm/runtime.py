@@ -42,7 +42,17 @@ def executable(args):
         command = shutil.which(name)
         if command:
             return command
-    raise ValueError(f"install {' or '.join(choices)} and put it on PATH before running a model")
+    raise ValueError(f"{' or '.join(choices)} was not found on PATH. " + _install_hint(args.runtime))
+
+
+def _install_hint(runtime):
+    if runtime == "ollama":
+        return "Install Ollama from https://ollama.com/download, open it once and run this command again"
+    if runtime == "lmstudio":
+        return "Install LM Studio from https://lmstudio.ai, open it once and run this command again"
+    install = "Run 'brew install llama.cpp'" if sys.platform == "darwin" else (
+        "Run 'winget install llama.cpp'" if sys.platform == "win32" else "Install llama.cpp with Homebrew, Nix or your package manager")
+    return install + ", or unpack a build from https://github.com/ggml-org/llama.cpp/releases, then run this command again"
 
 
 def _invoke(command, *, setup=False, prompt=None, env=None):

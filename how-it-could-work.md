@@ -280,7 +280,7 @@ A name such as `example/example-7b` has to resolve to one publisher's release. T
 The [Python CLI](cli/README.md) supports local manifests and [signed publisher releases](cli/RELEASES.md), with nested files, format checks, checkpoint recovery and verified snapshots. Current command shapes are:
 
 ```text
-modelswarm fit OWNER/MODEL --detect
+modelswarm fit OWNER/MODEL
 modelswarm pull OWNER/MODEL --file FILE
 modelswarm run OWNER/MODEL --fit auto --sample planet-v1 --report result.json
 modelswarm make DIR -o MANIFEST --name OWNER/MODEL --version VERSION --license LICENSE
