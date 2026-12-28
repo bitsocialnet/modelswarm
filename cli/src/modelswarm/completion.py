@@ -45,6 +45,15 @@ def completion_options(path):
     return []
 
 
+def needs_jinja(log):
+    """llama-completion aborts on a chat template outside its built-in list.
+
+    Retry with --jinja only then. Using it everywhere would change the prompt of
+    models that already work and break comparison with earlier measurements.
+    """
+    return "custom template is not supported" in log
+
+
 def final_answer(output):
     text = output.strip().removesuffix("[end of text]").strip()
     if text.startswith("<think>"):
@@ -128,9 +137,15 @@ def measured_turn(executable, path, prompt, settings, samples):
             "--no-display-prompt", "--no-escape", "--color", "off", "-f", str(source),
         ]
         before = _peak()
+
+        def turn(*extra):
+            return subprocess.run([*args, *extra], capture_output=True, stdin=subprocess.DEVNULL, env=env,
+                                  timeout=180, text=True, encoding="utf-8", errors="replace")
+
         try:
-            result = subprocess.run(args, capture_output=True, stdin=subprocess.DEVNULL, env=env,
-                                    timeout=180, text=True, encoding="utf-8", errors="replace")
+            result = turn()
+            if result.returncode and needs_jinja(result.stderr):
+                result = turn("--jinja")
         except subprocess.TimeoutExpired:
             answer, verdict, log = "", "timed-out", ""
         else:

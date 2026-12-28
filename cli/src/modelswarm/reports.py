@@ -64,7 +64,7 @@ def hardware_label():
 
 def quantization(name):
     quant = re.search(r"(?:^|[._-])((?:UD-)?(?:I?Q\d[\w]*|BF16|FP?16|FP?32|MXFP4(?:_MOE)?|TQ\d[\w]*))\.gguf$",
-                      Path(name).name, re.I | re.ASCII)
+                      re.sub(r"[._-]mtp(?=\.gguf$)", "", Path(name).name, flags=re.I), re.I | re.ASCII)
     return quant[1].upper() if quant and len(quant[1]) <= 64 else "GGUF"
 
 
@@ -129,7 +129,7 @@ def measure(args, executable, path, file):
             "context-limit": "Increase --context or shorten the prompt.",
             "timed-out": "The run exceeded the three-minute limit.",
             "no-output": "No final answer was produced within the limit.",
-        }.get(verdict, "Check the runtime installation.")
+        }.get(verdict, "Run again with --prompt and without --sample or --report to see llama.cpp's own message.")
         raise RuntimeError(f"llama-completion failed ({verdict}). {hint}")
     # Windows pipes can default to a legacy code page. Keep redirected
     # output UTF-8 just like the unmeasured runtime's own byte stream.

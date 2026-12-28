@@ -12,7 +12,7 @@ import tempfile
 
 from .cache import _open_regular
 from . import reports
-from .completion import completion_options
+from .completion import completion_options, needs_jinja
 
 
 def executable(args):
@@ -76,8 +76,16 @@ def _llama(args, executable, path):
     with tempfile.TemporaryDirectory(prefix="modelswarm-prompt-") as private:
         prompt = Path(private) / "prompt.txt"
         prompt.write_text(args.prompt, encoding="utf-8")
-        _invoke([*command, "--temp", "0", "--reasoning", "off", "--single-turn", "--no-display-prompt",
-                 "--no-escape", "--color", "off", "-f", str(prompt)], env=env)
+        command += ["--temp", "0", "--reasoning", "off", "--single-turn", "--no-display-prompt",
+                    "--no-escape", "--color", "off", "-f", str(prompt)]
+        result = subprocess.run(command, env=env, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+        log = result.stderr or ""
+        if result.returncode and needs_jinja(log):
+            _invoke([*command, "--jinja"], env=env)
+            return
+        sys.stderr.write(log)
+        if result.returncode:
+            raise RuntimeError(f"{Path(executable).name} exited with status {result.returncode}")
 
 
 def _ollama(args, executable, path, digest):
