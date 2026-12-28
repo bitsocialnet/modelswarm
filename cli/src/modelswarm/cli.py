@@ -303,6 +303,12 @@ def fit_text(result):
     memory, file, change = result["memory"], result["file"], ""
     if result["context"] != result["requested_context"]:
         change = f" (reduced from {result['requested_context']:,} to fit)"
+    # The command must run the same bytes with the settings the estimate assumed.
+    settings = f"--revision {result['revision']} --file {shlex.quote(file['path'])} --context {result['context']}"
+    if memory["kind"] == "cpu":
+        settings += " --gpu-layers 0"
+    if result["cache_type"] != "f16":
+        settings += f" --cache-type {result['cache_type']}"
     size = f"{file['bytes'] / 1e9:.2f} GB"
     if file.get("parts"):
         size += f" in {len(file['parts'])} parts"
@@ -313,7 +319,7 @@ def fit_text(result):
         f"  You have   {result['budget_gib']:.1f} GiB for models, of {memory['gib']:g} GiB {memory['source']}",
         "",
         "Download, check and run it:",
-        f"  modelswarm run {result['name']} --file {shlex.quote(file['path'])} --context {result['context']} --prompt \"Hello\"",
+        f"  modelswarm run {result['name']} {settings} --prompt \"Hello\"",
     ])
 
 

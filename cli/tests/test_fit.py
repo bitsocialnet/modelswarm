@@ -298,8 +298,12 @@ class FitTests(unittest.TestCase):
             result = self.command("fit", REPO, "--offline")
         self.assertEqual(result["memory"], capacity)
         text = fit_text({**result, "context": 1024})
-        self.assertIn(f"modelswarm run {REPO} --file {Q8} --context 1024", text)
+        self.assertIn(f"modelswarm run {REPO} --revision {result['revision']} --file {Q8} --context 1024 --prompt", text)
         self.assertIn("reduced from 2,048 to fit", text)
+
+    def test_the_suggested_command_keeps_what_the_estimate_assumed(self):
+        text = fit_text(self.command("fit", REPO, "--offline", "--memory", "cpu:16", "--cache-type", "q4_0"))
+        self.assertIn(" --gpu-layers 0 --cache-type q4_0 --prompt", text)
 
     def test_detect_uses_only_metadata_but_auto_run_requires_available_bytes(self):
         capacity = {"kind": "gpu", "gib": 16, "source": "NVIDIA VRAM"}

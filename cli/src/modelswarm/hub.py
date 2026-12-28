@@ -232,6 +232,10 @@ def pull(args, emit):
             choices = select_files(model, requested, args.sha256, run=True)
         else:
             choices = _runnable(model)
+            if args.command == "run" and (args.runtime != "llama.cpp" or args.report):
+                # These runs take one file, so a split model must not outrank a file that works.
+                # With nothing else to choose, _check_split_run says why the model cannot run.
+                choices = [item for item in choices if not isinstance(item, SplitFile)] or choices
         if not choices:
             raise ValueError("no complete GGUF with a SHA-256 available to fit")
         if not pinned and swarm:
