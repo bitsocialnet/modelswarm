@@ -1,11 +1,13 @@
-import { portablePath, runnablePath, validRepo } from '../../desktop/target.mts';
+import { portablePath, runnablePath, splitPaths, validRepo } from '../../desktop/target.mts';
 export { runnablePath, validRepo };
 
 // A shared link is a description, never an instruction to contact a third party.
 // The only remote lookup here is an explicit, credential-free Hub request.
 export type SharedThread = { community: string; post: string };
 export type HubSelection = { repo: string; revision: string; path?: string; file?: string; release?: string; thread?: SharedThread };
-export type HubFile = { path: string; bytes: number; sha256: string; quantization: string; https: string };
+type HubPart = { path: string; bytes: number; sha256: string; https: string };
+// A split model is listed under its first part, with the size of the whole set.
+export type HubFile = HubPart & { quantization: string; parts?: HubPart[] };
 export type HubSnapshot = { repo: string; revision: string; files: HubFile[]; observedAt: string; count: number; bundled?: boolean };
 
 const id = /^[a-f0-9]{64}$/;
@@ -72,7 +74,12 @@ export function hubQuery(text: string) {
 }
 
 export function hubFile(repo: string, revision: string, path: string, sha256: string, bytes: number): HubFile {
-  const name = path.split('/').at(-1)!.slice(0, -5);
+  const name = path
+    .split('/')
+    .at(-1)!
+    .slice(0, -5)
+    .replace(/-\d{5}-of-\d{5}$/, '')
+    .replace(/[._-]mtp$/i, '');
   const quantization = name.match(/(?:^|[._-])((?:UD-)?(?:I?Q\d[\w]*|BF16|FP?16|FP?32|MXFP4(?:_MOE)?|TQ\d[\w]*))$/i)?.[1]?.toUpperCase() ?? 'GGUF';
   return {
     path,
@@ -103,6 +110,7 @@ export function hubSnapshot(data: Metadata, selection: HubSelection, observedAt:
   )
     throw new Error('Hugging Face returned a different repository or revision.');
   const files: HubFile[] = [];
+  const listed = new Map<string, HubFile>();
   const paths = new Set<string>();
   for (const row of data.siblings as Sibling[]) {
     const path = row?.rfilename;
@@ -119,8 +127,19 @@ export function hubSnapshot(data: Metadata, selection: HubSelection, observedAt:
       continue;
     }
     if (bytes !== row.lfs.size || typeof sha256 !== 'string' || !id.test(sha256)) throw new Error('File identity mismatch in the model listing.');
-    if (bytes < 24 || !runnablePath(path)) continue;
-    files.push(hubFile(data.id, data.sha, path, sha256, bytes));
+    if (bytes < 24) continue;
+    const file = hubFile(data.id, data.sha, path, sha256, bytes);
+    if (runnablePath(path)) files.push(file);
+    else listed.set(path, file);
+  }
+  for (const first of listed.values()) {
+    const parts = splitPaths(first.path)?.map((path) => listed.get(path));
+    if (!parts?.every((part) => part !== undefined)) continue;
+    files.push({
+      ...first,
+      bytes: parts.reduce((sum, part) => sum + part.bytes, 0),
+      parts: parts.map(({ path, bytes, sha256, https }) => ({ path, bytes, sha256, https })),
+    });
   }
   for (const key of paths) {
     const parts = key.split('/');
@@ -165,13 +184,13 @@ export async function inspectHub(selection: HubSelection, signal: AbortSignal) {
 export const publisherKey = '~/.config/modelswarm/publisher.key.json';
 
 function safePin(repo: string, revision: string, file: HubFile) {
-  return validRepo(repo) && commit.test(revision) && runnablePath(file.path) && id.test(file.sha256);
+  return validRepo(repo) && commit.test(revision) && (runnablePath(file.path) || (file.parts && splitPaths(file.path))) && id.test(file.sha256);
 }
 
 // Keep key handling inside the CLI. Restrict the copyable form to a single
 // shell-safe license label. Other labels can be entered directly in the CLI.
 export function signCommand(repo: string, revision: string, file: HubFile, license: string, local: boolean) {
-  if (!repo.includes('/') || !safePin(repo, revision, file) || !/^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}$/.test(license)) return;
+  if (file.parts || !repo.includes('/') || !safePin(repo, revision, file) || !/^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}$/.test(license)) return;
   const args = ['modelswarm sign --hub', 'https://huggingface.co/' + repo + '/blob/' + revision + '/' + file.path, '--sha256', file.sha256, '--license', license];
   if (local) args.push('--local-file', './' + file.path);
   return [...args, '--key', publisherKey, '-o', 'release-' + file.sha256.slice(0, 12) + '.modelswarm'].join(' ');
@@ -188,6 +207,7 @@ export function runCommand(
 ) {
   if (
     !safePin(repo, revision, file) ||
+    (file.parts && runtime !== 'llama.cpp') ||
     !['llama.cpp', 'lmstudio', 'ollama'].includes(runtime) ||
     !Number.isInteger(settings.context) ||
     settings.context < 512 ||

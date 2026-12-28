@@ -127,9 +127,10 @@ def _lmstudio(args, executable, path, digest):
 
 
 def launch(args, command, result):
-    file, = result["verified"]
+    # llama.cpp opens the first part of a split model and finds the rest by name.
+    file, *parts = result["verified"]
     path = Path(result["snapshot"]) / file["path"]
-    if args.report or (args.sample and args.runtime == "llama.cpp" and Path(command).stem == "llama-completion"
+    if args.report or (not parts and args.sample and args.runtime == "llama.cpp" and Path(command).stem == "llama-completion"
                        and args.max_tokens in (None, 128)):
         reports.measure(args, command, path, file)
     elif args.runtime == "llama.cpp":

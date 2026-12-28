@@ -129,8 +129,13 @@ def memory_budget(capacity):
     return gib - (max(0.5, 0.05 * gib) if capacity["kind"] == "gpu" else max(2, 0.2 * gib))
 
 
+def _whole(path):
+    # Rank a split model by its quantization, not as an unnamed file.
+    return re.sub(r"-\d{5}-of-\d{5}(?=\.gguf$)", "", path, flags=re.I)
+
+
 def _rank(file):
-    variant = STANDARD.search(file.path)
+    variant = STANDARD.search(_whole(file.path))
     if not variant:
         return 0, False, file.size
     common = variant[1].upper() in ("Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0")
@@ -177,7 +182,7 @@ def recommend(model, files, capacity, context, cache_type, *, pinned=False, avai
             if recurrent:
                 detail += f" and {recurrent * 1024:.2f} MiB of fixed recurrent state"
             change = f" Reduced from {context} tokens to fit." if length != context else ""
-            reason = "highest fitting 4-8 bit precision, common formats first" if STANDARD.search(file.path) else "largest eligible alternative"
+            reason = "highest fitting 4-8 bit precision, common formats first" if STANDARD.search(_whole(file.path)) else "largest eligible alternative"
             if pinned:
                 reason = "explicit selection"
             if available is not None:

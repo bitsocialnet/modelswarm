@@ -1,5 +1,6 @@
 """Public Hub file selection and verified snapshots for pull and run."""
 
+from dataclasses import dataclass
 from functools import cache
 import os
 from pathlib import Path
@@ -8,12 +9,23 @@ import sys
 import time
 
 from .cache import _open_regular, cache_root, check_windows_paths, ensure_directory
-from .formats import data_filename, detect_format, is_flagged, standalone_path
+from .formats import data_filename, detect_format, is_flagged, split_paths, standalone_path
 from .manifest import HEX256, MAX_TOTAL_BYTES, validate_relative_path
 from .upstream import PublicHub, UpstreamError, UpstreamFile, UpstreamModel, parse_model_ref
 
 
-_Q4 = re.compile(r"(?:^|[/._-])Q4_K_M\.gguf$", re.I)
+_Q4 = re.compile(r"(?:^|[/._-])Q4_K_M(?:-\d{5}-of-\d{5})?\.gguf$", re.I)
+
+
+@dataclass(frozen=True)
+class SplitFile(UpstreamFile):
+    """A GGUF in several parts, named after its first part and sized as a whole."""
+
+    parts: tuple = ()
+
+
+def _parts(file):
+    return getattr(file, "parts", (file,))
 
 
 def is_model_ref(value):
@@ -28,6 +40,19 @@ def _standalone(file):
     return standalone_path(file.path) and file.size >= 24 and file.algorithm == "sha256"
 
 
+def _split(model, path):
+    paths = split_paths(path)
+    parts = tuple(model.files[name] for name in paths or () if name in model.files)
+    if not parts or len(parts) != len(paths) or any(part.size < 24 or part.algorithm != "sha256" for part in parts):
+        return None
+    return SplitFile(path, sum(part.size for part in parts), parts[0].digest, "sha256", parts)
+
+
+def _runnable(model):
+    return [choice for path, file in model.files.items()
+            if (choice := file if _standalone(file) else _split(model, path))]
+
+
 def select_files(model, files, expected, *, run=False):
     if files:
         for path in files:
@@ -38,9 +63,9 @@ def select_files(model, files, expected, *, run=False):
     elif expected is not None:
         selected = [file for file in model.files.values() if file.digest == expected]
     elif run or any(path.lower().endswith(".gguf") for path in model.files):
-        options = [file for file in model.files.values() if _standalone(file)]
+        options = _runnable(model)
         if not options:
-            raise ValueError("no standalone GGUF with a SHA-256 found; use pull --list to inspect available files")
+            raise ValueError("no complete GGUF with a SHA-256 found; use pull --list to inspect available files")
         preferred = [file for file in options if _Q4.search(file.path)]
         if len(options) > 1 and len(preferred) != 1:
             raise ValueError("multiple GGUF files available; use pull --list and select one with --file")
@@ -49,9 +74,11 @@ def select_files(model, files, expected, *, run=False):
         selected = [file for file in model.files.values() if data_filename(file.path)]
     if expected is not None and (len(selected) != 1 or selected[0].digest != expected):
         raise ValueError("--sha256 must match exactly one selected file in the pinned metadata")
-    if run and (len(selected) != 1 or not _standalone(selected[0])):
-        raise ValueError("run needs one standalone GGUF file with a SHA-256, excluding shards and sidecars")
-    if not selected or any(not data_filename(file.path) for file in selected):
+    if run:
+        selected = [_split(model, file.path) or file for file in selected]
+        if len(selected) != 1 or not (_standalone(selected[0]) or isinstance(selected[0], SplitFile)):
+            raise ValueError("run needs one GGUF model with a SHA-256. For a split model choose part 00001. Sidecars cannot run alone")
+    if not selected or any(not data_filename(part.path) for file in selected for part in _parts(file)):
         raise ValueError("public pulls require a GGUF, safetensors, JSON or supported text file")
     if sum(file.size for file in selected) > MAX_TOTAL_BYTES:
         raise ValueError("selection exceeds the transfer size limit; narrow it with --file")
@@ -98,7 +125,20 @@ def _link(blob, output):
 
 
 def _item(file):
-    return {"path": file.path, "bytes": file.size, file.algorithm: file.digest}
+    item = {"path": file.path, "bytes": file.size, file.algorithm: file.digest}
+    if isinstance(file, SplitFile):
+        item["parts"] = [_item(part) for part in file.parts]
+    return item
+
+
+def _check_split_run(args, file):
+    if not isinstance(file, SplitFile) or args.command != "run":
+        return
+    if args.runtime != "llama.cpp":
+        raise ValueError("split models run with --runtime llama.cpp. Choose a single-file GGUF for Ollama or LM Studio")
+    if args.report:
+        raise ValueError("--report covers single-file models. A report names one file hash and this model has "
+                         f"{len(file.parts)} files")
 
 
 def _fit_memory(args):
@@ -191,9 +231,9 @@ def pull(args, emit):
         if pinned:
             choices = select_files(model, requested, args.sha256, run=True)
         else:
-            choices = [item for item in model.files.values() if _standalone(item)]
+            choices = _runnable(model)
         if not choices:
-            raise ValueError("no standalone GGUF with a SHA-256 available to fit")
+            raise ValueError("no complete GGUF with a SHA-256 available to fit")
         if not pinned and swarm:
             from .fit import catalogue_files
             from .peer_delivery import pin_for
@@ -202,7 +242,8 @@ def pull(args, emit):
             if not choices:
                 raise ValueError("No pinned swarm for any standalone file at this revision. Omit --swarm for HTTPS.")
         if not pinned and args.offline and args.command == "run":
-            available = cache(lambda entry: _local_candidate(hub, args.cache_dir, repo, snapshot, entry))
+            local = cache(lambda entry: _local_candidate(hub, args.cache_dir, repo, snapshot, entry))
+            available = lambda entry: all(local(part) for part in _parts(entry))
         choice, plan = recommend(model, choices, capacity, args.context, args.cache_type or "f16",
                                  pinned=pinned, available=available)
         if args.command == "fit":
@@ -221,6 +262,9 @@ def pull(args, emit):
         selected = [choice]
     else:
         selected = select_files(model, requested, args.sha256, run=args.command == "run")
+    if len(selected) == 1:
+        _check_split_run(args, selected[0])
+    selected = list(dict.fromkeys(part for file in selected for part in _parts(file)))
     check_windows_paths(snapshot / entry.path for entry in selected)
     if swarm and (len(selected) != 1 or not _standalone(selected[0])):
         raise ValueError("--swarm requires one standalone catalogue GGUF")
@@ -241,7 +285,7 @@ def pull(args, emit):
         try:
             reuse = cache_candidates(args.cache_dir, repo, entry)
             if available is not None:
-                blob = available(entry)
+                blob = local(entry)
             elif swarm:
                 from .peer_delivery import receiver
 

@@ -167,6 +167,30 @@ class HubTests(unittest.TestCase):
             self.assertFalse(launch.called)
             self.assertFalse(list(self.cache.rglob("snapshots")))
 
+    def test_a_split_model_is_one_choice_and_runs_from_its_first_part(self):
+        parts = ["big/demo-Q5_K_M-00001-of-00002.gguf", "big/demo-Q5_K_M-00002-of-00002.gguf"]
+        for number, path in enumerate(parts):
+            self.state.files[path] = GGUF + bytes([number])
+            self.state.lfs_paths.add(path)
+        with patch("modelswarm.runtime.shutil.which", return_value="llama-cli"), patch("modelswarm.runtime.launch") as launch:
+            self.command("run", self.state.repo, "--file", parts[0], "--prompt", "hi")
+            result = launch.call_args.args[2]
+            self.assertEqual(result["files"], parts)
+            self.assertTrue(all((Path(result["snapshot"]) / path).is_file() for path in parts))
+            launch.reset_mock()
+            # Rejected before a download: the wrong part, and runtimes or reports that take one file.
+            self.command("run", self.state.repo, "--file", parts[1], expected=1)
+            self.command("run", self.state.repo, "--file", parts[0], "--runtime", "ollama", expected=1)
+            self.command("run", self.state.repo, "--file", parts[0], "--report", str(self.home / "r.json"), "--prompt", "hi", expected=1)
+            self.assertFalse(launch.called)
+        with patch("modelswarm.runtime.subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as process:
+            with patch("modelswarm.runtime.shutil.which", return_value="/bin/llama-completion"):
+                self.command("run", self.state.repo, "--file", parts[0], "--sample", "planet-v1", "--offline",
+                             "--revision", self.state.commit)
+            self.assertTrue(process.call_args.args[0][process.call_args.args[0].index("-m") + 1].endswith(parts[0]))
+        choice = self.command("fit", self.state.repo, "--memory", "gpu:16", "--file", parts[0])["file"]
+        self.assertEqual((choice["bytes"], [part["path"] for part in choice["parts"]]), (2 * len(GGUF) + 2, parts))
+
     def test_offline_pull_rechecks_bytes_and_does_not_resolve_aliases_online(self):
         result = self.command("pull", self.state.repo)
         count = len(self.state.requests)

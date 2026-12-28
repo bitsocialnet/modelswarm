@@ -8,7 +8,10 @@ from pathlib import Path
 import struct
 
 
-_AUXILIARY = re.compile(r"(?:^|[/._-])(?:mmproj|imatrix|mtp|draft|adapter|lora)(?:[/._-]|$)|-\d{5}-of-\d{5}\.gguf$", re.I)
+# Draft files sit in an MTP folder or start with mtp-. A model with an MTP head
+# has the word elsewhere in its name, e.g. model-MTP-Q4_K_M.gguf.
+_AUXILIARY = re.compile(r"(?:^|[/._-])(?:mmproj|imatrix|draft|adapter|lora)(?:[/._-]|$)|(?:^|/)(?:mtp|dflash)[/._-]", re.I)
+_PART = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.I)
 FORMATS = frozenset({"gguf", "safetensors", "json", "text", "code", "pickle", "unknown"})
 FLAGGED_FORMATS = frozenset({"code", "pickle", "unknown"})
 MAX_HEADER_BYTES = 16 * 1024 * 1024
@@ -105,7 +108,18 @@ def _text(path):
 
 
 def standalone_path(path):
-    return path.lower().endswith(".gguf") and not _AUXILIARY.search(path)
+    return path.lower().endswith(".gguf") and not _AUXILIARY.search(path) and not _PART.search(path)
+
+
+def split_paths(path):
+    """Every part of a split GGUF when given its first part, otherwise None.
+
+    llama.cpp opens part one and finds the others next to it by name.
+    """
+    part = _PART.search(path)
+    if not part or int(part[1]) != 1 or not 2 <= int(part[2]) <= 64 or _AUXILIARY.search(path):
+        return None
+    return [f"{path[:part.start()]}-{number:05}-of-{part[2]}{path[-5:]}" for number in range(1, int(part[2]) + 1)]
 
 
 def data_filename(path):

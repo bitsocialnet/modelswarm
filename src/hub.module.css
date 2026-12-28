@@ -138,3 +138,10 @@
   display: grid;
   gap: 0.5rem;
 }
+.parts {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

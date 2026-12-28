@@ -213,9 +213,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
     return (
       <div role='status'>
         <p>
-          {picked
-            ? 'The requested file is unavailable, split into parts or unsupported. No other file was selected.'
-            : 'This repository has no standalone GGUF with a published SHA-256 that this client can run.'}
+          {picked ? 'The requested file is unavailable or unsupported. No other file was selected.' : 'This repository has no complete GGUF with a published SHA-256.'}
         </p>
         <p>
           <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>Inspect all {snapshot.count} files on Hugging Face</a> or{' '}
@@ -245,8 +243,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
     <>
       <div className={styles.lookup}>
         <p>
-          {files.length} {files.length === 1 ? 'standalone GGUF' : 'standalone GGUFs'} · Revision{' '}
-          <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>{revision.slice(0, 10)}</a>
+          {files.length} {files.length === 1 ? 'GGUF' : 'GGUFs'} · Revision <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>{revision.slice(0, 10)}</a>
           {!bundle && (snapshot.bundled ? ' · Bundled snapshot from ' : ' · Listed ') + snapshot.observedAt.slice(0, 10)}
         </p>
         {cataloguePage && (
@@ -266,7 +263,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
           }
         >
           {(config, onSample) =>
-            isDesktop() ? (
+            isDesktop() && !file.parts ? (
               <DesktopRun
                 key={page}
                 onSample={onSample}
@@ -278,15 +275,33 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
               />
             ) : (
               <div>
-                <a className='button button-primary' href={file.https}>
-                  Download {formatBytes(file.bytes)}
-                </a>
-                <p>{file.path}</p>
+                {file.parts ? (
+                  <>
+                    <p>
+                      This model comes in {file.parts.length} parts, {formatBytes(file.bytes)} together. Keep them in one folder and open the first. The terminal command
+                      below downloads and checks all of them.
+                    </p>
+                    <ul className={styles.parts}>
+                      {file.parts.map((part) => (
+                        <li key={part.path}>
+                          <a href={part.https}>{part.path.split('/').at(-1)}</a> · {formatBytes(part.bytes)}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <>
+                    <a className='button button-primary' href={file.https}>
+                      Download {formatBytes(file.bytes)}
+                    </a>
+                    <p>{file.path}</p>
+                  </>
+                )}
               </div>
             )
           }
         </RunSetup>
-        {!bundle && library.save && (
+        {!bundle && !file.parts && library.save && (
           <button
             type='button'
             className='button button-small'
@@ -297,8 +312,8 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
             {kept ? 'Remove saved link' : 'Save file link for offline use'}
           </button>
         )}
-        {isDesktop() && !bundle && !known && !kept && <p>Save this link to reopen the download from “On this Mac” after you quit.</p>}
-        {!isDesktop() && (
+        {isDesktop() && !file.parts && !bundle && !known && !kept && <p>Save this link to reopen the download from “On this Mac” after you quit.</p>}
+        {!isDesktop() && !file.parts && (
           <FileCheck
             key={page}
             file={file}
@@ -308,7 +323,12 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
         )}
         <details>
           <summary>Check file identity</summary>
-          <code>SHA-256 · {file.sha256}</code>
+          {(file.parts ?? [file]).map((part) => (
+            <code key={part.path}>
+              SHA-256 · {part.sha256}
+              {file.parts && ' · ' + part.path.split('/').at(-1)}
+            </code>
+          ))}
           {root && <code>Pieces root · {root}</code>}
           <p>
             {bundle ? 'The publisher signed this file digest.' : 'Hugging Face supplied the digest.'} Check the source and license before running or sharing. Direct
@@ -320,7 +340,8 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
             Signing requires an owner and model name. <a href='#/hub#publish'>Choose another repository</a>.
           </p>
         )}
-        {!bundle && repo.includes('/') && <SignRelease key={'publish/' + page} repo={repo} revision={revision} file={file} expanded={publish} />}
+        {file.parts && <p>Signed releases and public run reports cover single-file models for now, because each one names a single file hash.</p>}
+        {!bundle && !file.parts && repo.includes('/') && <SignRelease key={'publish/' + page} repo={repo} revision={revision} file={file} expanded={publish} />}
       </div>
       {root && (
         <div className={styles.reports}>

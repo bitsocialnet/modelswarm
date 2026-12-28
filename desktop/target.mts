@@ -39,6 +39,16 @@ export function runnablePath(path: string) {
     portablePath(path) &&
     path.split('/').every((part) => /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(part)) &&
     /\.gguf$/i.test(path) &&
-    !/(?:^|[/._-])(?:mmproj|imatrix|mtp|draft|adapter|lora)(?:[/._-]|$)|-\d{5}-of-\d{5}\.gguf$/i.test(path)
+    // A model with an MTP head has the word inside its name. Draft files sit in an
+    // MTP folder or start with mtp-. Keep in step with cli/src/modelswarm/formats.py.
+    !/(?:^|[/._-])(?:mmproj|imatrix|draft|adapter|lora)(?:[/._-]|$)|(?:^|\/)(?:mtp|dflash)[/._-]|-\d{5}-of-\d{5}\.gguf$/i.test(path)
   );
+}
+
+// llama.cpp opens the first part of a split GGUF and finds the others by name.
+export function splitPaths(path: string) {
+  const part = /-(\d{5})-of-(\d{5})\.gguf$/i.exec(path);
+  const count = Number(part?.[2]);
+  if (!part || Number(part[1]) !== 1 || count < 2 || count > 64 || !runnablePath(path.slice(0, part.index) + '.gguf')) return;
+  return Array.from({ length: count }, (_, i) => path.slice(0, part.index) + '-' + String(i + 1).padStart(5, '0') + '-of-' + part[2] + path.slice(-5));
 }
