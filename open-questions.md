@@ -71,7 +71,7 @@ The design is in [how-it-could-work.md](how-it-could-work.md#discussion-and-run-
 - Keys are free. How does a reader tell honest reports from fake ones: the hub's challenge, the reporter's history, the number of reports that agree?
 - A report reveals its author's hardware. Should the CLI offer a separate key for reports?
 - Can a hub require the structured format, or reject reports without numbers?
-- The site can send reports for any GGUF to one open thread in the hub, but it reads only 32 replies per thread and does not follow later pages. Should the reader follow them, or should the hub open a thread per month?
+- The site can send reports for any GGUF to one open thread in the hub, but it reads only 32 replies per thread and does not follow later pages. Should the reader follow them, or should the hub open a thread per month? A copy of the site names only one thread, so it would also need a list of earlier ones to keep their reports on each file's page.
 
 ## Sponsor Links
 
