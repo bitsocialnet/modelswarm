@@ -10,7 +10,7 @@ import { feedItems, repliesTo } from './lib/hub-feed';
 import { canReadHubs, checkHubs, recheckHubs, refreshAddress, useHubs } from './lib/hub-reader';
 import { identityStorageKey, savedAddress, savedKey } from './lib/identity';
 import { personFor } from './lib/people';
-import { defaultNetwork, encodeBackup, readBackup, readNetwork, toggled } from './lib/social-state';
+import { changedServices, defaultNetwork, encodeBackup, readBackup, readNetwork, toggled } from './lib/social-state';
 import { updateSocialState, useSocialState } from './lib/social-store';
 import { Footer } from './sections/footer';
 import styles from './hubs.module.css';
@@ -121,15 +121,16 @@ export default function You() {
 // The two kinds of public service the site asks for help. Anyone can run one, so nobody has to use ours.
 function Services() {
   const { network } = useSocialState();
-  const { routers, gateway } = network ?? defaultNetwork;
+  const { routers, gateway } = { ...defaultNetwork, ...network };
   const [status, setStatus] = useState('');
 
   function save(form: FormData) {
     const chosen = readNetwork({ routers: String(form.get('routers')).split(/\s+/).filter(Boolean), gateway: String(form.get('gateway')) });
     if (!chosen) return setStatus('Nothing changed. Enter 1 to 12 router addresses and one gateway, each starting with https://.');
-    updateSocialState({ network: chosen });
+    const changed = changedServices(chosen);
+    updateSocialState({ network: changed });
     recheckHubs();
-    setStatus('Saved on this device.');
+    setStatus(changed ? 'Saved on this device.' : 'These are the defaults.');
   }
 
   return (
@@ -137,7 +138,8 @@ function Services() {
       <summary>Routers and gateway</summary>
       <p>
         Routers tell your browser which peers have a hub. The gateway fetches signed posts when peers cannot be reached. Neither can change a post, but both see your IP
-        address and what you ask for.
+        address and what you ask for. By default only the first router is asked about the ModelSwarm hub. The rest are asked about hubs you add and profiles. If you
+        change the list, all of it is used for everything.
       </p>
       <form
         key={JSON.stringify(network)}

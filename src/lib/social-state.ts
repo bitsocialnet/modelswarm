@@ -13,8 +13,8 @@ export type SocialState = {
   /** Time of the newest reply shown on the reader's own page, in seconds. */
   seen: number;
   machine?: Machine;
-  /** The services the reader chose instead of the defaults below. */
-  network?: Network;
+  /** Only the services the reader changed. The defaults below stay in charge of the rest. */
+  network?: Partial<Network>;
   /** The posts a key has upvoted. Hubs publish only totals, and another key has not voted. */
   upvoted?: Upvoted;
 };
@@ -57,6 +57,18 @@ export function readNetwork(value: unknown): Network | undefined {
   if (!gateway || !routers.length || routers.length > maxRouters || routers.some((router) => !router)) return;
   return { routers: [...new Set(routers as string[])], gateway };
 }
+
+/** The services that differ from the defaults. Saving a default router list would ask every router about every hub. */
+export function changedServices({ routers, gateway }: Network): Partial<Network> | undefined {
+  const same = routers.length === defaultNetwork.routers.length && defaultNetwork.routers.every((router) => routers.includes(router));
+  if (same && gateway === defaultNetwork.gateway) return;
+  return { ...(same ? {} : { routers }), ...(gateway === defaultNetwork.gateway ? {} : { gateway }) };
+}
+
+function readServices(value: unknown): Partial<Network> | undefined {
+  const network = isObject(value) ? readNetwork({ ...defaultNetwork, ...value }) : undefined;
+  return network && changedServices(network);
+}
 const maxPeople = 256;
 const maxUpvoted = 512;
 const initial: SocialState = { people: [], hubs: [defaultHub], live: true, noted: false, introduced: false, seen: 0 };
@@ -91,7 +103,7 @@ export function readSocialState(text: string | null): SocialState {
   if (!isObject(value)) return initial;
   const { live, noted, introduced, seen, machine } = value;
   const upvoted = readUpvoted(value.upvoted);
-  const network = readNetwork(value.network);
+  const network = readServices(value.network);
   return {
     people: keys(value.people, maxPeople) ?? [],
     hubs: keys(value.hubs, maxHubs) ?? initial.hubs,
