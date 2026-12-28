@@ -207,6 +207,23 @@ class HubTests(unittest.TestCase):
                     self.command(*fit, *args)
                     self.assertEqual(launch.call_args.args[2]["files"], files)
 
+    def test_split_and_mtp_files_do_not_change_an_obvious_default(self):
+        split = ["big/demo-Q4_K_M-00001-of-00002.gguf", "big/demo-Q4_K_M-00002-of-00002.gguf"]
+        mtp, q6 = "demo-MTP-Q4_K_M.gguf", "demo-Q6_K.gguf"
+        for names, expected in (([Q4, Q8, mtp], [Q4]), ([Q4, *split], [Q4]), ([Q8, *split], [Q8]), ([Q8, mtp], [Q8]),
+                                ([Q8, q6, *split], split), ([Q8, q6, mtp], [mtp]), (split, split), ([Q8, q6], None)):
+            with self.subTest(names=names):
+                self.state.files = {name: GGUF + name.encode() for name in names}
+                self.state.lfs_paths = set(names)
+                result = self.command("pull", self.state.repo, expected=0 if expected else 1)
+                self.assertEqual(result.get("files"), expected)
+        self.state.files = {name: GGUF + name.encode() for name in [Q8, *split]}
+        self.state.lfs_paths = set(self.state.files)
+        with patch("modelswarm.runtime.shutil.which", return_value="/bin/tool"), patch("modelswarm.runtime.launch") as launch:
+            for args in (("--runtime", "ollama"), ("--runtime", "lmstudio"), ("--report", str(self.root / "r.json"))):
+                self.command("run", self.state.repo, "--sample", "planet-v1", *args)
+                self.assertEqual(launch.call_args.args[2]["files"], [Q8])
+
     def test_offline_pull_rechecks_bytes_and_does_not_resolve_aliases_online(self):
         result = self.command("pull", self.state.repo)
         count = len(self.state.requests)

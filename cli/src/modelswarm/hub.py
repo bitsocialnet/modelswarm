@@ -15,6 +15,7 @@ from .upstream import PublicHub, UpstreamError, UpstreamFile, UpstreamModel, par
 
 
 _Q4 = re.compile(r"(?:^|[/._-])Q4_K_M(?:-\d{5}-of-\d{5})?\.gguf$", re.I)
+_MTP = re.compile(r"[/._-]mtp[/._-]", re.I)
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,22 @@ def _runnable(model):
             if (choice := file if _standalone(file) else _split(model, path))]
 
 
+def _default(model):
+    """The file to take when nobody names one, or nothing when the choice is unclear.
+
+    Plain single files decide first. A split or MTP copy beside them must not make an obvious choice unclear.
+    """
+    options = _runnable(model)
+    if not options:
+        raise ValueError("no complete GGUF with a SHA-256 found; use pull --list to inspect available files")
+    single = [file for file in options if not isinstance(file, SplitFile)]
+    for group in ([file for file in single if not _MTP.search(file.path)], single, options):
+        for choice in (group, [file for file in group if _Q4.search(file.path)]):
+            if len(choice) == 1:
+                return choice
+    return None
+
+
 def select_files(model, files, expected, *, run=False):
     if files:
         for path in files:
@@ -63,13 +80,9 @@ def select_files(model, files, expected, *, run=False):
     elif expected is not None:
         selected = [file for file in model.files.values() if file.digest == expected]
     elif run or any(path.lower().endswith(".gguf") for path in model.files):
-        options = _runnable(model)
-        if not options:
-            raise ValueError("no complete GGUF with a SHA-256 found; use pull --list to inspect available files")
-        preferred = [file for file in options if _Q4.search(file.path)]
-        if len(options) > 1 and len(preferred) != 1:
+        selected = _default(model)
+        if selected is None:
             raise ValueError("multiple GGUF files available; use pull --list and select one with --file")
-        selected = preferred or options
     else:
         selected = [file for file in model.files.values() if data_filename(file.path)]
     if expected is not None and (len(selected) != 1 or selected[0].digest != expected):
