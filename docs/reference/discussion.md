@@ -34,6 +34,9 @@ In development, `src/data/open-thread.local.json` replaces the setting and Git i
 
 ## Share a result
 
+To share a run from the terminal, add `--sample planet-v1 --report run.json` to `modelswarm run`, then choose **Open a report** on **Share a run**. The form fills in from the file. In the app:
+
+
 1. Run Qwen in the browser or a supported GGUF in the Mac app and choose to review the result. You can also choose **Add your run** and enter observations from another runtime.
 2. Check the hardware, runtime and outcome. Add any context length, speeds, peak memory or notes you want to share. Leave unknown values blank. A failure report needs no benchmark numbers.
 3. **Save on this device** keeps one report for this file in local storage. You can save offline.
@@ -55,9 +58,9 @@ The client scans up to 32 direct replies. A partial scan is labelled. **Refresh*
 
 Follow the [catalogue instructions](../../catalogue/README.md#open-the-qwen-discussion-in-the-browser) to export a public thread or preview a private one. The exporter verifies the release and crosspost and refuses an incomplete public scan. It writes the public selectors, observation time and verified replies. It never needs an RPC URL or signing key in the static site.
 
-The default connection uses PKC’s browser libp2p client. It requests public peer addresses through `delegated-ipfs.dev` and retrieves records over IPFS. When a reader follows a hub other than the default one, the feed also asks the public Bitsocial routers listed in the [client](../../src/lib/discussion-client.ts), because most communities announce there. A mirror’s content security policy has to allow them. Router and gateway operators can see requests. Direct peers can see the connecting IP address. A gateway read from `ipfs.filebase.io` can verify signatures if direct connections fail. Publishing requires a peer connection or a compatible PKC node selected in **Discussion settings**. A custom node replaces public discovery for that connection.
+The default connection uses PKC’s browser libp2p client. It requests public peer addresses through `delegated-ipfs.dev` and retrieves records over IPFS. When a reader follows a hub other than the default one, the feed also asks the public Bitsocial routers listed in the [defaults](../../src/lib/social-state.ts), because most communities announce there. **You → Routers and gateway** replaces all of these services. A mirror’s content security policy has to allow any HTTPS host for that choice to work. Router and gateway operators can see requests. Direct peers can see the connecting IP address. A gateway read, from `ipfs.filebase.io` by default, can verify signatures if direct connections fail. Publishing requires a peer connection or a compatible PKC node selected in **Discussion settings**. A custom node replaces public discovery for that connection.
 
-For direct browser posting, keep a peer online that serves the release crosspost and replies, participates in the hub’s pubsub topic and publishes IPNS updates over pubsub. Advertise browser-compatible WebTransport or secure WebSocket addresses through the public router. The web client checks current certificate hashes from the peer addresses. When you change WebTransport hosts or ports, update the [dial filter](../../src/lib/discussion-client.ts), the host’s [content security policy](../../vercel.json) and the [transport test](../../scripts/__tests__/discussion-identity.node-test.ts) together. Keep Kubo administration and write credentials private.
+For direct browser posting, keep a peer online that serves the release crosspost and replies, participates in the hub’s pubsub topic and publishes IPNS updates over pubsub. Advertise browser-compatible WebTransport or secure WebSocket addresses through the public router. The web client checks current certificate hashes from the peer addresses. When you change WebTransport hosts or ports, update the [dial filter](../../src/lib/discussion-client.ts) and the [transport test](../../scripts/__tests__/discussion-identity.node-test.ts) together. Keep Kubo administration and write credentials private.
 
 ## Check a mirror without posting
 

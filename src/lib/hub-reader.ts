@@ -102,6 +102,13 @@ export async function checkHubs(): Promise<void> {
   if (now.live && (signal.aborted || now.hubs.some((address) => !hubs.includes(address)))) return checkHubs();
 }
 
+/** Reads again through the services the reader just chose. A check still using the old ones ends first, then starts over. */
+export function recheckHubs() {
+  if (!socialState().live) return;
+  if (reading.phase === 'checking') whileLive?.abort();
+  else void checkHubs();
+}
+
 // Once per visit, after the page has painted. The reader's code is large and the saved posts are already up.
 function checkOnOpen() {
   if (opened || !socialState().live) return;

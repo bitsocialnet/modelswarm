@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultHub, encodeBackup, maxHubs, readBackup, readSocialState, toggled, withUpvote } from '../../src/lib/social-state.ts';
+import { defaultHub, encodeBackup, maxHubs, readBackup, readNetwork, readSocialState, toggled, withUpvote } from '../../src/lib/social-state.ts';
 
 const key = '12D3KooWPScxBcVT3CadVmLrbCKnWg3Ciputo9MYWAz2dU9BEvmJ';
 const privateKey = 'A'.repeat(43);
@@ -40,4 +40,15 @@ test('a backup carries the key and follows to another browser, and nothing else 
   assert.deepEqual(readBackup(encodeBackup({ people: [], hubs: [] })), { people: [], hubs: [] });
   for (const change of [{ schema: 'other' }, { privateKey: 'short' }, { people: 'none' }, { hubs: undefined }])
     assert.equal(readBackup(JSON.stringify({ ...JSON.parse(encodeBackup(backup)), ...change })), null);
+});
+
+test('a reader can replace the routers and gateway, and only with addresses a page can call', () => {
+  const network = { routers: ['https://router.example', 'https://router.example/v1'], gateway: 'https://gateway.example' };
+  assert.deepEqual(readNetwork({ routers: ['https://router.example/', ' https://router.example/v1 ', 'https://router.example'], gateway: 'https://gateway.example/' }), network);
+  assert.deepEqual(readSocialState(JSON.stringify({ network })).network, network);
+  assert.equal(readSocialState('{}').network, undefined);
+  for (const router of ['http://router.example', 'https://user:pass@router.example', 'https://router.example?key=1', 'router.example', 'javascript:alert(1)'])
+    assert.equal(readNetwork({ ...network, routers: [router] }), undefined);
+  assert.equal(readNetwork({ ...network, routers: [] }), undefined);
+  assert.equal(readNetwork({ ...network, gateway: '' }), undefined);
 });

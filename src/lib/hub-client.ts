@@ -1,20 +1,8 @@
-import {
-  bitsocialRouters,
-  bounded,
-  checkSigningOrigin,
-  closing,
-  firstUpdate,
-  gatewayNetwork,
-  noError,
-  peerNetwork,
-  privateSeed,
-  publishTimeout,
-  startPkc,
-} from './discussion-client.ts';
+import { bounded, checkSigningOrigin, closing, firstUpdate, gatewayNetwork, noError, peerNetwork, privateSeed, publishTimeout, startPkc } from './discussion-client.ts';
 import { addressForKey, DiscussionError, validateCid, validateIdentity, verifyDiscussionReply, verifyHubPost, type HubPost } from './discussion-client-protocol.ts';
 import { identityStorageKey, savedKey } from './identity.ts';
 import { accepts, type HubSnapshot, type HubThread } from './hub-feed.ts';
-import { defaultHub } from './social-state.ts';
+import { bitsocialRouters, defaultHub } from './social-state.ts';
 
 const networkFor = (addresses: readonly string[]) => peerNetwork(addresses.some((address) => address !== defaultHub) ? bitsocialRouters : []);
 

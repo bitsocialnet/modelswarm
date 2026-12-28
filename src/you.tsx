@@ -7,10 +7,10 @@ import { updateAccountState, useAccountState } from './lib/account-store';
 import { trustOwnKey } from './lib/accounts';
 import { isSharedGatewayPath } from './lib/discussion-origin';
 import { feedItems, repliesTo } from './lib/hub-feed';
-import { canReadHubs, checkHubs, refreshAddress, useHubs } from './lib/hub-reader';
+import { canReadHubs, checkHubs, recheckHubs, refreshAddress, useHubs } from './lib/hub-reader';
 import { identityStorageKey, savedAddress, savedKey } from './lib/identity';
 import { personFor } from './lib/people';
-import { encodeBackup, readBackup, toggled } from './lib/social-state';
+import { defaultNetwork, encodeBackup, readBackup, readNetwork, toggled } from './lib/social-state';
 import { updateSocialState, useSocialState } from './lib/social-store';
 import { Footer } from './sections/footer';
 import styles from './hubs.module.css';
@@ -106,6 +106,7 @@ export default function You() {
                   <span>Load new posts when I open ModelSwarm</span>
                 </label>
                 <p>Other peers and public Bitsocial services can see your IP address while it checks. With this off, you see saved posts until you press Check now.</p>
+                <Services />
               </>
             )}
             <BackUp />
@@ -114,6 +115,66 @@ export default function You() {
       </main>
       <Footer />
     </>
+  );
+}
+
+// The two kinds of public service the site asks for help. Anyone can run one, so nobody has to use ours.
+function Services() {
+  const { network } = useSocialState();
+  const { routers, gateway } = network ?? defaultNetwork;
+  const [status, setStatus] = useState('');
+
+  function save(form: FormData) {
+    const chosen = readNetwork({ routers: String(form.get('routers')).split(/\s+/).filter(Boolean), gateway: String(form.get('gateway')) });
+    if (!chosen) return setStatus('Nothing changed. Enter 1 to 12 router addresses and one gateway, each starting with https://.');
+    updateSocialState({ network: chosen });
+    recheckHubs();
+    setStatus('Saved on this device.');
+  }
+
+  return (
+    <details className={styles.services}>
+      <summary>Routers and gateway</summary>
+      <p>
+        Routers tell your browser which peers have a hub. The gateway fetches signed posts when peers cannot be reached. Neither can change a post, but both see your IP
+        address and what you ask for.
+      </p>
+      <form
+        key={JSON.stringify(network)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          save(new FormData(event.currentTarget));
+        }}
+      >
+        <label className={styles.field}>
+          Routers, one on each line
+          <textarea name='routers' rows={routers.length} defaultValue={routers.join('\n')} autoCapitalize='none' autoComplete='off' spellCheck={false} />
+        </label>
+        <label className={styles.field}>
+          Fallback gateway
+          <input name='gateway' type='url' inputMode='url' defaultValue={gateway} autoComplete='off' spellCheck={false} />
+        </label>
+        <div className={styles.actions}>
+          <button type='submit' className='button button-small'>
+            Save services
+          </button>
+          {network && (
+            <button
+              type='button'
+              className='button button-small button-quiet'
+              onClick={() => {
+                updateSocialState({ network: undefined });
+                recheckHubs();
+                setStatus('Back to the defaults.');
+              }}
+            >
+              Use the defaults
+            </button>
+          )}
+        </div>
+      </form>
+      <p role='status'>{status}</p>
+    </details>
   );
 }
 
