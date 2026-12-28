@@ -48,10 +48,10 @@ Before publishing:
 
 After publishing, install from the new tag once more, check that GitHub shows it as the latest release, and add a row below.
 
-| Release                                                                    | Date       | Why this number                                                | Checked on                                                                                                                                |
-| -------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| [`v0.1.0`](https://github.com/bitsocialnet/modelswarm/releases/tag/v0.1.0) | 2026-11-26 | First experimental CLI, installed from source                  | macOS arm64 and [Linux x86-64](https://github.com/bitsocialnet/modelswarm/actions/runs/45834809533/job/139960727104)                      |
-| [`v0.2.0`](https://github.com/bitsocialnet/modelswarm/releases/tag/v0.2.0) | 2026-12-28 | New commands to find, run, sign and share models; none removed | [Linux x64 and arm64, macOS on Apple Silicon and Intel, Windows x64](https://github.com/bitsocialnet/modelswarm/actions/runs/52316518502) |
+| Release                                                                    | Date       | Why this number                                                | Checked on                                                                                                                           |
+| -------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| [`v0.1.0`](https://github.com/bitsocialnet/modelswarm/releases/tag/v0.1.0) | 2026-11-26 | First experimental CLI, installed from source                  | macOS arm64 and [Linux x86-64](https://github.com/bitsocialnet/modelswarm/actions/runs/45834809533/job/139960727104)                 |
+| [`v0.2.0`](https://github.com/bitsocialnet/modelswarm/releases/tag/v0.2.0) | 2026-12-28 | New commands to find, run, sign and share models; none removed | [Linux x64 and arm64, Windows x64, macOS arm64](https://github.com/bitsocialnet/modelswarm/actions/runs/52316518502) and a local Mac |
 
 ## Readiness for 1.0
 
