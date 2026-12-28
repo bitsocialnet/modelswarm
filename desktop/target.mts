@@ -49,6 +49,6 @@ export function runnablePath(path: string) {
 export function splitPaths(path: string) {
   const part = /-(\d{5})-of-(\d{5})\.gguf$/i.exec(path);
   const count = Number(part?.[2]);
-  if (!part || Number(part[1]) !== 1 || count < 2 || count > 64 || !runnablePath(path.slice(0, part.index) + '.gguf')) return;
+  if (!part || path.length > 512 || Number(part[1]) !== 1 || count < 2 || count > 64 || !runnablePath(path.slice(0, part.index) + '.gguf')) return;
   return Array.from({ length: count }, (_, i) => path.slice(0, part.index) + '-' + String(i + 1).padStart(5, '0') + '-of-' + part[2] + path.slice(-5));
 }

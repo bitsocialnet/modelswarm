@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { splitPaths } from '../../desktop/target.mts';
 import { hubFile, hubPage, hubQuery, hubSnapshot, readHubSelection, runCommand, runnablePath, inspectHub, signCommand } from '../../src/lib/hub.ts';
 import { readPins, pinPage } from '../../src/lib/saved-models.ts';
 
@@ -102,6 +103,13 @@ test('models with an MTP head are listed and draft files are not', () => {
     assert.equal(runnablePath(name), true, name);
     assert.equal(hubFile(repo, revision, name, sha256, 24).quantization, quantization);
   }
+});
+
+test('a split model is listed only when a link to its first part can be opened', () => {
+  const folders = 'a'.repeat(200) + '/' + 'b'.repeat(200) + '/';
+  const first = (length: number) => folders + 'c'.repeat(length - folders.length - 20) + '-00001-of-00002.gguf';
+  assert.equal(splitPaths(first(512))?.length, 2);
+  assert.equal(splitPaths(first(513)), undefined);
 });
 
 test('publisher commands sign the exact selected GGUF and take a local path only on request', () => {

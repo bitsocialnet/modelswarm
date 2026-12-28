@@ -418,7 +418,8 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
         bundledSnapshot(selection) ??
         (saved ? { repo, revision, files: [saved.file], observedAt: saved.observedAt, count: 1 } : undefined));
   // A reader who just searched for or typed this repository already asked for
-  // its file list. A link opened from elsewhere waits for the button.
+  // its file list. A link opened from elsewhere waits for the button. The header
+  // search can ask for another revision while this one is open.
   const asked = (useLocation().state as { check?: boolean } | null)?.check === true;
   const start = useEffectEvent(() => {
     if (asked && !snapshot) void lookup();
@@ -429,7 +430,7 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
       pending.current?.abort();
       pending.current = null;
     };
-  }, []);
+  }, [revision]);
   async function lookup() {
     if (pending.current) return;
     const controller = new AbortController();
@@ -445,11 +446,9 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
       setError(e instanceof Error && e.name === 'Error' ? e.message : 'Couldn’t reach the public listing. Check your connection, then try again.');
     } finally {
       window.clearTimeout(timer);
-      // An aborted check belongs to a page that is gone, or to a repeated effect in development.
-      if (pending.current === controller) {
-        pending.current = null;
-        setLoading(false);
-      }
+      // A newer check may have replaced this one. It ends the loading state itself.
+      if (pending.current === controller) pending.current = null;
+      if (!pending.current) setLoading(false);
     }
   }
   return (
