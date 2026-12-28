@@ -89,7 +89,8 @@ type RepliesProps = {
   publisher?: string;
   /** The reader's own public key. */
   you?: string;
-  onAsk?: (report: ReportReference) => void;
+  /** Null where a question could not be shown with the report it is about. */
+  onAsk?: ((report: ReportReference) => void) | null;
 };
 
 function OtherFile({ file }: { file: RunReportFile }) {
@@ -109,7 +110,7 @@ export function DiscussionReplies({ posts, publisher, you, onAsk }: RepliesProps
             date={posted}
             actions={
               <>
-                {report && !other && (
+                {report && !other && onAsk !== null && (
                   <button type='button' className='button button-small' disabled={!onAsk} onClick={() => onAsk?.({ author, cid })}>
                     Ask author
                   </button>

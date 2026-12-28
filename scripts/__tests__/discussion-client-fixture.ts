@@ -45,7 +45,7 @@ export async function makeDiscussionFixture() {
     publisher.address,
   );
   const thread = await record(reader, { crosspost: { cid: release.cid, comment: release.comment } }, 0);
-  const target: DiscussionTarget = {
+  const target: Required<DiscussionTarget> = {
     community: community.address,
     postCid: thread.cid,
     releaseCid: release.cid,

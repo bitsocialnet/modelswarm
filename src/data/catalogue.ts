@@ -77,8 +77,9 @@ export async function loadCatalogue() {
 }
 
 export type ReleaseDiscussionSnapshot = {
-  publisher: string;
-  releaseCid: string;
+  /** Both are missing from the open thread, which takes reports on any file. */
+  publisher?: string;
+  releaseCid?: string;
   preferred?: boolean;
   publicThread?: boolean;
   community: string;
@@ -98,9 +99,18 @@ const localCurated = import.meta.env.DEV
   ? import.meta.glob<CuratedThreads>('./curated-threads.local.json', { import: 'default' })['./curated-threads.local.json']
   : undefined;
 
+type OpenThread = Pick<ReleaseDiscussionSnapshot, 'community' | 'postCid'>;
+const localOpenThread = import.meta.env.DEV
+  ? import.meta.glob<OpenThread>('./open-thread.local.json', { import: 'default', eager: true })['./open-thread.local.json']
+  : undefined;
+// One hub thread for runs of files that no release thread covers. Adding the file with its two identifiers turns it on.
+export const openThread = localOpenThread ?? import.meta.glob<OpenThread>('./open-thread.json', { import: 'default', eager: true })['./open-thread.json'];
+
 export async function loadCuratedDiscussions(file: WeightIdentity): Promise<ReleaseDiscussionSnapshot[]> {
   const index = (await localCurated?.()) ?? { version: 1, entries: curatedThreads };
-  return threadsForFile(index, file).map(({ publisher, releaseCid, community, postCid, observedAt, replies }) => ({
+  const threads = threadsForFile(index, file);
+  if (!threads.length && openThread) return [{ ...openThread, replies: [], publicThread: !localOpenThread && import.meta.env.VITE_DISCUSSION_OFFLINE !== '1' }];
+  return threads.map(({ publisher, releaseCid, community, postCid, observedAt, replies }) => ({
     publisher,
     releaseCid,
     community,

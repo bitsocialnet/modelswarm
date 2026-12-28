@@ -5,15 +5,18 @@ import { FileCheck } from './components/run-setup/file-check';
 import { Copy, RunSetup } from './components/run-setup/run-setup';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { ArrowLeftIcon } from './components/icons/icons';
+import { SignedPosts } from './components/feed/feed';
 import { Signer } from './components/person/person';
 import { personFor } from './lib/people';
 import { Footer } from './sections/footer';
 import { bundledModels, bundledSnapshot } from './lib/bundled-hub';
-import { formatBytes } from './data/catalogue';
+import { formatBytes, openThread } from './data/catalogue';
 import { doc } from './data/content';
 import { isDesktop, useDesktopSnapshot, useDesktopActivity } from './lib/desktop';
 import { isSharedGatewayPath } from './lib/discussion-origin';
 import { threadLink } from './lib/discussion-links';
+import { feedItems } from './lib/hub-feed';
+import { useHubs } from './lib/hub-reader';
 import { hubFile, hubPage, hubQuery, inspectHub, readHubSelection, signCommand, publisherKey, type HubFile, type HubSelection, type HubSnapshot } from './lib/hub';
 import { readPins, pinKey, pinPage, type ModelPin } from './lib/saved-models';
 import type { VerifiedBundle } from './lib/verify-bundle';
@@ -194,6 +197,22 @@ function SignRelease({ repo, revision, file, expanded }: { repo: string; revisio
   );
 }
 
+// Anyone can report a run of a public file by its hash, whether or not this copy of the catalogue lists it.
+function FileRuns({ sha256 }: { sha256: string }) {
+  const { hubs } = useHubs();
+  const runs = feedItems(hubs).filter((item) => item.kind === 'run' && item.file.sha256 === sha256);
+  return (
+    <section className={styles.reports} aria-labelledby='run-reports'>
+      <h2 id='run-reports'>Who ran this file</h2>
+      {runs.length > 0 && <SignedPosts items={runs} label='Runs of this file' />}
+      <p>
+        {!runs.length && 'Nobody in your hubs has posted a run of this exact file yet. '}
+        Run it with the terminal command above, then <a href='#/share'>open the report it saves</a> to {openThread ? 'share' : 'keep'} what you measured.
+      </p>
+    </section>
+  );
+}
+
 type Library = { resume?: ReturnType<typeof useDesktopActivity>; pins: ModelPin[]; save?: (pins: ModelPin[]) => void };
 
 function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnapshot; selection: HubSelection; bundle?: VerifiedBundle; library: Library }) {
@@ -205,7 +224,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
   const picked = selection.path || selection.file;
   const file = picked
     ? files.find((f) => (!selection.path || selection.path === f.path) && (!selection.file || selection.file === f.sha256))
-    : (files.find((f) => f.quantization === 'Q4_K_M') ?? files[0]);
+    : (files.find((f) => /^(?:UD-)?Q4_K_M$/.test(f.quantization)) ?? files[0]);
   const state = useDesktopSnapshot();
   const [checked, setChecked] = useState<{ sha256: string; bytes: number; root: string }>();
   const [discussion, setDiscussion] = useState<ReturnType<typeof threadLink>>();
@@ -344,6 +363,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
         {file.parts && <p>Signed releases and public run reports cover single-file models for now, because each one names a single file hash.</p>}
         {!bundle && !file.parts && repo.includes('/') && <SignRelease key={'publish/' + page} repo={repo} revision={revision} file={file} expanded={publish} />}
       </div>
+      {!root && !file.parts && <FileRuns sha256={file.sha256} />}
       {root && (
         <div className={styles.reports}>
           {bundle ? (

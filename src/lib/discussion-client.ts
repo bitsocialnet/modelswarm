@@ -260,7 +260,7 @@ async function openClient(network: Network, target: DiscussionTarget, onIdentity
     ...target,
     // Older RPC nodes compare the default UnixFS CID as a string. Normalize equivalent selectors.
     postCid: CID.parse(target.postCid).toV0().toString(),
-    releaseCid: CID.parse(target.releaseCid).toV0().toString(),
+    releaseCid: target.releaseCid && CID.parse(target.releaseCid).toV0().toString(),
   };
   const lifetime = new AbortController();
   const pkc = await startPkc(network, signal ?? lifetime.signal);

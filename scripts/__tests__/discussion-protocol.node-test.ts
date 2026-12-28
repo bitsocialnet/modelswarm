@@ -68,3 +68,17 @@ test('reply limit counts UTF-8 bytes and rejects empty or malformed text', () =>
   validateReply('🙂'.repeat(1024));
   for (const text of ['', ' \n ', '\ud800', '🙂'.repeat(1025)]) assert.throws(() => validateReply(text), /UTF-8 bytes/);
 });
+
+test('an open thread takes signed reports without a release and never stands in for one', async () => {
+  const { thread, target } = await fixture();
+  const open = await record(reader, { title: 'Runs of any GGUF', content: 'Reply with a run report.' }, 0);
+  const selected = { community: target.community, postCid: open.cid };
+  validateTarget(selected);
+  await verifyDiscussionThread(open.raw, selected);
+  const reply = await record(publisher, { content: 'Signed report', parentCid: open.cid, postCid: open.cid }, 1);
+  assert.equal((await verifyDiscussionReply(reply.raw, reply.cid, selected)).author, publisher.address);
+  await assert.rejects(verifyDiscussionReply(reply.raw, reply.cid, target), /different thread/);
+  await assert.rejects(verifyDiscussionThread(thread.raw, { community: target.community, postCid: target.postCid }), /one release/);
+  assert.throws(() => validateTarget({ ...selected, publisher: target.publisher }), DiscussionError);
+  assert.throws(() => validateTarget({ ...selected, releaseCid: target.releaseCid }), DiscussionError);
+});

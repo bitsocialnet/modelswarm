@@ -53,7 +53,11 @@ export function DiscussionConnection({
             <select id='discussion-source' name='source' value={source} disabled={busy || connected} onChange={(event) => onSourceChange(event.target.value)}>
               {snapshots.map((snapshot, index) => (
                 <option key={`${snapshot.community}:${snapshot.postCid}`} value={index}>
-                  {snapshot.preferred ? 'Qwen release thread' : `${shortKey(snapshot.community)} / ${shortKey(snapshot.postCid)}`}
+                  {snapshot.preferred
+                    ? 'Qwen release thread'
+                    : !snapshot.releaseCid
+                      ? 'Shared thread for runs'
+                      : `${shortKey(snapshot.community)} / ${shortKey(snapshot.postCid)}`}
                 </option>
               ))}
               {allowCustom && <option value='custom'>Another hub crosspost</option>}
@@ -95,7 +99,7 @@ export function DiscussionConnection({
         ) : null}
         {selected ? (
           <dl className={styles.identifiers}>
-            {!allowCustom && (
+            {!allowCustom && selected.releaseCid && (
               <>
                 <div>
                   <dt>Release signer</dt>
@@ -118,7 +122,7 @@ export function DiscussionConnection({
               </dd>
             </div>
             <div>
-              <dt>Hub crosspost CID</dt>
+              <dt>{selected.releaseCid ? 'Hub crosspost CID' : 'Hub post CID'}</dt>
               <dd>
                 <code>{selected.postCid}</code>
               </dd>

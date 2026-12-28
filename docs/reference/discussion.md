@@ -16,7 +16,7 @@ On a curated model page, choose a file or follow a quantization link under **Run
 
 The three [SmolLM2 project runs](../../src/data/smollm2-runs.json) used the Mac worker on 14 December 2026. Each file was checked against its pinned SHA-256. We ran each once with the same short explanation prompt, a 2,048-token context, a 128-token output limit and temperature zero. Memory is peak process resident size. These observations are a starting point for comparison. They are separate from signed community reports.
 
-A curated page saves runs on this device until a hub lists a signed release of its files. An operator can [link that verified discussion](../../catalogue/README.md#connect-a-curated-file-to-a-signed-discussion) to each matching file. One release can hold several quantizations, so its thread also shows runs of the other files, each with its file name. The release signer may be a mirror. The page names the signer and says the original publisher has not signed. The home page lists the project’s copies under **Releases** and leaves them out of **Everything**.
+A curated page takes public reports once a hub lists a signed release of its files. An operator can [link that verified discussion](../../catalogue/README.md#connect-a-curated-file-to-a-signed-discussion) to each matching file. One release can hold several quantizations, so its thread also shows runs of the other files, each with its file name. The release signer may be a mirror. The page names the signer and says the original publisher has not signed. The home page lists the project’s copies under **Releases** and leaves them out of **Everything**.
 
 ### Compare and replay measurements
 
@@ -25,6 +25,12 @@ In **Run reports**, compare [the project trials](../run-evaluation.md) for one d
 Open the same file and choose **Compare reports from another device** to inspect a [local CLI report](../../cli/README.md#compare-a-local-measurement). The app accepts the original v0 reports and [v1 with settings or additional failure types](../../how-it-could-work.md#discussion-and-run-reports). Imported JSON has no verified author. The settings link excludes your private text.
 
 For a [portable release](../../cli/RELEASES.md#share-a-portable-release), open the matching `.modelswarm` file to verify the signature on this device. Compare the public key with the publisher’s own page. A badge can include the community and crosspost. Connecting verifies the discussion before a report can be published. Signing a bundle by itself creates no public thread.
+
+### Any other GGUF
+
+A hub accepts new threads only from its moderators, so most files have none. The hub can offer one open thread for them. Its moderator posts a text thread, and a copy of the site names it in `src/data/open-thread.json` as `{"community": "...", "postCid": "..."}`. Every file without a thread of its own then shows the signed runs in that thread that match its hash, and readers can add theirs. Without that file, those pages save runs on this device only. The site reads up to 32 replies per thread, so open another before a thread grows past that.
+
+In development, `src/data/open-thread.local.json` replaces the setting and Git ignores it. Use it with a private hub to test publishing.
 
 ## Share a result
 
