@@ -43,8 +43,9 @@ const maxRouters = 12;
 export function serviceUrl(value: string): string | undefined {
   try {
     const url = new URL(value.trim());
-    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || value.length > 512) return;
-    return url.href.replace(/\/+$/, '');
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return;
+    const address = url.href.replace(/\/+$/, '');
+    return address.length <= 512 ? address : undefined;
   } catch {
     return;
   }

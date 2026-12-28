@@ -55,5 +55,7 @@ test('a reader can replace the routers and gateway, and only with addresses a pa
   for (const router of ['http://router.example', 'https://user:pass@router.example', 'https://router.example?key=1', 'router.example', 'javascript:alert(1)'])
     assert.equal(readNetwork({ ...network, routers: [router] }), undefined);
   assert.equal(readNetwork({ ...network, routers: [] }), undefined);
+  // The saved address is the encoded one, so that is the one a reload has to accept.
+  assert.equal(readNetwork({ ...network, gateway: 'https://gateway.example/' + 'é'.repeat(90) }), undefined);
   assert.equal(readNetwork({ ...network, gateway: '' }), undefined);
 });
