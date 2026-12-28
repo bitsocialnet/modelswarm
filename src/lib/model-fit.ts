@@ -35,6 +35,9 @@ export function estimate(file: HubFile, settings: RunSettings) {
 }
 
 export function memoryBudget(memory: Memory) {
+  // macOS keeps part of unified memory from the GPU: about a third up to 36 GiB
+  // and a quarter above. The CLI asks Metal for the exact limit instead.
+  if (memory.kind === 'unified') return memory.gib * (memory.gib <= 36 ? 2 / 3 : 3 / 4);
   // Leave headroom for the OS on shared memory and for allocations outside llama.cpp.
   return Math.max(0, memory.gib - (memory.kind === 'gpu' ? Math.max(0.5, memory.gib * 0.05) : Math.max(2, memory.gib * 0.2)));
 }

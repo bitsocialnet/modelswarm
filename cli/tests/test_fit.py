@@ -47,9 +47,22 @@ class MemoryTests(unittest.TestCase):
 
     def test_apple_silicon_and_intel_are_distinguished(self):
         with (patch.object(sys, "platform", "darwin"), patch.object(fit, "_ram", return_value=24 * fit.GIB),
+              patch.object(fit, "_metal_gib", return_value=18.0),
               patch.object(fit.platform, "machine", side_effect=["arm64", "x86_64"])):
             self.assertEqual(fit.detect()["kind"], "unified")
             self.assertEqual(fit.detect()["kind"], "cpu")
+
+    def test_apple_budget_follows_the_metal_limit_or_a_safe_share(self):
+        # A 48 GiB Mac reports 37.44 GiB to Metal, less than the 80% used before.
+        measured = {"kind": "unified", "gib": 48, "source": "test", "gpu_limit_gib": 37.44}
+        self.assertEqual(fit.memory_budget(measured), 37.44)
+        for gib, budget in ((16, 16 * 2 / 3), (36, 24), (48, 36), (128, 96)):
+            self.assertAlmostEqual(fit.memory_budget(fit.memory(f"unified:{gib}")), budget)
+        with (patch.object(sys, "platform", "darwin"), patch.object(fit, "_ram", return_value=48 * fit.GIB),
+              patch.object(fit, "_metal_gib", side_effect=[37.44, None]),
+              patch.object(fit.platform, "machine", return_value="arm64")):
+            self.assertEqual(fit.detect()["gpu_limit_gib"], 37.44)
+            self.assertNotIn("gpu_limit_gib", fit.detect())
 
     def test_linux_cpu_obeys_container_limit_and_avoids_gpu_probe(self):
         with (patch.object(sys, "platform", "linux"), patch.object(fit, "_nvidia_gib", side_effect=AssertionError),
