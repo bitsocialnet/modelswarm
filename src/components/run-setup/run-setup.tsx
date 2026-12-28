@@ -7,7 +7,7 @@ import { bundledSnapshot } from '../../lib/bundled-hub';
 import { type HubFile, type RuntimeName, hubPage, runCommand } from '../../lib/hub';
 import { contexts, defaults, deliveryFor, estimate, recommend, sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
 import prompts from '../../../cli/src/modelswarm/test-prompts.json';
-import { doc } from '../../data/content';
+import { cliInstall, doc } from '../../data/content';
 import { MemoryControls, useDeviceMemory } from './memory-controls';
 import { FileComparison } from './file-comparison';
 import styles from './run-setup.module.css';
@@ -43,11 +43,21 @@ export function Copy({ text, children }: { text: string; children: ReactNode }) 
   );
 }
 
-function TerminalCommand({ command, peers }: { command: string; peers: boolean }) {
+function TerminalCommand({ command, peers, reports }: { command: string; peers: boolean; reports: boolean }) {
   const [swarm, setSwarm] = useState(false);
-  const text = peers && swarm ? command + ' --swarm' : command;
+  const [report, setReport] = useState(false);
+  const text =
+    command + (peers && swarm ? ' --swarm' : '') + (reports && report ? (command.includes(' --sample ') ? '' : ' --sample planet-v1') + ' --report run.json' : '');
   return (
     <>
+      {reports && (
+        <label className={styles.swarm}>
+          <input type='checkbox' checked={report} onChange={(event) => setReport(event.target.checked)} />
+          <span>
+            Ask it a test question and save speed and memory to run.json. You can <a href='#/share'>share that file</a> afterwards.
+          </span>
+        </label>
+      )}
       {peers && (
         <label className={styles.swarm}>
           <input type='checkbox' checked={swarm} onChange={(event) => setSwarm(event.target.checked)} />
@@ -57,6 +67,39 @@ function TerminalCommand({ command, peers }: { command: string; peers: boolean }
       <code>{text}</code>
       <Copy text={text}>Copy run command</Copy>
     </>
+  );
+}
+
+const runtimes = {
+  'llama.cpp': { name: 'llama.cpp', page: 'https://github.com/ggml-org/llama.cpp/releases' },
+  ollama: { name: 'Ollama', page: 'https://ollama.com/download' },
+  lmstudio: { name: 'LM Studio', page: 'https://lmstudio.ai/download' },
+} satisfies Record<RuntimeName, { name: string; page: string }>;
+
+function Install({ runtime }: { runtime: RuntimeName }) {
+  const { name, page } = runtimes[runtime];
+  return (
+    <details>
+      <summary>First time? Install two things</summary>
+      <p>
+        The command itself, with <a href='https://docs.astral.sh/uv/getting-started/installation/'>uv</a>. The <code>modelswarm</code> package on PyPI is a different
+        project.
+      </p>
+      <code>{cliInstall}</code>
+      <Copy text={cliInstall}>Copy install command</Copy>
+      <p>
+        And <a href={page}>{name}</a>, which runs the model{runtime === 'llama.cpp' && '. On a Mac you can use Homebrew'}.
+      </p>
+      {runtime === 'llama.cpp' && (
+        <>
+          <code>brew install llama.cpp</code>
+          <Copy text='brew install llama.cpp'>Copy Homebrew command</Copy>
+        </>
+      )}
+      <p>
+        <a href={doc('cli/README.md')}>Read the CLI guide</a>
+      </p>
+    </details>
   );
 }
 
@@ -108,9 +151,37 @@ export function RunSetup({ repo, revision, files, file, page, curated, choose, c
   const more = curated && probe && bundledSnapshot(pinned);
   const suggestion = match?.file;
   const selected = suggestion?.sha256 === file.sha256 && suggestion.path === file.path && match?.context === settings.context;
-  const command = runCommand(repo, revision, file, settings, runtime, sample);
+  // Only llama.cpp can open a split model.
+  const app = file.parts ? 'llama.cpp' : runtime;
+  const command = runCommand(repo, revision, file, settings, app, sample);
   const share = pageUrl(settingsPage(page, settings, sample) + '#setup');
   const label = file.quantization.length > 32 ? file.path.split('/').at(-1)! : file.quantization;
+  const terminal = (
+    <>
+      {!file.parts && (
+        <label>
+          Runs with
+          <select value={runtime} onChange={(event) => setRuntime(event.target.value as RuntimeName)}>
+            {Object.entries(runtimes).map(([value, { name }]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {command && (
+        <TerminalCommand
+          key={file.https + file.sha256}
+          command={command}
+          peers={!file.parts && !!probe?.swarms?.length}
+          reports={!file.parts && app === 'llama.cpp' && settings.context <= 131072}
+        />
+      )}
+      {app !== 'llama.cpp' && <p>{runtimes[app].name} manages its own GPU and cache settings.</p>}
+      <Install runtime={app} />
+    </>
+  );
   return (
     <div className={styles.setup} id='setup'>
       <div className={styles.layout}>
@@ -260,23 +331,21 @@ export function RunSetup({ repo, revision, files, file, page, curated, choose, c
               need verification.
             </p>
           )}
+          {!isDesktop() && (
+            <section className={styles.terminal} aria-labelledby='terminal'>
+              <h3 id='terminal'>Or let one command do it</h3>
+              <p>It downloads the file, checks every byte against the published SHA-256 and starts the model offline.</p>
+              {terminal}
+            </section>
+          )}
           <div className={styles.tools}>
             <Copy text={share}>Copy setup link</Copy>
-            <details>
-              <summary>Run in another app</summary>
-              <label>
-                Local runtime
-                <select value={runtime} onChange={(event) => setRuntime(event.target.value as RuntimeName)}>
-                  <option value='llama.cpp'>llama.cpp</option>
-                  <option value='ollama'>Ollama</option>
-                  <option value='lmstudio'>LM Studio</option>
-                </select>
-              </label>
-              {command && <TerminalCommand key={file.https + file.sha256} command={command} peers={!!probe?.swarms?.length} />}
-              <p>
-                <a href={doc('cli/README.md')}>Install the CLI</a> and your runtime first. {runtime !== 'llama.cpp' && 'This app manages its own GPU and cache settings.'}
-              </p>
-            </details>
+            {isDesktop() && (
+              <details>
+                <summary>Run in another app</summary>
+                {terminal}
+              </details>
+            )}
           </div>
         </div>
         {(files.length > 1 || isDesktop()) && (

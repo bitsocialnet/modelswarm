@@ -2,15 +2,15 @@
 
 Download open-weight models from public Hugging Face repositories or verified ModelSwarm releases. Run a GGUF in an installed runtime. Use [signed releases](RELEASES.md) to share a manifest and [the local endpoint](ENDPOINT.md) to use verified weights with the Hugging Face SDK.
 
-## Install locally
+## Install
 
-From this checkout's root, install the command with [uv](https://docs.astral.sh/uv/guides/tools/) and Python 3.11.
+Install the latest release with [uv](https://docs.astral.sh/uv/guides/tools/) and Python 3.11. No checkout is needed.
 
 ```sh
-uv tool install --python 3.11 ./cli
+uv tool install --python 3.11 "https://github.com/bitsocialnet/modelswarm/archive/refs/tags/v0.2.0.zip#subdirectory=cli"
 ```
 
-The same command accepts a locally built wheel in place of `./cli`. Build one with `uv build --wheel cli`. Make sure uv's executable directory is on your PATH. This checkout is installed locally and has not been published to PyPI.
+From a checkout, use `uv tool install --python 3.11 ./cli`. A wheel built with `uv build --wheel cli` also works in place of `./cli`. Make sure uv's executable directory is on your PATH. The CLI has not been published to PyPI. The `modelswarm` package there is a different project.
 
 The native [libtorrent 2.1.1 wheels](https://pypi.org/project/libtorrent/2.1.1/#files) for CPython 3.11 cover Linux x64 and arm64, Windows x86 and x64, macOS 14+ on Apple Silicon and macOS 15+ on Intel.
 
@@ -24,10 +24,10 @@ cli/.venv/bin/modelswarm --help
 
 ## Choose a file for this machine
 
-Use `fit` to get an estimate without downloading weights. Choose local detection or enter the memory budget yourself. For a single step that chooses a file, verifies it and launches a local runtime, use `run --fit`.
+Use `fit` to get an estimate without downloading weights. It measures this machine unless you enter a memory budget. For a single step that chooses a file, verifies it and launches a local runtime, use `run --fit`.
 
 ```sh
-modelswarm fit unsloth/SmolLM2-360M-Instruct-GGUF --detect
+modelswarm fit unsloth/SmolLM2-360M-Instruct-GGUF
 modelswarm fit Qwen/Qwen3-14B-GGUF --memory gpu:16 --context 32768
 modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF --fit auto --prompt "What is the largest planet?"
 ```
@@ -36,6 +36,7 @@ modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF --fit auto --prompt "What is t
 - The estimate reserves room for the OS or GPU, weights, context cache and runtime overhead. The [catalogue checks](../catalogue/README.md#check-pinned-download-availability) provide context limits and cache costs where available. Unknown architectures use an approximate allowance. Other apps and runtime support can change the result.
 - The recommendation keeps the context when possible and prefers the highest fitting bit depth between 4 and 8. At the same depth it favors common formats such as Q8_0 and Q4_K_M, then the larger file. `fit` may suggest a shorter context. `run --fit` starts at 2,048 tokens, or 8,192 for `inventory-v1`. Automatic selection stops before downloading if that longer sample would have less than 4,096 tokens. Explicit context, file and digest pins always take precedence. CPU fitting requires llama.cpp and sets zero GPU layers. For signed bundles choose the file explicitly.
 - Split models count as one choice with the size of all parts. `run` takes part `00001`, downloads and verifies every part, then opens the first in llama.cpp. Ollama, LM Studio, `--report` and `--swarm` still need a single-file GGUF.
+- In a terminal `fit` prints the pick and the command to run it. Redirect the output for JSON.
 - `fit --offline` can use saved public metadata. An unpinned `run --fit auto --offline` looks for a local variant and verifies it before running.
 
 ## Download and run a public model
