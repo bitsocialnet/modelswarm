@@ -6,6 +6,9 @@ services:
     environment:
       IPFS_PROFILE: server
       IPFS_ANNOUNCE: ${DEMO_IPFS_ANNOUNCE:?Set the public swarm multiaddr}
+      # Go frees memory as it nears this, before the container limit kills the node.
+      GOMEMLIMIT: 1200MiB
+    mem_limit: 1600m
     ports:
       - '4401:4001/tcp'
     volumes:
