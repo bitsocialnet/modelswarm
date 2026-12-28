@@ -52,7 +52,7 @@ After publishing, change the tag in the install command in [content.ts](../../sr
 | -------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | [`v0.1.0`](https://github.com/bitsocialnet/modelswarm/releases/tag/v0.1.0) | 2026-11-26 | First experimental CLI, installed from source                  | macOS arm64 and [Linux x86-64](https://github.com/bitsocialnet/modelswarm/actions/runs/45834809533/job/139960727104)                 |
 | [`v0.2.0`](https://github.com/bitsocialnet/modelswarm/releases/tag/v0.2.0) | 2026-12-28 | New commands to find, run, sign and share models; none removed | [Linux x64 and arm64, Windows x64, macOS arm64](https://github.com/bitsocialnet/modelswarm/actions/runs/52316518502) and a local Mac |
-| [`v0.3.0`](https://github.com/bitsocialnet/modelswarm/releases/tag/v0.3.0) | 2026-12-28 | Runs split models and files with an MTP head; none removed     | [Linux x64 and arm64, Windows x64](https://github.com/bitsocialnet/modelswarm/actions/runs/52351435701) and a local Mac              |
+| [`v0.3.0`](https://github.com/bitsocialnet/modelswarm/releases/tag/v0.3.0) | 2026-12-28 | Runs split models and files with an MTP head; none removed     | [Linux x64 and arm64, Windows x64](https://github.com/bitsocialnet/modelswarm/actions/runs/52354853815) and a local Mac              |
 
 ## Readiness for 1.0
 
