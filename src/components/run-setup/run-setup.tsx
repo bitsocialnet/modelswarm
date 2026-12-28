@@ -4,7 +4,7 @@ import type { RunSettings } from '../../../desktop/api';
 import { formatBytes } from '../../data/catalogue';
 import { isDesktop, useDesktopBusy } from '../../lib/desktop';
 import { bundledSnapshot } from '../../lib/bundled-hub';
-import { type HubFile, type RuntimeName, hubPage, runCommand } from '../../lib/hub';
+import { type HubFile, type RuntimeName, hubPage, mtpName, runCommand } from '../../lib/hub';
 import { contexts, defaults, deliveryFor, estimate, recommend, sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
 import prompts from '../../../cli/src/modelswarm/test-prompts.json';
 import { cliInstall, doc } from '../../data/content';
@@ -187,7 +187,7 @@ export function RunSetup({ repo, revision, files, file, page, curated, choose, a
         />
       )}
       {app !== 'llama.cpp' && <p>{runtimes[app].name} manages its own GPU and cache settings.</p>}
-      <Install runtime={app} newer={!!file.parts || /[._-]mtp[._-]/i.test(file.path)} />
+      <Install runtime={app} newer={!!file.parts || mtpName.test(file.path)} />
     </>
   );
   return (

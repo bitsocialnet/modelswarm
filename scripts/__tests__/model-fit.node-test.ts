@@ -65,6 +65,11 @@ test('a small model defaults to a fitting quantization over a larger full precis
     const mtp = hubFile(repo.name, repo.revision, name, 'e'.repeat(64), 386404960);
     assert.equal(recommend([q6, mtp], gpu, defaults).file, mtp);
   }
+  // At the same quantization the plain file wins, though the extra head makes the other larger.
+  for (const name of ['model-Q8_0-mtp.gguf', 'model-MTP-Q8_0.gguf', 'model-Q8_0-MTP-00001-of-00002.gguf']) {
+    const mtp = hubFile(repo.name, repo.revision, name, 'e'.repeat(64), 400000000);
+    assert.equal(recommend([mtp, q8], gpu, defaults).file, q8);
+  }
 });
 
 test('settings links accept only bounded structured values and the two sample prompts', () => {

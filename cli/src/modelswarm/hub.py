@@ -9,13 +9,12 @@ import sys
 import time
 
 from .cache import _open_regular, cache_root, check_windows_paths, ensure_directory
-from .formats import data_filename, detect_format, is_flagged, split_paths, standalone_path
+from .formats import MTP, data_filename, detect_format, is_flagged, split_paths, standalone_path
 from .manifest import HEX256, MAX_TOTAL_BYTES, validate_relative_path
 from .upstream import PublicHub, UpstreamError, UpstreamFile, UpstreamModel, parse_model_ref
 
 
 _Q4 = re.compile(r"(?:^|[/._-])Q4_K_M(?:[._-]mtp)?(?:-\d{5}-of-\d{5})?\.gguf$", re.I)
-_MTP = re.compile(r"[/._-]mtp[/._-]", re.I)
 
 
 @dataclass(frozen=True)
@@ -63,7 +62,7 @@ def _default(model):
     if not options:
         raise ValueError("no complete GGUF with a SHA-256 found; use pull --list to inspect available files")
     single = [file for file in options if not isinstance(file, SplitFile)]
-    for group in ([file for file in single if not _MTP.search(file.path)], single, options):
+    for group in ([file for file in single if not MTP.search(file.path)], single, options):
         for choice in (group, [file for file in group if _Q4.search(file.path)]):
             if len(choice) == 1:
                 return choice

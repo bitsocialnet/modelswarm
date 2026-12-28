@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 
+from .formats import MTP
+
 
 GIB = 2**30
 CONTEXTS = (512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072)
@@ -135,11 +137,13 @@ def _whole(path):
 
 
 def _rank(file):
+    # An MTP head makes a file larger at the same precision. That must not beat the plain file.
+    plain = not MTP.search(file.path)
     variant = STANDARD.search(_whole(file.path))
     if not variant:
-        return 0, False, file.size
+        return 0, False, plain, file.size
     common = variant[1].upper() in ("Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0")
-    return int(variant[2]), common, file.size
+    return int(variant[2]), common, plain, file.size
 
 
 def _cells(length):

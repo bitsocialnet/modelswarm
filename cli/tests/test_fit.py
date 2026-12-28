@@ -169,6 +169,10 @@ class FitTests(unittest.TestCase):
         for name in ("demo-Q8_0-mtp.gguf", "demo-Q8_0-MTP-00001-of-00002.gguf"):
             mtp = UpstreamFile(name, 4500, "b" * 64, "sha256")
             self.assertEqual(choose([files[0], mtp]), mtp)
+        # At the same quantization the plain file wins, though the extra head makes the other larger.
+        for name in ("demo-Q8_0-mtp.gguf", "demo-MTP-Q8_0.gguf", "demo-Q8_0-MTP-00001-of-00002.gguf"):
+            mtp = UpstreamFile(name, 4700, "b" * 64, "sha256")
+            self.assertEqual(choose([mtp, files[2]]), files[2])
 
     def test_standard_variants_first_and_header_requires_an_exact_pin(self):
         self.assertEqual(self.command("fit", REPO, "--memory", "gpu:16")["file"]["path"], Q8)

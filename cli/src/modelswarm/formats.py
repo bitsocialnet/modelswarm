@@ -11,6 +11,7 @@ import struct
 # Draft files sit in an MTP folder or start with mtp-. A model with an MTP head
 # has the word elsewhere in its name, e.g. model-MTP-Q4_K_M.gguf.
 _AUXILIARY = re.compile(r"(?:^|[/._-])(?:mmproj|imatrix|draft|adapter|lora)(?:[/._-]|$)|(?:^|/)(?:mtp|dflash)[/._-]", re.I)
+MTP = re.compile(r"[._-]mtp[._-]", re.I)
 _PART = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.I)
 FORMATS = frozenset({"gguf", "safetensors", "json", "text", "code", "pickle", "unknown"})
 FLAGGED_FORMATS = frozenset({"code", "pickle", "unknown"})

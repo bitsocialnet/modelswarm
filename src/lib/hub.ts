@@ -12,6 +12,8 @@ export type HubSnapshot = { repo: string; revision: string; files: HubFile[]; ob
 
 const id = /^[a-f0-9]{64}$/;
 export const commit = /^[a-f0-9]{40}$/;
+// The name of a model that carries an MTP head.
+export const mtpName = /[._-]mtp[._-]/i;
 
 export function readHubSelection(params: URLSearchParams): HubSelection | null {
   const repo = params.get('repo') ?? '';
