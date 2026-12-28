@@ -7,7 +7,7 @@ Download open-weight models from public Hugging Face repositories or verified Mo
 Install the latest release with [uv](https://docs.astral.sh/uv/guides/tools/) and Python 3.11. No checkout is needed.
 
 ```sh
-uv tool install --python 3.11 "https://github.com/bitsocialnet/modelswarm/archive/refs/tags/v0.2.0.zip#subdirectory=cli"
+uv tool install --python 3.11 "https://github.com/bitsocialnet/modelswarm/archive/refs/tags/v0.3.0.zip#subdirectory=cli"
 ```
 
 From a checkout, use `uv tool install --python 3.11 ./cli`. A wheel built with `uv build --wheel cli` also works in place of `./cli`. Make sure uv's executable directory is on your PATH. The CLI has not been published to PyPI. The `modelswarm` package there is a different project.
