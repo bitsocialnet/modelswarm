@@ -3,6 +3,8 @@
 from pathlib import Path
 import tempfile
 import threading
+import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -104,6 +106,58 @@ class ReleaseCompletionTests(unittest.TestCase):
                         self.assertTrue((directory / "resume.data").is_file())
             self.assertEqual({request["file"] for request in requests}, {"config.json", "tiny.gguf"})
             self.assertGreater(sum(request["sent"] for request in requests), 0)
+
+    def test_a_slow_disk_gets_time_to_store_what_was_downloaded(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            source = root / "source"
+            source.mkdir()
+            gguf(source / "tiny.gguf", 33 * 1024 + 257)
+            native_session = lt.session
+
+            def download(flush_seconds, base):
+                skipped = [0]
+
+                class SlowDiskSession:
+                    def __init__(self, *args, **kwargs):
+                        self.native = native_session(*args, **kwargs)
+                        self.held = []
+                        self.waited = False
+
+                    def __getattr__(self, attribute):
+                        return getattr(self.native, attribute)
+
+                    def pop_alerts(self):
+                        # Hold the alert for a whole pass so the engine sees the clock move first.
+                        released = []
+                        if self.held and self.waited:
+                            released, self.held = self.held, []
+                        self.waited = bool(self.held)
+                        for alert in self.native.pop_alerts():
+                            if isinstance(alert, lt.save_resume_data_alert):
+                                # Report the save only after the disk took this long.
+                                skipped[0] += flush_seconds
+                                self.held.append(alert)
+                            else:
+                                released.append(alert)
+                        return released
+
+                entry = engine.describe_file(source / "tiny.gguf", "tiny.gguf", "gguf",
+                                             [{"type": "http", "url": base + "tiny.gguf"}], piece_size=16 * 1024)
+                directory = root / f"staging-{flush_seconds}"
+                directory.mkdir()
+                clock = SimpleNamespace(monotonic=lambda: time.monotonic() + skipped[0], sleep=time.sleep)
+                # At 1 KiB/s this 33 KiB file earns about 33 seconds on top of the fixed 15.
+                with patch.object(engine.lt, "session", SlowDiskSession), patch.object(engine, "time", clock), \
+                        patch.object(engine, "SLOWEST_DISK", 1024):
+                    return engine.download_file(entry, directory, peers=[], discovery=False, timeout=600, rate=0,
+                                                checkpoint_interval=600, cancel=threading.Event(),
+                                                emit=lambda *args, **kwargs: None, allow_local_sources=True)
+
+            with http_source(source) as (base, _):
+                self.assertEqual(download(30, base).read_bytes(), (source / "tiny.gguf").read_bytes())
+                with self.assertRaisesRegex(TimeoutError, "checkpoint timed out"):
+                    download(120, base)
 
 
 if __name__ == "__main__":

@@ -17,6 +17,10 @@ from .formats import validate_file_format
 
 
 MIB = 1024 * 1024
+# A save waits until the disk holds everything downloaded since the last one.
+# Downloads can outrun a slow disk, so allow time for that data, not a fixed limit.
+SAVE_SECONDS = 15
+SLOWEST_DISK = 8 * MIB  # bytes per second
 
 
 class InterruptedDownload(Exception):
@@ -286,6 +290,7 @@ def download_file(entry, directory, *, peers, discovery, timeout, rate, checkpoi
     started = time.monotonic()
     stopping = None
     checkpoint_deadline = None
+    saved = saving = 0
     checkpoint_flags = lt.save_resume_flags_t.flush_disk_cache | lt.save_resume_flags_t.save_info_dict
     hash_failures = 0
     ready = False
@@ -340,6 +345,7 @@ def download_file(entry, directory, *, peers, discovery, timeout, rate, checkpoi
                          reason=stopping or "periodic")
                     if stopping is None:
                         checkpoint_deadline = None
+                        saved = saving
                         last_checkpoint = time.monotonic()
                         continue
                     if stopping == "complete":
@@ -384,13 +390,15 @@ def download_file(entry, directory, *, peers, discovery, timeout, rate, checkpoi
                     stopping = "timeout"
                 elif ready and status.is_seeding:
                     stopping = "complete"
+                saving = status.total_payload_download
+                save_seconds = SAVE_SECONDS + (saving - saved) / SLOWEST_DISK
                 if stopping:
                     # Shut down writes before the final save and verification.
-                    checkpoint_deadline = now + 15
+                    checkpoint_deadline = now + save_seconds
                     handle.pause()
                 elif ready and status.num_pieces > 0 and now - last_checkpoint >= checkpoint_interval:
                     # Flush progress in place so the only peer stays connected.
-                    checkpoint_deadline = now + 15
+                    checkpoint_deadline = now + save_seconds
                     handle.save_resume_data(checkpoint_flags)
             if now - last_progress >= 2:
                 names.observe()
