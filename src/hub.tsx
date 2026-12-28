@@ -411,7 +411,8 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
   const [params] = useSearchParams();
   const shared = settingsFromLink(params);
   const available = revision === 'main' && !selection.file && !selection.path ? bundledModels.find((m) => m.repo.toLowerCase() === repo.toLowerCase()) : undefined;
-  const publish = useLocation().hash === '#publish';
+  const location = useLocation();
+  const publish = location.hash === '#publish';
   const offline = available && hubPage(available);
   const saved = library.pins.find((pin) => pinPage(pin) === hubPage(selection));
   const snapshot =
@@ -422,18 +423,19 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
         (saved ? { repo, revision, files: [saved.file], observedAt: saved.observedAt, count: 1 } : undefined));
   // A reader who just searched for or typed this repository already asked for
   // its file list. A link opened from elsewhere waits for the button. The header
-  // search can ask for another revision while this one is open.
-  const asked = (useLocation().state as { check?: boolean } | null)?.check === true;
+  // search can ask again, or for another revision, while this page is open.
+  const asked = (location.state as { check?: boolean } | null)?.check === true;
   const start = useEffectEvent(() => {
     if (asked && !snapshot) void lookup();
   });
-  useEffect(() => {
-    start();
-    return () => {
+  useEffect(
+    () => () => {
       pending.current?.abort();
       pending.current = null;
-    };
-  }, [revision]);
+    },
+    [revision],
+  );
+  useEffect(() => start(), [location.key]);
   async function lookup() {
     if (pending.current) return;
     const controller = new AbortController();
