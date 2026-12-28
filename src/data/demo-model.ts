@@ -15,7 +15,7 @@ export const demoModel = {
   quantization: 'Q4_K_M',
   size: `${Math.round(release.weights.size / 1_000_000)} MB`,
   license: 'Apache-2.0',
-  publisher: 'ModelSwarm demo publisher',
+  publisher: 'ModelSwarm',
   maker: 'Qwen',
   page: '#/release',
   torrent: `./demo/${release.weights.path}.torrent`,

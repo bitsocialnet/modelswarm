@@ -81,7 +81,7 @@ export function Handles() {
             </p>
             <div className={styles.links}>
               <a className='link-arrow' href='./profile.html'>
-                See the demo publisher's profile
+                See ModelSwarm's profile
                 <ArrowRightIcon size={14} />
               </a>
               <a className='link-arrow' href={BSIP(13)}>
