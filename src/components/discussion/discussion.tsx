@@ -751,7 +751,11 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         ) : open ? (
           <p>
             This file has no thread of its own, so its runs go to one public thread in the ModelSwarm hub.{' '}
-            {posts.some(({ other }) => !other) ? 'Hardware and performance are reported by each author.' : 'Nobody has posted a run of this exact file yet.'}
+            {posts.some(({ report, other }) => report && !other)
+              ? 'Hardware and performance are reported by each author.'
+              : live && !live.truncated
+                ? 'Nobody has posted a run of this exact file yet.'
+                : 'No run of this exact file has loaded so far.'}
           </p>
         ) : online ? (
           <p>Signatures checked. Hardware and performance are reported by each author.</p>

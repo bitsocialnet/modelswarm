@@ -32,10 +32,21 @@ export default function Share() {
   const picker = useRef<HTMLInputElement>(null);
   const [run, setRun] = useState<NonNullable<ReturnType<typeof parseRunReport>> & { opened: number }>();
   const [problem, setProblem] = useState('');
+  const latest = useRef(0);
   async function open(file: File) {
-    const parsed = file.size <= 4096 ? parseRunReport(await file.text()) : null;
-    setRun(parsed ? { ...parsed, opened: Date.now() } : undefined);
-    setProblem(parsed ? '' : `${file.name} is not a ModelSwarm report. Choose the .json file that “modelswarm run” saved.`);
+    const opened = ++latest.current;
+    const text = file.size <= 4096 ? await file.text().catch(() => undefined) : '';
+    // A slow read must not replace a report chosen after it.
+    if (opened !== latest.current) return;
+    const parsed = text ? parseRunReport(text) : null;
+    setRun(parsed ? { ...parsed, opened } : undefined);
+    setProblem(
+      parsed
+        ? ''
+        : text === undefined
+          ? `Couldn’t read ${file.name}. Check that it is still there, then open it again.`
+          : `${file.name} is not a ModelSwarm report. Choose the .json file that “modelswarm run” saved.`,
+    );
   }
   // Qwen has its own release thread. Any other file finds its thread by hash.
   const thread = run?.file.sha256 === release.weights.sha256 ? { publisher: release.publisher, releaseCid: release.release_cid } : {};
