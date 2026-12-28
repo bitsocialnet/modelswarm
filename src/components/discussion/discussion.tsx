@@ -601,9 +601,8 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
   // The feed may have read this thread already, with newer replies than the saved copy.
   const recent = selected && read(selected.community)?.threads.find(({ cid }) => cid === selected.postCid);
   const known = selected && { ...selected, replies: recent ? allReplies(recent, selected.replies) : selected.replies };
-  const listedReplies = new Set(live?.replies.map(({ cid }) => cid));
   const { rows, posts } = splitThread(
-    open && live ? { ...live, replies: [...live.replies, ...known!.replies.filter(({ cid }) => !listedReplies.has(cid))] } : live,
+    open && live ? { ...live, replies: allReplies({ replies: live.replies, partial: live.truncated }, known!.replies) } : live,
     known,
     releaseCid,
     reportFile,
