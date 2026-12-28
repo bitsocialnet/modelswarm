@@ -14,7 +14,7 @@ from .manifest import HEX256, MAX_TOTAL_BYTES, validate_relative_path
 from .upstream import PublicHub, UpstreamError, UpstreamFile, UpstreamModel, parse_model_ref
 
 
-_Q4 = re.compile(r"(?:^|[/._-])Q4_K_M(?:-\d{5}-of-\d{5})?\.gguf$", re.I)
+_Q4 = re.compile(r"(?:^|[/._-])Q4_K_M(?:[._-]mtp)?(?:-\d{5}-of-\d{5})?\.gguf$", re.I)
 _MTP = re.compile(r"[/._-]mtp[/._-]", re.I)
 
 
@@ -144,9 +144,12 @@ def _item(file):
     return item
 
 
-def _check_split_run(args, file):
+def _check_split_run(args, file, unpinned):
     if not isinstance(file, SplitFile) or args.command != "run":
         return
+    if args.sha256 is not None and unpinned:
+        raise ValueError(f"--sha256 covers only the first of this model's {len(file.parts)} files. "
+                         f"Add --revision {unpinned} to pin them all")
     if args.runtime != "llama.cpp":
         raise ValueError("split models run with --runtime llama.cpp. Choose a single-file GGUF for Ollama or LM Studio")
     if args.report:
@@ -280,7 +283,8 @@ def pull(args, emit):
     else:
         selected = select_files(model, requested, args.sha256, run=args.command == "run")
     if len(selected) == 1:
-        _check_split_run(args, selected[0])
+        # A branch can change the other parts while the first keeps its hash. A commit fixes all of them.
+        _check_split_run(args, selected[0], None if revision == model.commit else model.commit)
     selected = list(dict.fromkeys(part for file in selected for part in _parts(file)))
     check_windows_paths(snapshot / entry.path for entry in selected)
     if swarm and (len(selected) != 1 or not _standalone(selected[0])):

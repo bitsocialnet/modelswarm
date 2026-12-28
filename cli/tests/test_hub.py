@@ -193,6 +193,21 @@ class HubTests(unittest.TestCase):
         choice = self.command("fit", self.state.repo, "--memory", "gpu:16", "--file", parts[0])["file"]
         self.assertEqual((choice["bytes"], [part["path"] for part in choice["parts"]]), (2 * len(GGUF) + 2, parts))
 
+    def test_a_hash_pins_a_split_model_only_with_its_commit(self):
+        parts = ["demo-Q5_K_M-00001-of-00002.gguf", "demo-Q5_K_M-00002-of-00002.gguf"]
+        for number, path in enumerate(parts):
+            self.state.files[path] = GGUF + b"part" + bytes([number])
+            self.state.lfs_paths.add(path)
+        digest = hashlib.sha256(self.state.files[parts[0]]).hexdigest()
+        with patch("modelswarm.runtime.shutil.which", return_value="llama-cli"), patch("modelswarm.runtime.launch") as launch:
+            for chosen in ([], ["--file", parts[0]], ["--revision", "main"]):
+                refused = self.command("run", self.state.repo, *chosen, "--sha256", digest, expected=1)
+                self.assertIn(f"--revision {self.state.commit}", refused)
+            self.assertFalse(launch.called)
+            self.assertFalse(self.payloads())
+            self.command("run", self.state.repo, "--sha256", digest, "--revision", self.state.commit)
+            self.assertEqual(launch.call_args.args[2]["files"], parts)
+
     def test_fit_skips_split_models_when_the_run_needs_one_file(self):
         self.state.files.pop(Q8)
         parts = ["demo-Q8_0-00001-of-00002.gguf", "demo-Q8_0-00002-of-00002.gguf"]
@@ -211,7 +226,8 @@ class HubTests(unittest.TestCase):
         split = ["big/demo-Q4_K_M-00001-of-00002.gguf", "big/demo-Q4_K_M-00002-of-00002.gguf"]
         mtp, q6 = "demo-MTP-Q4_K_M.gguf", "demo-Q6_K.gguf"
         for names, expected in (([Q4, Q8, mtp], [Q4]), ([Q4, *split], [Q4]), ([Q8, *split], [Q8]), ([Q8, mtp], [Q8]),
-                                ([Q8, q6, *split], split), ([Q8, q6, mtp], [mtp]), (split, split), ([Q8, q6], None)):
+                                ([Q8, q6, *split], split), (["demo-Q4_K_M-mtp.gguf", "demo-Q8_0-mtp.gguf"], ["demo-Q4_K_M-mtp.gguf"]),
+                                ([Q8, q6, mtp], [mtp]), (split, split), ([Q8, q6], None)):
             with self.subTest(names=names):
                 self.state.files = {name: GGUF + name.encode() for name in names}
                 self.state.lfs_paths = set(names)
