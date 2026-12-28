@@ -304,7 +304,7 @@ def fit_text(result):
     if result["context"] != result["requested_context"]:
         change = f" (reduced from {result['requested_context']:,} to fit)"
     # The command must run the same bytes with the settings the estimate assumed.
-    settings = f"--revision {result['revision']} --file {shlex.quote(file['path'])} --context {result['context']}"
+    settings = f"--revision {result['revision']} --file={shlex.quote(file['path'])} --context {result['context']}"
     if memory["kind"] == "cpu":
         settings += " --gpu-layers 0"
     if result["cache_type"] != "f16":

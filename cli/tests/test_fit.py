@@ -302,8 +302,10 @@ class FitTests(unittest.TestCase):
             result = self.command("fit", REPO, "--offline")
         self.assertEqual(result["memory"], capacity)
         text = fit_text({**result, "context": 1024})
-        self.assertIn(f"modelswarm run {REPO} --revision {result['revision']} --file {Q8} --context 1024 --prompt", text)
+        self.assertIn(f"modelswarm run {REPO} --revision {result['revision']} --file={Q8} --context 1024 --prompt", text)
         self.assertIn("reduced from 2,048 to fit", text)
+        dashed = fit_text({**result, "file": {**result["file"], "path": "-demo-Q8_0.gguf"}})
+        self.assertIn(" --file=-demo-Q8_0.gguf --context", dashed)
 
     def test_the_suggested_command_keeps_what_the_estimate_assumed(self):
         text = fit_text(self.command("fit", REPO, "--offline", "--memory", "cpu:16", "--cache-type", "q4_0"))
