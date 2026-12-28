@@ -90,19 +90,16 @@ async function exercise(cold) {
         assert.deepEqual(errors, []);
         return;
       }
-      const check = page.getByRole('button', { name: 'Check Hugging Face' });
-      await check.waitFor();
-      assert.deepEqual(await requests(), []);
-      await check.click();
+      // Searching for an address asks for its listing and nothing else.
       await page.getByRole('button', { name: 'Save file link for offline use' }).click();
       await page.getByRole('button', { name: 'Remove saved link' }).waitFor();
       assert.deepEqual(await requests(), ['listing']);
       assert.equal(await page.getByRole('checkbox', { name: /Check local ModelSwarm/ }).isChecked(), false);
-      console.log('Confirmed one explicit listing request for', file);
+      console.log('Confirmed one listing request for', file);
     } else {
       const library = page.getByRole('region', { name: 'On this Mac' });
       await library.getByText(file, { exact: true }).click();
-      assert.equal(await page.getByRole('button', { name: 'Check Hugging Face' }).count(), 0);
+      assert.equal(await page.getByRole('button', { name: 'Load files from Hugging Face' }).count(), 0);
       assert.ok(page.url().includes(sha256));
     }
     await page.locator('#setup').getByText(file, { exact: true }).first().waitFor();

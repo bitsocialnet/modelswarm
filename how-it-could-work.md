@@ -225,7 +225,7 @@ The web app uses memory you enter. The Mac app and CLI can detect hardware on re
 
 Most models will have no publisher on ModelSwarm for a long time.
 
-**Downloading.** Paste a public repository or file URL into search to select a standalone GGUF. **Check Hugging Face** fetches the listing only. The CLI also accepts `modelswarm pull owner/repo` for supported public data files. It pins a revision, checks large files against the published SHA-256 and checks small Git files against their Git blob SHA-1. It skips private and gated repositories. [Supported types and limits](cli/README.md#download-and-run-a-public-model) also apply to repository downloads.
+**Downloading.** Paste a public repository or file URL into search to select a GGUF. This fetches the listing only. A link opened from elsewhere waits for **Load files from Hugging Face**. The CLI also accepts `modelswarm pull owner/repo` for supported public data files. It pins a revision, checks large files against the published SHA-256 and checks small Git files against their Git blob SHA-1. It skips private and gated repositories. [Supported types and limits](cli/README.md#download-and-run-a-public-model) also apply to repository downloads.
 
 For a large GGUF, the CLI and Mac app can resume up to four HTTPS ranges in parallel. When a pinned file has a matching torrent, the user can opt into peer recovery. Only the selected file is requested. The [dated source checks](catalogue/README.md#check-pinned-download-availability) record what was reachable, and the [recovery trials](docs/run-evaluation.md#transfer-and-recovery) distinguish loopback recovery from public availability. A file on a public website alone carries no Bitsocial publisher signature.
 
