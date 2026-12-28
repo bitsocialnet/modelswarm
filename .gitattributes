@@ -11,3 +11,6 @@
 /.agents/** text=auto eol=lf
 /.claude/** text=auto eol=lf
 /.codex/** text=auto eol=lf
+
+# People check these files against published SHA-256 digests. Git must not change their line endings.
+/public/demo/** -text
