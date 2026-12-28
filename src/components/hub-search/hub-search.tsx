@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatCount } from '../../data/catalogue';
 import { hubPage, searchHub, type HubMatch } from '../../lib/hub';
+import { SectionLink } from '../section-head/section-head';
 import styles from './hub-search.module.css';
 
 // The bundled catalogue is small and dated. This looks up anything else on
@@ -34,7 +35,9 @@ export function HubSearch({ query }: { query: string }) {
   const current = found?.query === query ? found.matches : undefined;
   return (
     <section className={styles.search} aria-labelledby='hub-search'>
-      <h2 id='hub-search'>More on Hugging Face</h2>
+      <h2 id='hub-search'>
+        <SectionLink target='hub-search'>More on Hugging Face</SectionLink>
+      </h2>
       {!current && (
         <>
           <button type='button' className='button' disabled={loading} onClick={() => void search()}>

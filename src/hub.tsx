@@ -7,6 +7,7 @@ import { ReleaseDiscussion } from './components/discussion/discussion';
 import { ArrowLeftIcon } from './components/icons/icons';
 import { SignedPosts } from './components/feed/feed';
 import { LiveStatus } from './components/feed/live-status';
+import { SectionLink } from './components/section-head/section-head';
 import { Signer } from './components/person/person';
 import { personFor } from './lib/people';
 import { Footer } from './sections/footer';
@@ -204,7 +205,9 @@ function FileRuns({ sha256, page }: { sha256: string; page?: string }) {
   const runs = feedItems(hubs).filter((item) => item.kind === 'run' && item.file.sha256 === sha256);
   return (
     <section className={styles.runs} aria-labelledby='run-reports'>
-      <h2 id='run-reports'>Who ran this file</h2>
+      <h2 id='run-reports'>
+        <SectionLink target='run-reports'>Who ran this file</SectionLink>
+      </h2>
       <LiveStatus />
       {runs.length > 0 && <SignedPosts items={runs} label='Runs of this file' />}
       {!runs.length && phase !== 'checking' && <p>No run of this exact file in the hubs you follow yet.</p>}
