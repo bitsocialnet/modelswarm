@@ -79,30 +79,33 @@ const runtimes = {
   lmstudio: { name: 'LM Studio', page: 'https://lmstudio.ai/download' },
 } satisfies Record<RuntimeName, { name: string; page: string }>;
 
-function Install({ runtime }: { runtime: RuntimeName }) {
+function Install({ runtime, newer }: { runtime: RuntimeName; newer: boolean }) {
   const { name, page } = runtimes[runtime];
   return (
-    <details>
-      <summary>First time? Install two things</summary>
-      <p>
-        The command itself, with <a href='https://docs.astral.sh/uv/getting-started/installation/'>uv</a>. The <code>modelswarm</code> package on PyPI is a different
-        project.
-      </p>
-      <code>{cliInstall}</code>
-      <Copy text={cliInstall}>Copy install command</Copy>
-      <p>
-        And <a href={page}>{name}</a>, which runs the model{runtime === 'llama.cpp' && '. On a Mac you can use Homebrew'}.
-      </p>
-      {runtime === 'llama.cpp' && (
-        <>
-          <code>brew install llama.cpp</code>
-          <Copy text='brew install llama.cpp'>Copy Homebrew command</Copy>
-        </>
-      )}
-      <p>
-        <a href={doc('cli/README.md')}>Read the CLI guide</a>
-      </p>
-    </details>
+    <>
+      {newer && <p>This file needs ModelSwarm CLI 0.3.0 or newer. Version 0.2.0 refuses it.</p>}
+      <details>
+        <summary>First time? Install two things</summary>
+        <p>
+          The command itself, with <a href='https://docs.astral.sh/uv/getting-started/installation/'>uv</a>. The <code>modelswarm</code> package on PyPI is a different
+          project.
+        </p>
+        <code>{cliInstall}</code>
+        <Copy text={cliInstall}>Copy install command</Copy>
+        <p>
+          And <a href={page}>{name}</a>, which runs the model{runtime === 'llama.cpp' && '. On a Mac you can use Homebrew'}.
+        </p>
+        {runtime === 'llama.cpp' && (
+          <>
+            <code>brew install llama.cpp</code>
+            <Copy text='brew install llama.cpp'>Copy Homebrew command</Copy>
+          </>
+        )}
+        <p>
+          <a href={doc('cli/README.md')}>Read the CLI guide</a>
+        </p>
+      </details>
+    </>
   );
 }
 
@@ -184,7 +187,7 @@ export function RunSetup({ repo, revision, files, file, page, curated, choose, a
         />
       )}
       {app !== 'llama.cpp' && <p>{runtimes[app].name} manages its own GPU and cache settings.</p>}
-      <Install runtime={app} />
+      <Install runtime={app} newer={!!file.parts || /[._-]mtp[._-]/i.test(file.path)} />
     </>
   );
   return (
