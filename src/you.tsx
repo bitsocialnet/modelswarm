@@ -118,6 +118,9 @@ export default function You() {
   );
 }
 
+// An open discussion keeps the services it connected with. Leaving its page closes it, but another tab stays connected.
+const otherTabs = ' Reload any other open ModelSwarm tab to change it there too.';
+
 // The two kinds of public service the site asks for help. Anyone can run one, so nobody has to use ours.
 function Services() {
   const { network } = useSocialState();
@@ -130,7 +133,7 @@ function Services() {
     const changed = changedServices(chosen);
     updateSocialState({ network: changed });
     recheckHubs();
-    setStatus(changed ? 'Saved on this device.' : 'These are the defaults.');
+    setStatus((changed ? 'Saved on this device.' : 'These are the defaults.') + otherTabs);
   }
 
   return (
@@ -167,7 +170,7 @@ function Services() {
               onClick={() => {
                 updateSocialState({ network: undefined });
                 recheckHubs();
-                setStatus('Back to the defaults.');
+                setStatus('Back to the defaults.' + otherTabs);
               }}
             >
               Use the defaults
