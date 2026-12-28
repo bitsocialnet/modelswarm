@@ -7,6 +7,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from time import monotonic
 
 
 EXPECTED_TEXT = {"planet-v1": "Jupiter", "inventory-v1": "34 copper rings"}
@@ -137,10 +138,12 @@ def measured_turn(executable, path, prompt, settings, samples):
             "--no-display-prompt", "--no-escape", "--color", "off", "-f", str(source),
         ]
         before = _peak()
+        # A retry shares the three-minute limit with the attempt it replaces.
+        deadline = monotonic() + 180
 
         def turn(*extra):
             return subprocess.run([*args, *extra], capture_output=True, stdin=subprocess.DEVNULL, env=env,
-                                  timeout=180, text=True, encoding="utf-8", errors="replace")
+                                  timeout=max(0, deadline - monotonic()), text=True, encoding="utf-8", errors="replace")
 
         try:
             result = turn()

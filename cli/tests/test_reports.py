@@ -47,6 +47,7 @@ class ReportTests(unittest.TestCase):
         if isinstance(self.result, Exception):
             raise self.result
         self.commands = [*getattr(self, "commands", []), command]
+        self.timeouts = [*getattr(self, "timeouts", []), options.get("timeout")]
         if getattr(self, "refuse_template", False) and "--jinja" not in command:
             return subprocess.CompletedProcess(command, -6, "", "std::runtime_error: this custom template is not supported, try using --jinja")
         return self.result
@@ -75,6 +76,12 @@ class ReportTests(unittest.TestCase):
         with redirect_stderr(io.StringIO()):
             self.assertEqual(main(["run", "some/model", "--prompt", "hi"]), 0)
         self.assertEqual(["--jinja" in command for command in self.commands], [False, True])
+
+    def test_a_retry_only_gets_what_is_left_of_the_three_minutes(self):
+        self.refuse_template = True
+        with patch("modelswarm.completion.monotonic", side_effect=[0, 0, 170]):
+            self.execute("--sample", "planet-v1")
+        self.assertEqual(self.timeouts, [180, 10])
 
     def test_sample_miss_is_visible_even_without_opening_a_saved_report(self):
         self.result.stdout = "Bin 083 contains 42 nylon spacers. [end of text]"
