@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { hubQuery } from '../../lib/hub';
 import { catalogueSearch } from '../../data/catalogue';
 import { SearchIcon } from '../icons/icons';
@@ -8,6 +9,7 @@ import styles from './model-search.module.css';
 // Render one per page: each instance claims the "/" shortcut.
 export function ModelSearch({ id }: { id: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
 
   // "/" focuses the search from anywhere except another text field.
   useEffect(() => {
@@ -29,7 +31,9 @@ export function ModelSearch({ id }: { id: string }) {
           event.preventDefault();
           const query = inputRef.current?.value.trim() ?? '';
           const hub = hubQuery(query);
-          window.location.assign(hub ?? (/^https?:\/\//i.test(query) ? '#/hub' : query ? catalogueSearch(query) : '#/models'));
+          // Pasting an address and pressing Enter asks for its file list.
+          if (hub) void navigate(hub.slice(1), { state: { check: true } });
+          else window.location.assign(/^https?:\/\//i.test(query) ? '#/hub' : query ? catalogueSearch(query) : '#/models');
         }}
       >
         <label htmlFor={id} className='visually-hidden'>

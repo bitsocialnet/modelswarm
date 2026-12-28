@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { DesktopRun } from './components/desktop/desktop-run';
 import { FileCheck } from './components/run-setup/file-check';
@@ -23,6 +23,7 @@ import styles from './hub.module.css';
 
 function Browse({ pins, publish }: { pins: ModelPin[]; publish: boolean }) {
   const [error, setError] = useState('');
+  const navigate = useNavigate();
   return (
     <>
       {publish && (
@@ -35,7 +36,7 @@ function Browse({ pins, publish }: { pins: ModelPin[]; publish: boolean }) {
         onSubmit={(event) => {
           event.preventDefault();
           const url = hubQuery(String(new FormData(event.currentTarget).get('model')).trim());
-          if (url) window.location.assign(url + (publish ? '#publish' : ''));
+          if (url) void navigate(url.slice(1) + (publish ? '#publish' : ''), { state: { check: true } });
           else setError('Paste a public Hugging Face model URL or owner/model without credentials. For a subfolder, use an exact file URL.');
         }}
       >
@@ -382,12 +383,19 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
       : (library.resume?.hub?.snapshot ??
         bundledSnapshot(selection) ??
         (saved ? { repo, revision, files: [saved.file], observedAt: saved.observedAt, count: 1 } : undefined));
-  useEffect(
-    () => () => {
+  // A reader who just searched for or typed this repository already asked for
+  // its file list. A link opened from elsewhere waits for the button.
+  const asked = (useLocation().state as { check?: boolean } | null)?.check === true;
+  const start = useEffectEvent(() => {
+    if (asked && !snapshot) void lookup();
+  });
+  useEffect(() => {
+    start();
+    return () => {
       pending.current?.abort();
-    },
-    [],
-  );
+      pending.current = null;
+    };
+  }, []);
   async function lookup() {
     if (pending.current) return;
     const controller = new AbortController();
@@ -399,11 +407,15 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
       const result = await inspectHub(selection, controller.signal);
       setChecked({ snapshot: result, ref: revision });
     } catch (e) {
+      if (pending.current !== controller) return;
       setError(e instanceof Error && e.name === 'Error' ? e.message : 'Couldn’t reach the public listing. Check your connection, then try again.');
     } finally {
       window.clearTimeout(timer);
-      pending.current = null;
-      setLoading(false);
+      // An aborted check belongs to a page that is gone, or to a repeated effect in development.
+      if (pending.current === controller) {
+        pending.current = null;
+        setLoading(false);
+      }
     }
   }
   return (

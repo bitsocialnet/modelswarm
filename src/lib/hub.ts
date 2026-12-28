@@ -151,18 +151,39 @@ export function hubSnapshot(data: Metadata, selection: HubSelection, observedAt:
   return { repo: data.id, revision: data.sha, files: files.sort((a, b) => a.bytes - b.bytes), observedAt, count: data.siblings.length };
 }
 
+const publicRequest = { credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', cache: 'no-store' } as const;
+
+// Hugging Face limits anonymous requests per address and says when the window ends,
+// e.g. RateLimit: "api";r=0;t=212
+export function rateLimited(response: Response) {
+  if (response.status !== 429) return;
+  const seconds = Number(/;\s*t=(\d{1,5})(?:;|$)/.exec(response.headers.get('ratelimit') ?? '')?.[1] ?? 300);
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return `Hugging Face is limiting requests from your network. Try again in ${minutes === 1 ? 'a minute' : minutes + ' minutes'}.`;
+}
+
+export type HubMatch = { repo: string; downloads: number; likes: number };
+
+// Runs only when a reader asks, because it sends their words to huggingface.co.
+export async function searchHub(query: string, signal: AbortSignal): Promise<HubMatch[]> {
+  const params = new URLSearchParams({ filter: 'gguf', search: query.trim().slice(0, 128), sort: 'downloads', direction: '-1', limit: '10' });
+  const response = await fetch('https://huggingface.co/api/models?' + params.toString(), { ...publicRequest, signal });
+  if (!response.ok) throw new Error(rateLimited(response) ?? 'Hugging Face search is unavailable right now. Try again, or paste a model address.');
+  const rows: unknown = await response.json();
+  if (!Array.isArray(rows)) throw new Error('Hugging Face returned an unexpected answer. Paste a model address instead.');
+  const count = (value: unknown) => (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0);
+  return rows
+    .slice(0, 10)
+    .flatMap((row) =>
+      typeof row?.id === 'string' && row.id.includes('/') && validRepo(row.id) ? [{ repo: row.id, downloads: count(row.downloads), likes: count(row.likes) }] : [],
+    );
+}
+
 export async function inspectHub(selection: HubSelection, signal: AbortSignal) {
   const { repo, revision } = selection;
   if (!readHubSelection(new URLSearchParams({ repo, revision }))) throw new Error('Invalid model address.');
-  const options = {
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    redirect: 'error',
-    signal,
-    cache: 'no-store',
-  } as const;
-  const response = await fetch('https://huggingface.co/api/models/' + repo + '/revision/' + encodeURIComponent(revision) + '?blobs=true', options);
-  if (!response.ok || !response.body) throw new Error('No public model found. Check the repository, access requirements and revision.');
+  const response = await fetch('https://huggingface.co/api/models/' + repo + '/revision/' + encodeURIComponent(revision) + '?blobs=true', { ...publicRequest, signal });
+  if (!response.ok || !response.body) throw new Error(rateLimited(response) ?? 'No public model found. Check the repository, access requirements and revision.');
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let size = 0,
