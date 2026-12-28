@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changedServices, defaultHub, defaultNetwork, encodeBackup, maxHubs, readBackup, readNetwork, readSocialState, toggled, withUpvote } from '../../src/lib/social-state.ts';
+import {
+  changedServices,
+  defaultHub,
+  defaultNetwork,
+  encodeBackup,
+  maxHubs,
+  readBackup,
+  readNetwork,
+  readSocialState,
+  toggled,
+  withUpvote,
+} from '../../src/lib/social-state.ts';
 
 const key = '12D3KooWPScxBcVT3CadVmLrbCKnWg3Ciputo9MYWAz2dU9BEvmJ';
 const privateKey = 'A'.repeat(43);
@@ -44,7 +55,10 @@ test('a backup carries the key and follows to another browser, and nothing else 
 
 test('a reader can replace the routers and gateway, and only with addresses a page can call', () => {
   const network = { routers: ['https://router.example', 'https://router.example/v1'], gateway: 'https://gateway.example' };
-  assert.deepEqual(readNetwork({ routers: ['https://router.example/', ' https://router.example/v1 ', 'https://router.example'], gateway: 'https://gateway.example/' }), network);
+  assert.deepEqual(
+    readNetwork({ routers: ['https://router.example/', ' https://router.example/v1 ', 'https://router.example'], gateway: 'https://gateway.example/' }),
+    network,
+  );
   assert.deepEqual(readSocialState(JSON.stringify({ network })).network, network);
   assert.equal(readSocialState('{}').network, undefined);
   // Untouched services keep the default rule: most routers are asked only for a hub the reader added.
@@ -52,7 +66,15 @@ test('a reader can replace the routers and gateway, and only with addresses a pa
   assert.deepEqual(changedServices({ ...defaultNetwork, gateway: network.gateway }), { gateway: network.gateway });
   assert.deepEqual(readSocialState(JSON.stringify({ network: { gateway: network.gateway } })).network, { gateway: network.gateway });
   assert.equal(readSocialState(JSON.stringify({ network: { gateway: 'http://gateway.example' } })).network, undefined);
-  for (const router of ['http://router.example', 'https://user:pass@router.example', 'https://router.example?key=1', 'router.example', 'javascript:alert(1)'])
+  for (const router of [
+    'http://router.example',
+    'https://user:pass@router.example',
+    'https://router.example?key=1',
+    'https://router.example/?',
+    'https://router.example/#',
+    'router.example',
+    'javascript:alert(1)',
+  ])
     assert.equal(readNetwork({ ...network, routers: [router] }), undefined);
   assert.equal(readNetwork({ ...network, routers: [] }), undefined);
   // The saved address is the encoded one, so that is the one a reload has to accept.
