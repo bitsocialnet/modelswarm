@@ -161,6 +161,13 @@
   color: var(--dim);
 }
 
+.opened {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  margin-top: 1.5rem;
+}
+
 .section > ul {
   justify-self: stretch;
 }

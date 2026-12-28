@@ -124,6 +124,9 @@
   border: 1px solid var(--rule);
   user-select: all;
 }
+.setup .terminal > code > span {
+  white-space: nowrap;
+}
 .terminal {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

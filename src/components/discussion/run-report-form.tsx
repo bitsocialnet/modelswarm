@@ -150,7 +150,7 @@ export function RunReportForm({
           <div className={styles.replyForm}>
             <p>Enter only measurements you took. Leave unknown values blank.</p>
             {draft.profile && (
-              <div>
+              <div className={styles.settings}>
                 <p>{describeProfile(draft.profile)}</p>
                 <button type='button' className='button button-small' disabled={busy} onClick={() => onChange({ ...draft, profile: undefined })}>
                   Remove run settings

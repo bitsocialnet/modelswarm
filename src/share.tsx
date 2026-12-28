@@ -75,7 +75,11 @@ export default function Share() {
           />
           {problem && <p role='alert'>{problem}</p>}
         </section>
-        {run && <ReleaseDiscussion key={run.opened} {...thread} page='#/share' reportPage={null} reportFile={run.file} draft={run.report} />}
+        {run && (
+          <div className={styles.opened}>
+            <ReleaseDiscussion key={run.opened} {...thread} page='#/share' reportPage={null} reportFile={run.file} draft={run.report} />
+          </div>
+        )}
         {saved.length > 0 && (
           <section className={styles.section} aria-labelledby='saved-runs'>
             <h2 id='saved-runs'>Saved on this device</h2>

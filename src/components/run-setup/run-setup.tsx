@@ -64,7 +64,10 @@ function TerminalCommand({ command, peers, reports }: { command: string; peers: 
           <span>Use BitTorrent in this command. Peers can see your IP address and receive pieces during download.</span>
         </label>
       )}
-      <code>{text}</code>
+      <code>
+        {/* A line may end between options, never inside the two hyphens that start one. */}
+        {text.split(/(--[a-z0-9-]+)/).map((part, index) => (index % 2 ? <span key={index}>{part}</span> : part))}
+      </code>
       <Copy text={text}>Copy run command</Copy>
     </>
   );
@@ -112,10 +115,12 @@ type Props = {
   page: string;
   curated?: boolean;
   choose?: (file: HubFile, settings: RunSettings, sample?: Workload) => void;
+  /** Buttons to show beside “Copy setup link”. */
+  actions?: ReactNode;
   children: (settings: RunSettings, onSample: (sample?: Workload) => void) => ReactNode;
 };
 
-export function RunSetup({ repo, revision, files, file, page, curated, choose, children }: Props) {
+export function RunSetup({ repo, revision, files, file, page, curated, choose, actions, children }: Props) {
   const [params] = useSearchParams();
   const incoming = settingsFromLink(params);
   const [override, setOverride] = useState<{ key: string; settings: RunSettings }>();
@@ -340,6 +345,7 @@ export function RunSetup({ repo, revision, files, file, page, curated, choose, c
           )}
           <div className={styles.tools}>
             <Copy text={share}>Copy setup link</Copy>
+            {actions}
             {isDesktop() && (
               <details>
                 <summary>Run in another app</summary>

@@ -283,6 +283,23 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
           files={files}
           file={file}
           page={sharePage}
+          actions={
+            !bundle &&
+            !file.parts &&
+            library.save && (
+              <button
+                type='button'
+                className='button button-small'
+                onClick={() =>
+                  library.save?.(
+                    kept ? library.pins.filter((pin) => pinPage(pin) !== page) : [{ repo, revision, file, observedAt: snapshot.observedAt }, ...library.pins],
+                  )
+                }
+              >
+                {kept ? 'Remove saved link' : 'Save file link for offline use'}
+              </button>
+            )
+          }
           choose={(next, config, sample) =>
             void navigate(
               settingsPage(hubPage({ repo, revision, path: next.path, file: next.sha256, release: bundle?.cid, thread: selection.thread }), config, sample).slice(1) +
@@ -329,17 +346,6 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
             )
           }
         </RunSetup>
-        {!bundle && !file.parts && library.save && (
-          <button
-            type='button'
-            className='button button-small'
-            onClick={() =>
-              library.save?.(kept ? library.pins.filter((pin) => pinPage(pin) !== page) : [{ repo, revision, file, observedAt: snapshot.observedAt }, ...library.pins])
-            }
-          >
-            {kept ? 'Remove saved link' : 'Save file link for offline use'}
-          </button>
-        )}
         {isDesktop() && !file.parts && !bundle && !known && !kept && <p>Save this link to reopen the download from “On this Mac” after you quit.</p>}
         {!isDesktop() && !file.parts && (
           <FileCheck
