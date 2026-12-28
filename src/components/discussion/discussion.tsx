@@ -1,5 +1,5 @@
 import type { SharedThread } from '../../lib/hub';
-import { initialThread, prepareReply, type ReportReference } from '../../lib/discussion-links';
+import { initialThread, prepareReply, reportBadge, type ReportReference } from '../../lib/discussion-links';
 import { Copy } from '../run-setup/run-setup';
 import { SectionLink } from '../section-head/section-head';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -50,7 +50,6 @@ function ReportLink({ page }: { page: string }) {
   const { protocol, origin, pathname } = window.location;
   const site = protocol === 'https:' || protocol === 'http:' ? origin + pathname : 'https://modelswarm.org/';
   const url = `${site}${page}#run-reports`;
-  const badge = `[![ModelSwarm hardware results](https://modelswarm.org/hardware-results.svg)](https://modelswarm.org/${page}#run-reports)`;
 
   async function copy() {
     try {
@@ -66,7 +65,7 @@ function ReportLink({ page }: { page: string }) {
       <button className='button button-small' type='button' onClick={() => void copy()}>
         Copy report link
       </button>
-      <Copy text={badge}>Copy Markdown badge</Copy>
+      <Copy text={reportBadge(page)}>Copy Markdown badge</Copy>
       <span role='status'>{status === 'copied' ? 'Link copied.' : status === 'manual' ? 'Select and copy the link.' : ''}</span>
       {status === 'manual' && <input aria-label='Link to run reports' readOnly value={url} onFocus={(event) => event.target.select()} />}
     </div>

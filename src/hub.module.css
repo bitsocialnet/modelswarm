@@ -17,6 +17,14 @@
   gap: 2.5rem;
   margin-top: 2rem;
 }
+.main > .runs,
+.lookup > .runs {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  width: 100%;
+  margin-top: 2rem;
+}
 .lookup,
 .signed,
 .details {

@@ -6,6 +6,7 @@ import { Copy, RunSetup } from './components/run-setup/run-setup';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { ArrowLeftIcon } from './components/icons/icons';
 import { SignedPosts } from './components/feed/feed';
+import { LiveStatus } from './components/feed/live-status';
 import { Signer } from './components/person/person';
 import { personFor } from './lib/people';
 import { Footer } from './sections/footer';
@@ -14,7 +15,7 @@ import { formatBytes, openThread } from './data/catalogue';
 import { doc } from './data/content';
 import { isDesktop, useDesktopSnapshot, useDesktopActivity } from './lib/desktop';
 import { isSharedGatewayPath } from './lib/discussion-origin';
-import { threadLink } from './lib/discussion-links';
+import { reportBadge, threadLink } from './lib/discussion-links';
 import { feedItems } from './lib/hub-feed';
 import { useHubs } from './lib/hub-reader';
 import { hubFile, hubPage, hubQuery, inspectHub, readHubSelection, signCommand, publisherKey, type HubFile, type HubSelection, type HubSnapshot } from './lib/hub';
@@ -198,17 +199,24 @@ function SignRelease({ repo, revision, file, expanded }: { repo: string; revisio
 }
 
 // Anyone can report a run of a public file by its hash, whether or not this copy of the catalogue lists it.
-function FileRuns({ sha256 }: { sha256: string }) {
-  const { hubs } = useHubs();
+function FileRuns({ sha256, page }: { sha256: string; page?: string }) {
+  const { hubs, phase } = useHubs();
   const runs = feedItems(hubs).filter((item) => item.kind === 'run' && item.file.sha256 === sha256);
   return (
-    <section className={styles.reports} aria-labelledby='run-reports'>
+    <section className={styles.runs} aria-labelledby='run-reports'>
       <h2 id='run-reports'>Who ran this file</h2>
+      <LiveStatus />
       {runs.length > 0 && <SignedPosts items={runs} label='Runs of this file' />}
-      <p>
-        {!runs.length && 'Nobody in your hubs has posted a run of this exact file yet. '}
-        Run it with the terminal command above, then <a href='#/share'>open the report it saves</a> to {openThread ? 'share' : 'keep'} what you measured.
-      </p>
+      {!runs.length && phase !== 'checking' && <p>No run of this exact file in the hubs you follow yet.</p>}
+      {page && (
+        <>
+          <p>
+            Ran it with the terminal command above? <a href='#/share'>Open the report it saved</a> to {openThread ? 'share' : 'keep'} what you measured.
+          </p>
+          <p>Is this your model? Put a badge on its model card. It opens this page, where people can see the runs of this exact file.</p>
+          <Copy text={reportBadge(page)}>Copy badge for a model card</Copy>
+        </>
+      )}
     </section>
   );
 }
@@ -363,7 +371,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
         {file.parts && <p>Signed releases and public run reports cover single-file models for now, because each one names a single file hash.</p>}
         {!bundle && !file.parts && repo.includes('/') && <SignRelease key={'publish/' + page} repo={repo} revision={revision} file={file} expanded={publish} />}
       </div>
-      {!root && !file.parts && <FileRuns sha256={file.sha256} />}
+      {!root && !file.parts && <FileRuns sha256={file.sha256} page={hubPage({ repo, revision, file: file.sha256, path: file.path })} />}
       {root && (
         <div className={styles.reports}>
           {bundle ? (
@@ -447,9 +455,10 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
           {selection.file && <code>SHA-256 · {selection.file}</code>}
           {error && <p role='alert'>{error}</p>}
           <button type='button' disabled={loading} className='button button-primary' onClick={() => void lookup()}>
-            {loading ? 'Checking…' : 'Check Hugging Face'}
+            {loading ? 'Checking…' : 'Load files from Hugging Face'}
           </button>
-          <p>Fetch the public file list from huggingface.co. No weights are downloaded yet.</p>
+          <p>Shows the sizes, what fits your machine and the command to run it. No weights are downloaded yet.</p>
+          {selection.file && <FileRuns sha256={selection.file} />}
           {offline && available && (
             <a href={publish ? offline + '#publish' : shared ? settingsPage(offline, shared, sampleFromLink(params)) + '#setup' : offline}>
               Browse {available.count} bundled files offline at revision {available.revision.slice(0, 10)}

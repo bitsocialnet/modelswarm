@@ -38,3 +38,6 @@ export function prepareReply(text: string, question?: ReportReference, liveRepor
         : '';
   return { citation, confirmed, error, content: error ? '' : content };
 }
+
+/** Markdown for a model card. It opens the page of one exact file at its reports. */
+export const reportBadge = (page: string) => `[![ModelSwarm hardware results](https://modelswarm.org/hardware-results.svg)](https://modelswarm.org/${page}#run-reports)`;
