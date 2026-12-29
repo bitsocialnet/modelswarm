@@ -10,7 +10,7 @@ The public `.torrent` is the decoded metadata for the GGUF file in [the signed m
 
 ## Pull from the public seeder
 
-Install the [CLI](../README.md#install-locally) and [Node bridge](../RELEASES.md#install-the-optional-bridge). For an existing compatible PKC reader, connect its Kubo to the demo's public swarm address below and use the command from the release page. To start your own temporary reader, install [Kubo](https://docs.ipfs.tech/install/command-line/), then run from the checkout root:
+Install the [CLI](../README.md#install-locally) and [Node bridge](../RELEASES.md#install-the-optional-bridge). The demo announces its content on the Bitsocial routers, which Kubo doesn't ask by default. If you already run a compatible PKC reader, add the `Routing.DelegatedRouters` line below to its Kubo, restart it and use the command from the release page. A `bitsocial-cli` node already asks these routers. To start your own temporary reader, install [Kubo](https://docs.ipfs.tech/install/command-line/), then run from the checkout root:
 
 ```sh
 reader="$(mktemp -d)"
@@ -21,11 +21,11 @@ ipfs config Addresses.Gateway /ip4/127.0.0.1/tcp/18081
 ipfs config Addresses.Swarm --json '["/ip4/127.0.0.1/tcp/0"]'
 ipfs config Pubsub.Enabled --json true
 ipfs config Ipns.UsePubsub --json true
+ipfs config Routing.DelegatedRouters --json '["auto","https://routing.lol","https://bsotracker.online","https://routerofbitsocial.xyz","https://peers.pleb.bot"]'
 ipfs daemon > "$reader/kubo.log" 2>&1 &
 kubo_pid=$!
 
-# Wait for `ipfs swarm peers` to succeed before connecting.
-ipfs swarm connect /ip4/159.195.210.230/tcp/4401/p2p/12D3KooWFWfDcwh5EcGNDoNVk2Q3PYD8MszboqjNPtgptt8D44Ag
+# Wait for `ipfs swarm peers` to succeed before starting the reader.
 PKC_DATA_PATH="$reader/pkc" KUBO_API=http://127.0.0.1:15001/api/v0 \
   node cli/demo/node.mjs > "$reader/pkc.log" 2>&1 &
 pkc_pid=$!
@@ -47,4 +47,4 @@ Kubo may use up to 1600 MiB and accept 1024 inbound connections. To change that,
 3. Pin the manifest with `docker compose -f cli/demo/compose.yaml exec -T kubo ipfs add -Q /demo/signed-manifest.json`. In the publisher container, set `MODELSWARM_RPC="ws://127.0.0.1:18666/$(cat /data/rpc-key)"` and follow the [signed publishing instructions](../RELEASES.md#create-and-publish) with an `ipfs://` manifest URL. Pin the emitted release CID in Kubo as well. Keep the owner key and PKC data in the publisher volume. When restoring this demo, reuse the existing publisher and Kubo volumes to retain the signing identity, announcement CIDs and swarm address.
 4. Check for `"seeding": true` in the seeder logs. After a restart, test a CID-pinned pull before checking profile version discovery. The [publisher guide](../RELEASES.md#keep-a-profile-hosted) covers recovery after an abrupt restart.
 
-The CLI example uses explicit IPFS and BitTorrent peers. The qBittorrent flow uses DHT to discover the seeder. Inbound connections to a reader behind NAT and production capacity remain unverified.
+The CLI example finds the announcement through the Bitsocial routers and uses an explicit BitTorrent peer. The qBittorrent flow uses DHT to discover the seeder. Inbound connections to a reader behind NAT and production capacity remain unverified.
