@@ -234,9 +234,15 @@ test('the ModelSwarm hub is looked up on the public IPFS router and on the Bitso
     mockPkc(() => hubWith({})),
     [defaultHub],
   );
-  const routers = lastPkcOptions?.httpRoutersOptions;
-  assert.ok(Array.isArray(routers));
-  for (const router of ['https://delegated-ipfs.dev', 'https://routerofbitsocial.xyz']) assert.ok(routers.includes(router), router);
+  assert.deepEqual(lastPkcOptions?.httpRoutersOptions, [
+    'https://delegated-ipfs.dev',
+    'https://peers.pleb.bot',
+    'https://routing.lol',
+    'https://peers.forumindex.com',
+    'https://peers.plebpubsub.xyz',
+    'https://routerofbitsocial.xyz',
+    'https://bsotracker.online',
+  ]);
 });
 
 function voting(outcome: { challengeSuccess: boolean }) {
