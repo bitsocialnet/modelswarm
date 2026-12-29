@@ -257,6 +257,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@bitsocial/account-client@npm:0.1.0":
+  version: 0.1.0
+  resolution: "@bitsocial/account-client@npm:0.1.0"
+  dependencies:
+    hash-wasm: "npm:4.13.0"
+  checksum: 10c0/482013df4239af18e8ee0890d390cb5d7dbee85f4b1d9e702e9c36ebf7b68cff6a0a9e58dc18f23dd44deb094344e643f181ffdddfd3b372b83a05235b406b30
+  languageName: node
+  linkType: hard
+
 "@chainsafe/as-chacha20poly1305@npm:^0.1.0":
   version: 0.1.0
   resolution: "@chainsafe/as-chacha20poly1305@npm:0.1.0"
@@ -6855,6 +6864,7 @@ __metadata:
   resolution: "modelswarm@workspace:."
   dependencies:
     "@adraffy/ens-normalize": "npm:1.11.1"
+    "@bitsocial/account-client": "npm:0.1.0"
     "@fontsource-variable/geist": "npm:5.3.1"
     "@fontsource-variable/oxanium": "npm:5.3.0"
     "@fontsource-variable/red-hat-mono": "npm:5.3.0"
@@ -6880,7 +6890,6 @@ __metadata:
     element-source: "npm:0.0.5"
     events: "npm:3.3.0"
     fflate: "npm:0.8.2"
-    hash-wasm: "npm:4.13.0"
     js-yaml: "npm:5.5.0"
     knip: "npm:6.42.1"
     modern-web-guidance: "npm:1.0.0"
