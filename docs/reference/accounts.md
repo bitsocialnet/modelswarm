@@ -1,12 +1,12 @@
 # Accounts and hosted profiles
 
-modelswarm.org has no accounts yet. The code is in this repository and switched off: a build has accounts only when it names an account service. Without one, no account code ships and a first post creates a key in the browser.
+Accounts use Forge RPC (`rpc.bitsocialforge.com`), the default that every Bitsocial app shares through [`@bitsocial/account-client`](https://github.com/bitsocialnet/account-client). One email and password open the same key in all of them. Forge has not opened to the public yet, so until it does the dialog says that the service did not answer and offers to continue without email.
 
 An account is an email and password for a Bitsocial key, as specified in [BSIP-26](https://bsips.bitsocial.net/bsip-26). The browser derives everything from the password. The service stores the email and the encrypted key, and receives neither the password nor the open key. Nobody can reset a forgotten password, so sign-up offers a copy of the key. The profile is a [BSIP-14](https://bsips.bitsocial.net/bsip-14) community at the person's own key.
 
-## Build with accounts
+## Choose the service
 
-Set the service's host when you build or start the site:
+To use another service, name its host when you build or start the site. With `off`, no account code ships and a first post creates a key in the browser:
 
 ```bash
 VITE_ACCOUNT_SERVICE=accounts.example corepack yarn build
@@ -16,7 +16,7 @@ The site reads `https://accounts.example/.well-known/bitsocial-account` to find 
 
 The site's security policy allows any `https:` address in `connect-src`, because a person can choose another service and its address is not known in advance. It also allows `https://challenges.cloudflare.com` for Turnstile, which loads during sign-up when the service asks for it.
 
-A host that sends its own policy header, as [vercel.json](../../vercel.json) does, needs the same rule. Browsers apply both policies. To allow only the bundled services, name their hosts instead of `https:`. The desktop app has its own policy in `desktop/main.ts` and no accounts.
+A host that sends its own policy header, as [vercel.json](../../vercel.json) does, needs the same rule. Browsers apply both policies. To allow only the bundled services, name their hosts instead of `https:`. The desktop app has its own policy in `desktop/main.ts`, which does not load Turnstile. When the service asks for that check, sign up on the site and log in to the app.
 
 ## What asks for an account
 
@@ -24,6 +24,7 @@ Publishing a post, reply, run report or vote does. The draft stays in place and 
 
 Someone can also post without an account:
 
+- with **Continue without email** in the sign-up dialog, which uses the key in this browser or makes one. It does not sync.
 - with their own key, imported in the sign-up dialog, in the discussion or from a backup under **You**
 - through their own node, set in a model's discussion settings
 

@@ -3,10 +3,10 @@ import { test, type TestContext } from 'node:test';
 import { addressForKey } from '../../src/lib/discussion-client-protocol.ts';
 import { browserModule, browserStorage } from './discussion-client-fixture.ts';
 
-const { accountProblem, bringKey, deleteEarlier, logIn, logOut, markOwnKey, signUp, verifySignUp } = await browserModule('account-session.ts');
+const { accountProblem, bringKey, deleteEarlier, logIn, logOut, markOwnKey, postWithoutAccount, signUp, verifySignUp } = await browserModule('account-session.ts');
 const { accountStart, mayPostAs, readAccountState, withCopied } = await browserModule('account-state.ts');
 const { accountState, updateAccountState } = await browserModule('account-store.ts');
-const { deriveAccountSecrets, encryptAccountKey } = await browserModule('bsip26.ts');
+const { deriveAccountSecrets, encryptAccountKey } = await import('@bitsocial/account-client');
 const { identityStorageKey, savedKey } = await browserModule('identity.ts');
 
 const host = 'accounts.example';
@@ -173,6 +173,17 @@ test('someone who brings a key posts without an account, and the key it replaces
   assert.deepEqual([savedKey(), accountState().earlier, mayPostAs(accountState(), address)], [elsewhere, [here], true]);
 });
 
+test('someone can post without an account, with the key already here or a new one', (t) => {
+  const { storage } = browserStorage(t);
+  postWithoutAccount();
+  const made = savedKey();
+  assert.match(made!, /^[A-Za-z0-9+/]{43}$/);
+  assert.equal(mayPostAs(accountState(), addressForKey(made!)), true);
+  storage.setItem(identityStorageKey, here);
+  postWithoutAccount();
+  assert.deepEqual([savedKey(), mayPostAs(accountState(), addressForKey(here))], [here, true]);
+});
+
 test('logging out ends the session at the service and removes the key only when asked', async (t) => {
   const { storage } = browserStorage(t);
   storage.setItem(identityStorageKey, here);
@@ -201,6 +212,7 @@ test('accounts are off on a gateway path, where other sites share the storage', 
   await assert.rejects(signUp(form), is('shared_page'));
   assert.throws(() => updateAccountState({ ownKey: addressForKey(here) }));
   assert.throws(() => bringKey(here), is('shared_page'));
+  assert.throws(() => postWithoutAccount(), is('shared_page'));
 });
 
 test('stored account data from anywhere else is ignored field by field', () => {

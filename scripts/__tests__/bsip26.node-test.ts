@@ -17,7 +17,7 @@ const {
   normalizeBareKey,
   normalizeEmail,
   normalizePassword,
-} = await browserModule('bsip26.ts');
+} = await import('@bitsocial/account-client');
 const { signWithKey } = await browserModule('account-session.ts');
 
 const token = 'example-valid-token-0001';

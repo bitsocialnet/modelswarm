@@ -4,14 +4,16 @@ import { createRequire } from 'node:module';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+import { DEFAULT_ACCOUNT_SERVICE } from '@bitsocial/account-client';
 import vercel from './vercel.json' with { type: 'json' };
 
 const csp = vercel.headers.flatMap((rule) => rule.headers).find((header) => header.key === 'Content-Security-Policy')?.value;
 if (!csp) throw new Error('Missing production content security policy');
-// The host of a Bitsocial account service (BSIP-26), such as accounts.example. Without one the site has no accounts, and
-// the code for them is left out. Test this constant directly at each branch: the bundler does not fold it across modules.
-// An offline build cannot post, so it has no accounts either.
-const accountService = process.env.VITE_DISCUSSION_OFFLINE === '1' ? '' : (process.env.VITE_ACCOUNT_SERVICE?.trim() ?? '');
+// The host of a Bitsocial account service (BSIP-26): Forge RPC, unless VITE_ACCOUNT_SERVICE names another one, such as
+// accounts.example. With "off" the site has no accounts, and the code for them is left out. Test this constant directly at
+// each branch: the bundler does not fold it across modules. An offline build cannot post, so it has no accounts either.
+const namedService = process.env.VITE_ACCOUNT_SERVICE?.trim() || new URL(DEFAULT_ACCOUNT_SERVICE).host;
+const accountService = process.env.VITE_DISCUSSION_OFFLINE === '1' || namedService === 'off' ? '' : namedService;
 const localService = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(accountService) ? ` http://${accountService}` : '';
 // Readers can choose their own routers, gateway and account service, so the policy allows any HTTPS host. It already
 // allows Turnstile, the check some account services ask for.

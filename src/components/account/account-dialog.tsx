@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { accountProblem, bringKey, logIn, signUp, verifySignUp, type Login } from '../../lib/account-session';
+import { Fragment, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { accountProblem, bringKey, logIn, postWithoutAccount, signUp, verifySignUp, type Login } from '../../lib/account-session';
 import { accountState, updateAccountState } from '../../lib/account-store';
 import type { AccountDialogProps } from '../../lib/accounts';
 import { addressForKey } from '../../lib/discussion-client-protocol';
@@ -71,7 +71,7 @@ export function AccountDialog({ start, waiting, onReady, onClose }: AccountDialo
     setView(next);
   }
 
-  async function run(event: FormEvent, work: () => Promise<void>) {
+  async function run(event: SyntheticEvent, work: () => Promise<void>) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
@@ -223,7 +223,21 @@ export function AccountDialog({ start, waiting, onReady, onClose }: AccountDialo
           <button type='button' disabled={busy} onClick={() => go('key')}>
             Use my own key
           </button>
+          <button
+            type='button'
+            disabled={busy}
+            onClick={(event) =>
+              void run(event, async () => {
+                postWithoutAccount();
+                await ready();
+                close();
+              })
+            }
+          >
+            Continue without email
+          </button>
         </p>
+        <p className={styles.note}>Without email, your key stays in this browser and does not sync to your other devices or apps.</p>
       </>
     ),
     login: () => (

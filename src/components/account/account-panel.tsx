@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { accountSettingsUrl } from '../../lib/bsip26';
+import { accountSettingsUrl } from '@bitsocial/account-client';
 import { deleteEarlier, logOut } from '../../lib/account-session';
 import { accountStart } from '../../lib/account-state';
 import { useAccountState } from '../../lib/account-store';
