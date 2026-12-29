@@ -1,4 +1,4 @@
-import type { AccountService } from './bsip26.ts';
+import type { AccountService } from '@bitsocial/account-client';
 import { isKey } from './social-state.ts';
 
 // What this browser knows about accounts. The signing key itself stays where it always was, in identity.ts, and

@@ -7,8 +7,8 @@ import {
   normalizeBareKey,
   normalizeEmail,
   normalizePassword,
-} from './bsip26.ts';
-import type { ForgeAccountErrorCode } from './bsip26.ts';
+  type ForgeAccountErrorCode,
+} from '@bitsocial/account-client';
 import type { Pending, Session } from './account-state.ts';
 import { accountState, updateAccountState } from './account-store.ts';
 import { addressForKey } from './discussion-client-protocol.ts';
@@ -38,6 +38,7 @@ export const accountProblem = (error: unknown): AccountProblem => (error instanc
 
 // The form this app stores keys in: base64 without padding.
 const bare = (key: string) => normalizeBareKey(key).replace(/=+$/, '');
+const newKey = () => bare(base64(crypto.getRandomValues(new Uint8Array(32))));
 
 function saveKey(key: string) {
   try {
@@ -88,7 +89,7 @@ export async function signUp({ email: input, password, host, solve, signal }: Si
   const turnstileToken = antispam && (await solve(antispam.sitekey));
   signal?.throwIfAborted();
   if (savedKey() !== before) throw problem('key_changed');
-  const key = before ?? bare(base64(crypto.getRandomValues(new Uint8Array(32))));
+  const key = before ?? newKey();
   // Saved before the request, so an answer that never arrives cannot leave an account bound to a lost key.
   if (!before) saveKey(key);
   const address = addressForKey(key);
@@ -186,6 +187,14 @@ export function bringKey(input: string): string {
   if (current !== key) saveKey(key);
   markOwnKey(address);
   return address;
+}
+
+/** Lets someone post without an account, with the key already in this browser or a new one. */
+export function postWithoutAccount(): void {
+  checkPage();
+  const key = savedKey() ?? newKey();
+  saveKey(key);
+  markOwnKey(addressForKey(key));
 }
 
 /** Ends the session here and at the service. The key stays unless its owner asks to remove it. */
