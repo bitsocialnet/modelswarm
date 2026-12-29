@@ -2,9 +2,6 @@ import { bounded, checkSigningOrigin, closing, firstUpdate, gatewayNetwork, noEr
 import { addressForKey, DiscussionError, validateCid, validateIdentity, verifyDiscussionReply, verifyHubPost, type HubPost } from './discussion-client-protocol.ts';
 import { identityStorageKey, savedKey } from './identity.ts';
 import { accepts, type HubSnapshot, type HubThread } from './hub-feed.ts';
-import { bitsocialRouters, defaultHub } from './social-state.ts';
-
-const networkFor = (addresses: readonly string[]) => peerNetwork(addresses.some((address) => address !== defaultHub) ? bitsocialRouters : []);
 
 const maxThreads = 60;
 const maxReplies = 200;
@@ -30,7 +27,7 @@ const listed = (page: Page | undefined) => (page?.comments ?? []).filter((post) 
 
 // Reads several hubs over one connection and hands over each as it arrives. A hub that cannot be read is skipped.
 export async function readHubs(addresses: readonly string[], via: 'peers' | 'gateway', signal: AbortSignal, onHub: (hub: HubSnapshot) => void): Promise<void> {
-  const pkc = await startPkc(via === 'peers' ? networkFor(addresses) : gatewayNetwork(), signal);
+  const pkc = await startPkc(via === 'peers' ? peerNetwork() : gatewayNetwork(), signal);
   try {
     await Promise.all(addresses.map((address) => readHub(pkc, address, signal).then(onHub, noError)));
   } finally {
@@ -139,7 +136,7 @@ export async function sendVote(hub: string, cid: string, vote: 0 | 1, signal: Ab
   checkSigningOrigin();
   validateIdentity(hub);
   validateCid(cid);
-  const pkc = await startPkc(networkFor([hub]), signal);
+  const pkc = await startPkc(peerNetwork(), signal);
   let sent = false;
   try {
     const stored = savedKey();

@@ -3,7 +3,7 @@ import { Buffer } from 'buffer';
 import { CID } from 'multiformats/cid';
 import { isSharedGatewayPath } from './discussion-origin';
 import { identityStorageKey } from './identity';
-import { defaultNetwork, ownRouter } from './social-state';
+import { defaultNetwork } from './social-state';
 import { socialState } from './social-store';
 import { readDiscussionReplies, type DiscussionSnapshot } from './discussion-snapshot';
 import {
@@ -141,14 +141,14 @@ function denyDialMultiaddr(address: { toString(): string }) {
 }
 
 type Network = Parameters<typeof PKC>[0];
-// The reader's own list under You replaces every default router, for every hub.
-export const peerNetwork = (routers: readonly string[] = []): Network => ({
+// The reader's own list under You replaces every default router.
+export const peerNetwork = (): Network => ({
   libp2pJsClientsOptions: [{ key: 'libp2pjs', libp2pOptions: { connectionGater: { denyDialMultiaddr } } }],
-  httpRoutersOptions: socialState().network?.routers ?? [ownRouter, ...routers],
+  httpRoutersOptions: socialState().network?.routers ?? defaultNetwork.routers,
   ipfsGatewayUrls: [],
 });
 // A gateway can still serve signed records on networks where direct browser transports are blocked.
-export const gatewayNetwork = (): Network => ({ ipfsGatewayUrls: [socialState().network?.gateway ?? defaultNetwork.gateway], httpRoutersOptions: [] });
+export const gatewayNetwork = (): Network => ({ ipfsGatewayUrls: socialState().network?.gateways ?? defaultNetwork.gateways, httpRoutersOptions: [] });
 
 export async function startPkc(network: Network, signal: AbortSignal): Promise<NativePKC> {
   if (signal.aborted) throw canceled();

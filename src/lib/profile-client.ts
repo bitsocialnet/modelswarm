@@ -1,7 +1,6 @@
 import { createAnchorIpnsRecord } from '@pkcprotocol/pkc-js';
 import { CID } from 'multiformats/cid';
 import { bounded, closing, firstUpdate, gatewayNetwork, noError, peerNetwork, publishTimeout, startPkc } from './discussion-client.ts';
-import { bitsocialRouters } from './social-state.ts';
 import { maxCopied } from './account-state.ts';
 import { addressForKey, DiscussionError, validateIdentity, verifyOwnPost, verifyProfileEntry, type ProfilePost } from './discussion-client-protocol.ts';
 
@@ -195,7 +194,7 @@ async function alreadyCopied(pkc: PKC, profile: Community, owner: string, cids: 
 /** Whether a profile is published at a key, on whichever node runs it. Throws when nothing was found there. */
 export async function hasProfile(owner: string, signal: AbortSignal): Promise<boolean> {
   validateIdentity(owner);
-  const pkc = await startPkc(peerNetwork(bitsocialRouters), signal);
+  const pkc = await startPkc(peerNetwork(), signal);
   try {
     const community = await openCommunity(pkc, owner, signal);
     await closing(community.stop(), 1500);
@@ -208,7 +207,7 @@ export async function hasProfile(owner: string, signal: AbortSignal): Promise<bo
 /** The posts in the profile at a key, or null if that key has no profile. Throws when none could be loaded. */
 export async function readProfile(owner: string, via: 'peers' | 'gateway', signal: AbortSignal): Promise<ProfilePost[] | null> {
   validateIdentity(owner);
-  const pkc = await startPkc(via === 'peers' ? peerNetwork(bitsocialRouters) : gatewayNetwork(), signal);
+  const pkc = await startPkc(via === 'peers' ? peerNetwork() : gatewayNetwork(), signal);
   try {
     const community = await openCommunity(pkc, owner, signal);
     try {
@@ -232,7 +231,7 @@ export type CopyPostsOptions = {
 /** Copies a person's own posts to their profile as crossposts. Posts it cannot reach are left for another time. */
 export async function copyPosts({ key, posts, signal, onSettled }: CopyPostsOptions): Promise<void> {
   const owner = addressForKey(key);
-  const pkc = await startPkc(peerNetwork(bitsocialRouters), signal);
+  const pkc = await startPkc(peerNetwork(), signal);
   const open: Community[] = [];
   try {
     const profile = await openCommunity(pkc, owner, signal);

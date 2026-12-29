@@ -23,21 +23,24 @@ export type Upvoted = { address: string; posts: string[] };
 export const defaultHub = '12D3KooWGWxwdnwk8vagkyqg1Kz7cC2Cddci1Gu8txDhautYaHaJ';
 export const maxHubs = 8;
 
-export type Network = { routers: string[]; gateway: string };
-// ModelSwarm's own hub is listed on the public IPFS router. The others are where Seedit, 5chan and other Bitsocial
-// apps look for communities, so they are asked only for a hub the reader added. The gateway serves signed records on
-// networks where browsers cannot reach peers. A reader can replace all of them under You.
-export const ownRouter = 'https://delegated-ipfs.dev';
-export const bitsocialRouters = [
-  'https://peers.pleb.bot',
-  'https://routing.lol',
-  'https://peers.forumindex.com',
-  'https://peers.plebpubsub.xyz',
-  'https://routerofbitsocial.xyz',
-  'https://bsotracker.online',
-];
-export const defaultNetwork: Network = { routers: [ownRouter, ...bitsocialRouters], gateway: 'https://ipfs.filebase.io' };
-const maxRouters = 12;
+export type Network = { routers: string[]; gateways: string[] };
+// The first router covers the public IPFS network. The others are where Seedit, 5chan and other Bitsocial apps look for
+// communities. All of them are asked about every hub, so a hub's host can announce it on either side. Gateways serve
+// signed records on networks where browsers cannot reach peers, and each of these two finds hubs on one side only.
+// A reader can replace all of them under You.
+export const defaultNetwork: Network = {
+  routers: [
+    'https://delegated-ipfs.dev',
+    'https://peers.pleb.bot',
+    'https://routing.lol',
+    'https://peers.forumindex.com',
+    'https://peers.plebpubsub.xyz',
+    'https://routerofbitsocial.xyz',
+    'https://bsotracker.online',
+  ],
+  gateways: ['https://ipfs.filebase.io', 'https://ipfsgateway.xyz'],
+};
+const maxServices = 12;
 
 /** The address of a service, or nothing when a page could not or should not call it. */
 export function serviceUrl(value: string): string | undefined {
@@ -52,22 +55,32 @@ export function serviceUrl(value: string): string | undefined {
 }
 
 export function readNetwork(value: unknown): Network | undefined {
-  if (!isObject(value) || !Array.isArray(value.routers) || typeof value.gateway !== 'string') return;
-  const routers = value.routers.map((router) => (typeof router === 'string' ? serviceUrl(router) : undefined));
-  const gateway = serviceUrl(value.gateway);
-  if (!gateway || !routers.length || routers.length > maxRouters || routers.some((router) => !router)) return;
-  return { routers: [...new Set(routers as string[])], gateway };
+  if (!isObject(value)) return;
+  const routers = serviceUrls(value.routers);
+  const gateways = serviceUrls(value.gateways);
+  return routers && gateways && { routers, gateways };
 }
 
-/** The services that differ from the defaults. Saving a default router list would ask every router about every hub. */
-export function changedServices({ routers, gateway }: Network): Partial<Network> | undefined {
-  const same = routers.length === defaultNetwork.routers.length && defaultNetwork.routers.every((router) => routers.includes(router));
-  if (same && gateway === defaultNetwork.gateway) return;
-  return { ...(same ? {} : { routers }), ...(gateway === defaultNetwork.gateway ? {} : { gateway }) };
+function serviceUrls(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || !value.length || value.length > maxServices) return;
+  const urls = value.map((item) => (typeof item === 'string' ? serviceUrl(item) : undefined));
+  return urls.some((url) => !url) ? undefined : [...new Set(urls as string[])];
+}
+
+/** The services that differ from the defaults. An untouched one is not saved, so it follows the defaults of a later version. */
+export function changedServices({ routers, gateways }: Network): Partial<Network> | undefined {
+  const same = (list: string[], defaults: string[]) => list.length === defaults.length && defaults.every((url) => list.includes(url));
+  const changed = {
+    ...(same(routers, defaultNetwork.routers) ? {} : { routers }),
+    ...(same(gateways, defaultNetwork.gateways) ? {} : { gateways }),
+  };
+  return Object.keys(changed).length ? changed : undefined;
 }
 
 function readServices(value: unknown): Partial<Network> | undefined {
-  const network = isObject(value) ? readNetwork({ ...defaultNetwork, ...value }) : undefined;
+  if (!isObject(value)) return;
+  // The first version of this setting held one gateway.
+  const network = readNetwork({ ...defaultNetwork, ...(typeof value.gateway === 'string' ? { gateways: [value.gateway] } : {}), ...value });
   return network && changedServices(network);
 }
 const maxPeople = 256;

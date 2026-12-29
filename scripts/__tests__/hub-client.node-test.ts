@@ -216,7 +216,7 @@ test('a release listed from a profile its signer does not own is not shown as th
   assert.deepEqual(snapshot.threads, []);
 });
 
-test('one unreachable hub does not hide the others, and only added hubs ask the Bitsocial routers', async (t) => {
+test('one unreachable hub does not hide the others', async (t) => {
   browserStorage(t);
   const pkc = mockPkc(({ publicKey }) => {
     if (publicKey === reader.address) throw new Error('Not found');
@@ -226,10 +226,17 @@ test('one unreachable hub does not hide the others, and only added hubs ask the 
     (await read(pkc, [reader.address, community.address])).map(({ address }) => address),
     [community.address],
   );
+});
+
+test('the ModelSwarm hub is looked up on the public IPFS router and on the Bitsocial routers', async (t) => {
+  browserStorage(t);
+  await read(
+    mockPkc(() => hubWith({})),
+    [defaultHub],
+  );
   const routers = lastPkcOptions?.httpRoutersOptions;
-  assert.ok(Array.isArray(routers) && routers.includes('https://peers.forumindex.com'));
-  await read(pkc, [defaultHub]);
-  assert.deepEqual(lastPkcOptions?.httpRoutersOptions, ['https://delegated-ipfs.dev']);
+  assert.ok(Array.isArray(routers));
+  for (const router of ['https://delegated-ipfs.dev', 'https://routerofbitsocial.xyz']) assert.ok(routers.includes(router), router);
 });
 
 function voting(outcome: { challengeSuccess: boolean }) {

@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { isSharedGatewayPath } from '../../src/lib/discussion-origin.ts';
+import { defaultNetwork } from '../../src/lib/social-state.ts';
 import { browserStorage, connectMockDiscussion, lastPkcOptions, makeDiscussionFixture, readMockGateway } from './discussion-client-fixture.ts';
 
 const storageKey = 'modelswarm.discussion.identity.v1';
@@ -132,7 +133,7 @@ test('public readers use peer discovery without a saved signing identity or a re
       clients.map((entry) => entry.key),
       ['libp2pjs'],
     );
-    assert.deepEqual(lastPkcOptions?.httpRoutersOptions, ['https://delegated-ipfs.dev']);
+    assert.deepEqual(lastPkcOptions?.httpRoutersOptions, defaultNetwork.routers);
     assert.deepEqual(lastPkcOptions?.pubsubKuboRpcClientsOptions, []);
     assert.equal(lastPkcOptions?.pkcRpcClientsOptions, undefined);
     assert.deepEqual(lastPkcOptions?.ipfsGatewayUrls, []);
@@ -197,7 +198,7 @@ test('gateway fallback closes after an integrity failure and has no pubsub or RP
     },
   });
   await assert.rejects(readMockGateway(pkc, target, new AbortController().signal), /do not match their CID/);
-  assert.deepEqual(lastPkcOptions?.ipfsGatewayUrls, ['https://ipfs.filebase.io']);
+  assert.deepEqual(lastPkcOptions?.ipfsGatewayUrls, defaultNetwork.gateways);
   assert.deepEqual(lastPkcOptions?.httpRoutersOptions, []);
   assert.deepEqual(lastPkcOptions?.pubsubKuboRpcClientsOptions, []);
   assert.equal(lastPkcOptions?.pkcRpcClientsOptions, undefined);

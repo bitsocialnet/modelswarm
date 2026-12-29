@@ -124,12 +124,13 @@ const otherTabs = ' Reload any other open ModelSwarm tab to change it there too.
 // The two kinds of public service the site asks for help. Anyone can run one, so nobody has to use ours.
 function Services() {
   const { network } = useSocialState();
-  const { routers, gateway } = { ...defaultNetwork, ...network };
+  const { routers, gateways } = { ...defaultNetwork, ...network };
   const [status, setStatus] = useState('');
 
   function save(form: FormData) {
-    const chosen = readNetwork({ routers: String(form.get('routers')).split(/\s+/).filter(Boolean), gateway: String(form.get('gateway')) });
-    if (!chosen) return setStatus('Nothing changed. Enter 1 to 12 router addresses and one gateway, each starting with https://.');
+    const lines = (name: string) => String(form.get(name)).split(/\s+/).filter(Boolean);
+    const chosen = readNetwork({ routers: lines('routers'), gateways: lines('gateways') });
+    if (!chosen) return setStatus('Nothing changed. Enter 1 to 12 routers and 1 to 12 gateways, each starting with https://.');
     const changed = changedServices(chosen);
     updateSocialState({ network: changed });
     recheckHubs();
@@ -138,11 +139,10 @@ function Services() {
 
   return (
     <details className={styles.services}>
-      <summary>Routers and gateway</summary>
+      <summary>Routers and gateways</summary>
       <p>
-        Routers tell your browser which peers have a hub. The gateway fetches signed posts when peers cannot be reached. Neither can change a post, but both see your IP
-        address and what you ask for. By default only the first router is asked about the ModelSwarm hub. The rest are asked about hubs you add and profiles. If you
-        change the list, all of it is used for everything.
+        Routers tell your browser which peers have a hub. Gateways fetch signed posts when peers cannot be reached. Neither can change a post, but both see your IP
+        address and what you ask for. Your browser asks all the routers, and all the gateways when it needs one.
       </p>
       <form
         key={JSON.stringify(network)}
@@ -156,8 +156,8 @@ function Services() {
           <textarea name='routers' rows={routers.length} defaultValue={routers.join('\n')} autoCapitalize='none' autoComplete='off' spellCheck={false} />
         </label>
         <label className={styles.field}>
-          Fallback gateway
-          <input name='gateway' type='url' inputMode='url' defaultValue={gateway} autoComplete='off' spellCheck={false} />
+          Fallback gateways, one on each line
+          <textarea name='gateways' rows={gateways.length} defaultValue={gateways.join('\n')} autoCapitalize='none' autoComplete='off' spellCheck={false} />
         </label>
         <div className={styles.actions}>
           <button type='submit' className='button button-small'>

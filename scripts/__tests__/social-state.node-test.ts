@@ -53,18 +53,20 @@ test('a backup carries the key and follows to another browser, and nothing else 
     assert.equal(readBackup(JSON.stringify({ ...JSON.parse(encodeBackup(backup)), ...change })), null);
 });
 
-test('a reader can replace the routers and gateway, and only with addresses a page can call', () => {
-  const network = { routers: ['https://router.example', 'https://router.example/v1'], gateway: 'https://gateway.example' };
+test('a reader can replace the routers and gateways, and only with addresses a page can call', () => {
+  const network = { routers: ['https://router.example', 'https://router.example/v1'], gateways: ['https://gateway.example'] };
   assert.deepEqual(
-    readNetwork({ routers: ['https://router.example/', ' https://router.example/v1 ', 'https://router.example'], gateway: 'https://gateway.example/' }),
+    readNetwork({ routers: ['https://router.example/', ' https://router.example/v1 ', 'https://router.example'], gateways: ['https://gateway.example/'] }),
     network,
   );
   assert.deepEqual(readSocialState(JSON.stringify({ network })).network, network);
   assert.equal(readSocialState('{}').network, undefined);
-  // Untouched services keep the default rule: most routers are asked only for a hub the reader added.
+  // Untouched services are not saved, so they follow the defaults of a later version.
   assert.equal(changedServices(defaultNetwork), undefined);
-  assert.deepEqual(changedServices({ ...defaultNetwork, gateway: network.gateway }), { gateway: network.gateway });
-  assert.deepEqual(readSocialState(JSON.stringify({ network: { gateway: network.gateway } })).network, { gateway: network.gateway });
+  assert.deepEqual(changedServices({ ...defaultNetwork, gateways: network.gateways }), { gateways: network.gateways });
+  assert.deepEqual(readSocialState(JSON.stringify({ network: { gateways: network.gateways } })).network, { gateways: network.gateways });
+  // The first version saved one gateway under another name. Keep that choice.
+  assert.deepEqual(readSocialState(JSON.stringify({ network: { gateway: 'https://gateway.example' } })).network, { gateways: network.gateways });
   assert.equal(readSocialState(JSON.stringify({ network: { gateway: 'http://gateway.example' } })).network, undefined);
   for (const router of [
     'http://router.example',
@@ -78,6 +80,6 @@ test('a reader can replace the routers and gateway, and only with addresses a pa
     assert.equal(readNetwork({ ...network, routers: [router] }), undefined);
   assert.equal(readNetwork({ ...network, routers: [] }), undefined);
   // The saved address is the encoded one, so that is the one a reload has to accept.
-  assert.equal(readNetwork({ ...network, gateway: 'https://gateway.example/' + 'é'.repeat(90) }), undefined);
-  assert.equal(readNetwork({ ...network, gateway: '' }), undefined);
+  assert.equal(readNetwork({ ...network, gateways: ['https://gateway.example/' + 'é'.repeat(90)] }), undefined);
+  assert.equal(readNetwork({ ...network, gateways: [''] }), undefined);
 });
