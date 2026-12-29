@@ -10,7 +10,7 @@ The public `.torrent` is the decoded metadata for the GGUF file in [the signed m
 
 ## Pull from the public seeder
 
-Install the [CLI](../README.md#install-locally) and [Node bridge](../RELEASES.md#install-the-optional-bridge). The public demo runs on a `bitsocial-cli` node, which announces its content on the Bitsocial routers. Kubo doesn't ask them by default. If you already run a compatible PKC reader, add the `Routing.DelegatedRouters` line below to its Kubo, restart it and use the command from the release page. If your reader is a `bitsocial-cli` node, it already asks these routers. To start your own temporary reader, install [Kubo](https://docs.ipfs.tech/install/command-line/), then run from the checkout root:
+Install the [CLI](../README.md#install-locally) and [Node bridge](../RELEASES.md#install-the-optional-bridge). The public demo runs on a `bitsocial-cli` node, which announces its content on the Bitsocial routers. Kubo doesn't ask them by default. If you already run a compatible PKC reader, run the `Routing.DelegatedRouters` line below on its Kubo, restart it and use the command from the release page. That line replaces the whole list, so include any routers you already added. If your reader is a `bitsocial-cli` node, it already asks these routers. To start your own temporary reader, install [Kubo](https://docs.ipfs.tech/install/command-line/), then run from the checkout root:
 
 ```sh
 reader="$(mktemp -d)"
