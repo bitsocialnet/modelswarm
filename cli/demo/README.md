@@ -10,7 +10,7 @@ The public `.torrent` is the decoded metadata for the GGUF file in [the signed m
 
 ## Pull from the public seeder
 
-Install the [CLI](../README.md#install-locally) and [Node bridge](../RELEASES.md#install-the-optional-bridge). The demo announces its content on the Bitsocial routers, which Kubo doesn't ask by default. If you already run a compatible PKC reader, add the `Routing.DelegatedRouters` line below to its Kubo, restart it and use the command from the release page. A `bitsocial-cli` node already asks these routers. To start your own temporary reader, install [Kubo](https://docs.ipfs.tech/install/command-line/), then run from the checkout root:
+Install the [CLI](../README.md#install-locally) and [Node bridge](../RELEASES.md#install-the-optional-bridge). The public demo runs on a `bitsocial-cli` node, which announces its content on the Bitsocial routers. Kubo doesn't ask them by default. If you already run a compatible PKC reader, add the `Routing.DelegatedRouters` line below to its Kubo, restart it and use the command from the release page. If your reader is a `bitsocial-cli` node, it already asks these routers. To start your own temporary reader, install [Kubo](https://docs.ipfs.tech/install/command-line/), then run from the checkout root:
 
 ```sh
 reader="$(mktemp -d)"
@@ -38,13 +38,15 @@ Paste the pull command from the release page in the same shell. It pins the exac
 
 ## Operate the demo
 
-The Compose stack keeps the publisher and Kubo API on its internal Docker network. Publish TCP port 4401 for IPFS swarm traffic, TCP port 51413 for BitTorrent transfers, and UDP port 51413 for DHT discovery. These are the only public listeners in this stack.
+Use this Compose stack to host a demo of your own. The public demo no longer runs on it. Its Kubo announces content on the public IPFS network, so readers of your demo don't need the Bitsocial routers above.
+
+The stack keeps the publisher and Kubo API on its internal Docker network. Publish TCP port 4401 for IPFS swarm traffic, TCP port 51413 for BitTorrent transfers, and UDP port 51413 for DHT discovery. These are the only public listeners in this stack.
 
 Kubo may use up to 1600 MiB and accept 1024 inbound connections. To change that, keep `GOMEMLIMIT` below `mem_limit` in `compose.yaml`, and `Swarm.ResourceMgr.MaxMemory` in `kubo-init.sh` below `GOMEMLIMIT`.
 
 1. On the host, place the [peer-only manifest](../../public/demo/qwen-signed-manifest.json) at `$DEMO_FILES/signed-manifest.json`. Place its two original files under `$DEMO_FILES/model/`, preserving the paths in the manifest. The seeder checks the files against the manifest before listening.
 2. Set `DEMO_FILES` to the absolute path of that directory and `DEMO_IPFS_ANNOUNCE` to `/ip4/HOST_PUBLIC_IP/tcp/4401`. Export both or pass an env file to Compose, then run `docker compose -f cli/demo/compose.yaml up -d --build` from the root.
-3. Pin the manifest with `docker compose -f cli/demo/compose.yaml exec -T kubo ipfs add -Q /demo/signed-manifest.json`. In the publisher container, set `MODELSWARM_RPC="ws://127.0.0.1:18666/$(cat /data/rpc-key)"` and follow the [signed publishing instructions](../RELEASES.md#create-and-publish) with an `ipfs://` manifest URL. Pin the emitted release CID in Kubo as well. Keep the owner key and PKC data in the publisher volume. When restoring this demo, reuse the existing publisher and Kubo volumes to retain the signing identity, announcement CIDs and swarm address.
+3. Pin the manifest with `docker compose -f cli/demo/compose.yaml exec -T kubo ipfs add -Q /demo/signed-manifest.json`. In the publisher container, set `MODELSWARM_RPC="ws://127.0.0.1:18666/$(cat /data/rpc-key)"` and follow the [signed publishing instructions](../RELEASES.md#create-and-publish) with an `ipfs://` manifest URL. Pin the emitted release CID in Kubo as well. Keep the owner key and PKC data in the publisher volume. When restoring this demo, reuse the existing publisher and Kubo volumes to retain the signing identity and announcement CIDs.
 4. Check for `"seeding": true` in the seeder logs. After a restart, test a CID-pinned pull before checking profile version discovery. The [publisher guide](../RELEASES.md#keep-a-profile-hosted) covers recovery after an abrupt restart.
 
-The CLI example finds the announcement through the Bitsocial routers and uses an explicit BitTorrent peer. The qBittorrent flow uses DHT to discover the seeder. Inbound connections to a reader behind NAT and production capacity remain unverified.
+The CLI example finds the public demo's announcement through the Bitsocial routers and uses an explicit BitTorrent peer. The qBittorrent flow uses DHT to discover the seeder. Inbound connections to a reader behind NAT and production capacity remain unverified.
