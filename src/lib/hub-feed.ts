@@ -116,6 +116,24 @@ export function feedItems(hubs: readonly HubSnapshot[]): FeedItem[] {
   return items.sort((a, b) => b.timestamp - a.timestamp);
 }
 
+/** The runs of these files, newest first. The same run can come from more than one read. */
+export function runsOf(hubs: readonly HubSnapshot[], files: ReadonlySet<string>): RunItem[] {
+  const found = new Map<string, RunItem>();
+  for (const item of feedItems(hubs)) if (item.kind === 'run' && files.has(item.file.sha256) && !found.has(item.id)) found.set(item.id, item);
+  return [...found.values()];
+}
+
+/** One thread that was read by itself, in the form the pages show a hub. */
+export const threadHub = (hub: string, cid: string, replies: readonly DiscussionReply[]): HubSnapshot => ({
+  address: hub,
+  rules: [],
+  votes: false,
+  posts: false,
+  threads: [{ cid, hub, author: '', timestamp: 0, upvotes: 0, replies: replies.map((reply) => ({ ...reply, upvotes: 0 })) }],
+  complete: false,
+  skipped: [],
+});
+
 /** How many of each a person signed. Text that starts a thread is not a reply. */
 export function tally(items: readonly FeedItem[]) {
   const counts = { release: 0, run: 0, thread: 0, reply: 0 };

@@ -26,6 +26,8 @@ type TableProps = {
   rows: ReportRow[];
   page: string;
   file: RunReportFile;
+  /** Why an empty table may be missing runs: the community has not answered yet, was not asked or reached, or sent only part of the thread. */
+  unread?: 'checking' | 'offline' | 'partial';
   addLabel: string;
   addExpanded: boolean;
   addDisabled: boolean;
@@ -52,7 +54,7 @@ function reporter({ origin, author, source }: ReportRow): Person & { note?: stri
   return { name: origin === 'project' ? 'ModelSwarm test' : 'Imported file', note: 'Not signed' };
 }
 
-export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpanded, addDisabled, onAdd, onAsk, children }: TableProps) {
+export function RunReportTable({ rows: sourceRows, file, page, unread, addLabel, addExpanded, addDisabled, onAdd, onAsk, children }: TableProps) {
   const desktopBusy = useDesktopBusy();
   const [query, setQuery] = useState('');
   const [maxPeak, setMaxPeak] = useState('');
@@ -102,8 +104,16 @@ export function RunReportTable({ rows: sourceRows, file, page, addLabel, addExpa
           <div className={styles.first}>
             <KeyAvatar size={40} />
             <div>
-              <h3>Be the first to run this</h3>
-              <p>Nobody has reported a run of this file yet. Say what happened on your machine, even if it failed.</p>
+              <h3>{unread === 'checking' ? 'Looking for runs…' : unread ? 'No runs to show yet' : 'Be the first to run this'}</h3>
+              <p>
+                {unread === 'checking'
+                  ? 'Asking the community who ran this file. You can add your own run meanwhile.'
+                  : unread === 'partial'
+                    ? 'Only part of the thread could be read, so there may be some. Say what happened on your machine, even if it failed.'
+                    : unread
+                      ? 'This page hasn’t read the live replies, so there may be some. Say what happened on your machine, even if it failed.'
+                      : 'Nobody has reported a run of this file yet. Say what happened on your machine, even if it failed.'}
+              </p>
             </div>
             <button type='button' className='button button-create' aria-expanded={addExpanded} onClick={onAdd} disabled={addDisabled}>
               {addLabel}
