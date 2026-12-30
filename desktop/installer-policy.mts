@@ -28,7 +28,8 @@ export function inspectBundle(bundle: string, provenance = 'Contents/Resources/N
   function visit(dir: string) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
-      const name = relative(root, path);
+      // One spelling for every system, so the same files give the same inventory.
+      const name = relative(root, path).split(sep).join('/');
       if (entry.isSymbolicLink()) {
         const link = readlinkSync(path);
         if (isAbsolute(link) || !realpathSync(path).startsWith(root + sep)) throw new Error('Link outside app bundle: ' + name);

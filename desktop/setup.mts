@@ -10,8 +10,8 @@ const { target } = inputsFor(process.env.MODELSWARM_TARGET ?? `${process.platfor
 if (target === 'darwin-arm64') throw new Error('Use node build/app/installer.mjs for the Mac disk image.');
 const windows = target === 'win32-x64';
 const source = resolve('build/ModelSwarm-' + target);
-const { version, unsignedSHA256 } = JSON.parse(readFileSync(join(source, 'resources/Notices/provenance.json'), 'utf8'));
-const provenance = join('resources', 'Notices', 'provenance.json');
+const provenance = 'resources/Notices/provenance.json';
+const { version, unsignedSHA256 } = JSON.parse(readFileSync(join(source, provenance), 'utf8'));
 if (inspectBundle(source, provenance).unsignedSHA256 !== unsignedSHA256) throw new Error('The app changed after packaging. Rebuild it before making the installer.');
 
 const out = mkdtempSync(resolve('build/installer-'));

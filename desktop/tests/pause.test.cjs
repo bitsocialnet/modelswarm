@@ -32,7 +32,9 @@ function transfer(t, operation) {
   assert.equal(child.operation, operation);
   line({ event: 'progress', completed: target.bytes, total: target.bytes, unit: 'bytes' });
   runner.dispatch({ action: 'pause' });
-  assert.equal(child.kill.mock.callCount(), 1);
+  // Windows has no signal that lets a worker save its progress. Its closed input asks instead.
+  if (process.platform === 'win32') assert.ok(child.stdin.writableEnded);
+  else assert.equal(child.kill.mock.callCount(), 1);
   assert.equal(state.phase, 'pausing');
   return { line, close, current: () => state };
 }

@@ -7,7 +7,7 @@ import { createReadStream, mkdtempSync, realpathSync, rmSync, statSync } from 'n
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
-import { executable, native, python } from './app.mjs';
+import { executable, mac, native, python } from './app.mjs';
 
 const loopback = process.argv[2] === '--loopback';
 assert.ok(process.argv.length === 2 || (loopback && process.argv.length === 4), 'Use --loopback <path to SmolLM2 Q5_K_M>');
@@ -98,7 +98,10 @@ async function exercise(cold) {
       await page.getByRole('button', { name: 'Save file link for offline use' }).click();
       await page.getByRole('button', { name: 'Remove saved link' }).waitFor();
       assert.deepEqual(await requests(), ['listing']);
-      assert.equal(await page.getByRole('checkbox', { name: /Check local ModelSwarm/ }).isChecked(), false);
+      // Only the Mac app can reuse another app's files.
+      const reuse = page.getByRole('checkbox', { name: /Check local ModelSwarm/ });
+      if (mac) assert.equal(await reuse.isChecked(), false);
+      else assert.equal(await reuse.count(), 0);
       console.log('Confirmed one listing request for', file);
     } else {
       const library = page.getByRole('region', { name: 'On this computer' });
