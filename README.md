@@ -95,7 +95,7 @@ To change the communities or catalogue data, follow the [self-hosting guide](cat
 
 ### Do I need an account?
 
-No account is needed to browse, download or run Qwen. Your first post asks you to sign up with an email and password, and the same Bitsocial account works in other Bitsocial apps. You can also choose **Continue without email**, which creates a signing key in this browser only. Email sign-up opens once [Forge RPC](https://bitsocialforge.com) is public. Browser storage is separate for every origin, including mirrors, so save the key under **You** before you switch. Clearing the browser deletes it, and nobody can restore it for you.
+No account is needed to browse, download or run Qwen. Your first post creates a signing key in this browser. Email sign-up, with one account for every Bitsocial app, opens once [Forge RPC](https://bitsocialforge.com) is public. Browser storage is separate for every origin, including mirrors, so save the key under **You** before you switch. Clearing the browser deletes it, and nobody can restore it for you.
 
 ### Is it free? Is there a token?
 
