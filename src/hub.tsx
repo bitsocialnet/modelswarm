@@ -234,12 +234,12 @@ function FileRuns({ sha256, page, others }: { sha256: string; page?: string; oth
           )}
         </p>
       )}
-      {runs.length > 0 && <SignedPosts items={runs} label='Runs of this file' />}
+      {runs.length > 0 && <SignedPosts items={runs} first={10} label='Runs of this file' />}
       {!runs.length && !checking && <p>Nobody has posted a run of this exact file yet.</p>}
       {more.length > 0 && (
         <>
           <h3>Runs of this model’s other files</h3>
-          <SignedPosts items={more} label='Runs of this model’s other files' filePage={(hash) => others?.get(hash)} />
+          <SignedPosts items={more} first={10} label='Runs of this model’s other files' filePage={(hash) => others?.get(hash)} />
         </>
       )}
       {page && (

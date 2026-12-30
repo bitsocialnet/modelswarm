@@ -35,17 +35,26 @@ function Section({ id, title, text, children }: { id: string; title: string; tex
   );
 }
 
-/** The signed posts among `items`, each with what its hub allows. */
-export function SignedPosts({ items, label, filePage }: { items: FeedItem[]; label: string; filePage?: FilePage }) {
+/** The signed posts among `items`, each with what its hub allows. A long list starts with the `first` of them. */
+export function SignedPosts({ items, label, first = items.length, filePage }: { items: FeedItem[]; label: string; first?: number; filePage?: FilePage }) {
   const { read, address } = useHubs();
+  const [more, setMore] = useState(0);
+  const rest = items.length - first - more;
   return (
-    <Posts label={label}>
-      {items.map((item) => (
-        <li key={item.id}>
-          <FeedPost item={item} hub={read(item.hub)} you={address} filePage={filePage} />
-        </li>
-      ))}
-    </Posts>
+    <>
+      <Posts label={label}>
+        {items.slice(0, first + more).map((item) => (
+          <li key={item.id}>
+            <FeedPost item={item} hub={read(item.hub)} you={address} filePage={filePage} />
+          </li>
+        ))}
+      </Posts>
+      {rest > 0 && (
+        <button type='button' className='button button-small' onClick={() => setMore(more + 20)}>
+          Show {Math.min(rest, 20)} more of {rest}
+        </button>
+      )}
+    </>
   );
 }
 
