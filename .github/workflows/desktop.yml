@@ -185,6 +185,17 @@ jobs:
       - name: Recheck a changed model file
         if: ${{ !cancelled() }}
         run: QWEN_FILE="qwen/$QWEN" node tests/recheck.mjs
+      - name: Compare answers with other processor settings (temporary)
+        if: ${{ !cancelled() && matrix.name == 'linux' }}
+        run: |
+          app=$(dirname "$(find "$MODELSWARM_APP" -name llama-completion -type f | head -1)")
+          printf 'Which is the largest planet?' > planet.txt
+          lscpu | grep -E 'Model name|Flags' | grep -oE 'Model name.*|avx512[a-z_]*|avx2|amx[a-z_]*' | sort -u | tr '\n' ' '; echo
+          ls "$app" | grep -i cpu | tr '\n' ' '; echo
+          ask() { echo "== $*"; "$app/llama-completion" --offline -m "qwen/$QWEN" -c 2048 -n 64 --temp 0 --single-turn --reasoning off --no-display-prompt --no-escape --color off "$@" -f planet.txt 2>/dev/null < /dev/null | tr '\n' ' '; echo; }
+          ask; ask; ask --no-repack; ask --flash-attn off; ask --flash-attn on; ask -t 1; ask --no-repack --flash-attn off -t 1; ask --no-mmap
+          for lib in "$app"/libggml-cpu-*.so; do [ -e "$lib" ] || continue; d=$(mktemp -d); cp -R "$app/." "$d"; find "$d" -name 'libggml-cpu-*.so' ! -name "$(basename "$lib")" -delete; echo "== only $(basename "$lib")"; LD_LIBRARY_PATH="$d" timeout 60 "$d/llama-completion" --offline -m "qwen/$QWEN" -c 2048 -n 64 --temp 0 --single-turn --reasoning off --no-display-prompt --no-escape --color off -f planet.txt 2>/dev/null < /dev/null | tr '\n' ' '; echo; done
+          true
       - name: Use the whole app offline
         if: ${{ !cancelled() }}
         run: QWEN_FILE="qwen/$QWEN" $SCREEN node tests/smoke.mjs
