@@ -715,7 +715,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         <RunReportTable
           page={page ?? '#/release'}
           rows={rows}
-          unread={!target || live ? undefined : busy || (checksItself && !opened) ? 'checking' : 'offline'}
+          unread={!target ? undefined : live ? (live.truncated ? 'partial' : undefined) : busy || (checksItself && !opened) ? 'checking' : 'offline'}
           file={reportFile}
           addLabel={mode === 'report' ? 'Close' : saved ? 'Review saved run' : 'Add your run'}
           addExpanded={mode === 'report'}

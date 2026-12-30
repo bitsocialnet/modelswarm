@@ -23,6 +23,8 @@ export type DiscussionOptions = { signal?: AbortSignal };
 export type DiscussionLoadOptions = DiscussionOptions & {
   /** Keeps only the replies that name one of these files by SHA-256. */
   files?: readonly string[];
+  /** Ends the search for the thread. Once it is found, reading its replies has a time limit of its own and keeps what it read. */
+  finding?: AbortSignal;
 };
 export type DiscussionReplyOptions = DiscussionOptions & {
   expectedAuthor: string;
@@ -241,10 +243,15 @@ export async function connectDiscussion(
 }
 
 // Never expose the gateway as a publishing client or hand it a signing key.
-export async function readPublicGateway(target: DiscussionTarget, signal: AbortSignal, files?: readonly string[]): Promise<DiscussionSnapshot> {
-  const client = await openClient(gatewayNetwork(), target, undefined, signal);
+export async function readPublicGateway(
+  target: DiscussionTarget,
+  signal: AbortSignal,
+  files?: readonly string[],
+  finding: AbortSignal = signal,
+): Promise<DiscussionSnapshot> {
+  const client = await openClient(gatewayNetwork(), target, undefined, finding);
   try {
-    return await client.load({ signal, files });
+    return await client.load({ signal, files, finding });
   } finally {
     await client.close();
   }
@@ -384,7 +391,7 @@ async function openClient(network: Network, target: DiscussionTarget, onIdentity
       let snapshot: DiscussionSnapshot;
       try {
         checkOpen();
-        thread = await loadThread(signal);
+        thread = await loadThread(options.finding ? AbortSignal.any([signal, options.finding]) : signal);
         const { replies } = thread;
         snapshot = await readDiscussionReplies({
           pages: replies.pages,

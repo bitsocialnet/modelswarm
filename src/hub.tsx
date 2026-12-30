@@ -211,21 +211,23 @@ function FileRuns({ sha256, page, others }: { sha256: string; page?: string; oth
   const found = runsOf(thread.found ? [...hubs, thread.found] : hubs, new Set(files));
   const runs = found.filter(({ file }) => file.sha256 === sha256);
   const more = found.filter(({ file }) => file.sha256 !== sha256);
-  const checking = phase === 'checking' || thread.phase === 'checking';
+  const checking = phase === 'checking' || thread.checking;
   return (
     <section className={styles.runs} aria-labelledby='run-reports'>
       <h2 id='run-reports'>
         <SectionLink target='run-reports'>Who ran this file</SectionLink>
       </h2>
       <LiveStatus />
-      {thread.phase && thread.phase !== 'live' && (
+      {thread.phase && (thread.phase !== 'live' || thread.partial) && (
         <p className={styles.thread}>
           <span role='status'>
             {thread.phase === 'checking'
               ? 'Looking through the shared thread for more runs…'
               : thread.phase === 'failed'
                 ? 'Couldn’t reach the shared thread, so runs may be missing.'
-                : 'The shared thread may hold more runs.'}
+                : thread.partial
+                  ? 'Only part of the shared thread could be read, so runs may be missing.'
+                  : 'The shared thread may hold more runs.'}
           </span>{' '}
           {thread.phase !== 'checking' && (
             <button type='button' className='button button-small' onClick={thread.again}>
@@ -235,7 +237,7 @@ function FileRuns({ sha256, page, others }: { sha256: string; page?: string; oth
         </p>
       )}
       {runs.length > 0 && <SignedPosts items={runs} first={10} label='Runs of this file' />}
-      {!runs.length && !checking && <p>Nobody has posted a run of this exact file yet.</p>}
+      {!runs.length && !checking && <p>{thread.complete ? 'Nobody has posted a run of this exact file yet.' : 'No run of this exact file has loaded so far.'}</p>}
       {more.length > 0 && (
         <>
           <h3>Runs of this model’s other files</h3>
