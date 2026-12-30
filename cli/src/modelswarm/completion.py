@@ -118,7 +118,14 @@ def _peak():
     return resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / (2**30 if sys.platform == "darwin" else 2**20)
 
 
-def measured_turn(executable, path, prompt, settings, samples):
+def _gpu_names(log):
+    """The graphics cards that ran the model, by the name their driver reports."""
+    names = re.findall(r"llama_prepare_model_devices: using device \w+ \((.+?)\) \((?:[^()]*)\) - ", log)
+    unique = dict.fromkeys(" ".join(re.sub(r"\((?:R|TM)\)", " ", name).split()) for name in names)
+    return ", ".join(name for name in unique if name.isprintable())[:120]
+
+
+def measured_turn(executable, path, prompt, settings, samples, *, name_gpu=False):
     """One private, deterministic llama-completion turn for desktop or CLI."""
     cache = settings["cacheType"]
     options = ["--cache-type-k", cache, "--cache-type-v", cache, *completion_options(path)]
@@ -167,4 +174,6 @@ def measured_turn(executable, path, prompt, settings, samples):
     metrics = _timings(log, settings, prompt, samples, answer)
     if peak is not None and peak > before:
         metrics["peak_memory_gib"] = round(peak, 3)
+    if name_gpu and "offloaded_layers" in metrics["profile"]:
+        metrics["gpu"] = _gpu_names(log)
     return answer, verdict, metrics

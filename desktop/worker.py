@@ -1,15 +1,16 @@
 """Isolated desktop worker for one pinned GGUF. No network lookup for inference."""
 import base64
+import ctypes
 import errno
 import json
 import os
 from pathlib import Path
 import platform
 import re
-import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parent
@@ -17,12 +18,14 @@ ROOT = Path(__file__).resolve().parent
 # are the bundled copies of the transfer engine and libtorrent in this app.
 sys.path.insert(0, str(ROOT))
 import libtorrent as lt
+from delivery import room_for
 from modelswarm.cache import ensure_directory
 from modelswarm.completion import measured_turn
 from modelswarm.engine import (
     InterruptedDownload, MIB, check_file, download_file, public_source_filter,
     session_settings,
 )
+from modelswarm import fit
 from modelswarm.manifest import load_manifest
 from modelswarm.upstream import UpstreamError
 
@@ -65,6 +68,58 @@ def terminate(*_):
     raise SystemExit(130)
 
 
+stop_action = terminate
+
+
+def on_stop(action):
+    """Set what a stop request does from now on."""
+    global stop_action
+    stop_action = action
+    signal.signal(signal.SIGTERM, action)
+
+
+def watch_parent():
+    """Stop when the app closes this worker's input. That also happens if the app dies.
+
+    Windows cannot deliver SIGTERM, so closing the input is how the app stops a
+    worker there. An orphan keeps its parent ID on Windows and can get another
+    one on Linux, so getppid alone does not notice a missing app.
+    """
+    while os.read(0, 4096):
+        pass
+    if sys.platform != "win32":
+        # The handler has to interrupt whatever the main thread is waiting for.
+        signal.pthread_kill(threading.main_thread().ident, signal.SIGTERM)
+    elif stop_action is terminate:
+        # Nothing to save. The job object ends llama.cpp together with this process.
+        os._exit(130)
+    else:
+        stop_action()
+
+
+def end_children_with_worker():
+    """On Windows a child outlives its parent unless both belong to a job object."""
+    from ctypes import wintypes
+
+    class Limits(ctypes.Structure):
+        # JOBOBJECT_EXTENDED_LIMIT_INFORMATION. Only LimitFlags is set.
+        _fields_ = [("times", ctypes.c_int64 * 2), ("LimitFlags", wintypes.DWORD), ("sizes", ctypes.c_size_t * 2),
+                    ("ActiveProcessLimit", wintypes.DWORD), ("Affinity", ctypes.c_size_t),
+                    ("classes", wintypes.DWORD * 2), ("io", ctypes.c_uint64 * 6), ("memory", ctypes.c_size_t * 4)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateJobObjectW.restype = kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    limits = Limits(LimitFlags=0x2000)  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    # The handle stays open on purpose. Windows closes it when this process ends.
+    job = kernel.CreateJobObjectW(None, None)
+    if (not job or not kernel.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
+            or not kernel.AssignProcessToJobObject(job, kernel.GetCurrentProcess())):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
 class Cancellation:
     # SIGTERM can interrupt Event.wait() or Event.set() while its lock is held.
     # The worker only needs a one-way flag and short, bounded polling waits.
@@ -90,10 +145,7 @@ def ensure_active(cancel):
 
 def download(entry, folder, peers, cancel):
     ensure_active(cancel)
-    partial = folder / "payload" / entry["path"]
-    allocated = partial.stat().st_blocks * 512 if partial.exists() else 0
-    if shutil.disk_usage(folder).free < entry["size"] - allocated + 256 * MIB:
-        sys.exit(28)
+    room_for(folder, entry["size"], folder / "payload" / entry["path"])
 
     # A web seed can drop out until a new session is started. Checkpoint
     # first, then retry once without changing the user's discovery choice.
@@ -122,7 +174,7 @@ def _transfer(entry, folder, peers, cancel, stop):
         if event == "file_started":
             # A libtorrent session is now active. Let the engine checkpoint
             # partial pieces before exiting on pause or quit.
-            signal.signal(signal.SIGTERM, pause)
+            on_stop(pause)
         if cancel.is_set() or os.getppid() == 1:
             pause()
         if event == "http_source_error" and not peers:
@@ -186,23 +238,51 @@ def run_settings(settings):
     return settings
 
 
+def hardware_label(gpu=None):
+    if sys.platform == "darwin":
+        chip = subprocess.check_output(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
+        memory = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+        return f"{chip} · {memory / 2**30:g} GiB unified memory"
+    # The app passes the processor name it reads from the system. "CPU" in it
+    # would make a reader take a run on a graphics card for a CPU run.
+    chip = re.sub(r"\((?:R|TM)\)|\bCPU\b|@.*", " ", os.environ.get("MODELSWARM_CHIP") or platform.machine() or "Unknown processor")
+    parts = [" ".join(chip.split())[:80], f"{fit._ram() / 2**30:.0f} GiB RAM"]
+    return " · ".join([gpu, *parts] if gpu else parts)
+
+
 def infer(path, prompt, settings):
-    signal.signal(signal.SIGTERM, terminate)
+    on_stop(terminate)
     samples = json.loads((ROOT / "test-prompts.json").read_text(encoding="utf-8"))
-    answer, verdict, metrics = measured_turn(ROOT / "llama" / "llama-completion", path, prompt, settings, samples)
-    hardware = subprocess.check_output(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
-    memory = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
-    metrics["hardware"] = f"{hardware} · {memory / 2**30:g} GiB unified memory"
-    metrics["runtime"] = f"llama.cpp b13171 · macOS {platform.mac_ver()[0]}"
+    binary = "llama-completion.exe" if sys.platform == "win32" else "llama-completion"
+    answer, verdict, metrics = measured_turn(ROOT / "llama" / binary, path, prompt, settings, samples, name_gpu=True)
+    metrics["hardware"] = hardware_label(metrics.pop("gpu", None))
+    system = f"macOS {platform.mac_ver()[0]}" if sys.platform == "darwin" else platform.system()
+    metrics["runtime"] = f"llama.cpp b13171 · {system}"
     emit("result", answer=answer, verdict=verdict, metrics=metrics)
 
 
 def main():
     command, root, selected, *flags = sys.argv[1:]
+    on_stop(terminate)
+    if sys.platform == "win32":
+        end_children_with_worker()
+    if command == "hardware":
+        emit("hardware", **fit.detect())
+        return
+    if flags[-1:] == ["--supervised"]:
+        # The app sends one line and keeps the pipe open until it wants to stop.
+        flags.pop()
+        request_text = sys.stdin.readline(131073)
+        threading.Thread(target=watch_parent, daemon=True).start()
+    else:
+        request_text = None
+
+    def read(limit):
+        return sys.stdin.read(limit) if request_text is None else request_text
+
     if command in ("scan-cache", "share-cache"):
         from cache_seeding import share as share_cache
-        signal.signal(signal.SIGTERM, terminate)
-        request = None if command == "scan-cache" else json.loads(sys.stdin.read(8192))
+        request = None if command == "scan-cache" else json.loads(read(8192))
         share_cache(ROOT, Path(root), model("demo"), request, emit)
         return
     from delivery import download_curated, fetch_hub, reuse, target_entry, staged_hub, discard_hub_prefix, validate_swarm
@@ -212,8 +292,7 @@ def main():
     if selected == "demo" and command == "download":
         raise ValueError("Use pull for Qwen")
     cancel = Cancellation()
-    signal.signal(signal.SIGTERM, terminate)
-    request = json.loads(sys.stdin.read(131072)) if flags == ["--request"] else {}
+    request = json.loads(read(131072)) if flags == ["--request"] else {}
     target = request.get("target")
     if target is not None and (not target or selected == "demo" or command not in ("download", "pull", "swarm", "run", "status")):
         raise ValueError("Only public Hub downloads are supported for unlisted models")
@@ -264,7 +343,7 @@ def main():
             raise ValueError("Missing model")
         seed(entry, path, cancel)
     elif command in ("pull", "swarm", "run"):
-        prompt = request.get("prompt", "") if flags else sys.stdin.read(501)
+        prompt = request.get("prompt", "") if flags else read(501)
         settings = run_settings(request.get("settings"))
         if not prompt.strip() or len(prompt) > 16384 or "\x00" in prompt:
             raise ValueError("Invalid prompt")
@@ -281,12 +360,12 @@ def main():
             if cached:
                 emit("source", source=cached + " cache")
             elif target:
-                signal.signal(signal.SIGTERM, lambda *_: cancel.set())
+                on_stop(lambda *_: cancel.set())
                 emit("source", source="Checking Hugging Face" if command == "swarm" else "Hugging Face")
                 fetch_hub(target, entry, folder, path, cancel, emit,
                           archives=ROOT / "weights" if command == "swarm" else None)
             elif command == "swarm" and selected != "demo":
-                signal.signal(signal.SIGTERM, lambda *_: cancel.set())
+                on_stop(lambda *_: cancel.set())
                 path = download_curated(ROOT, entry, folder, cancel, emit,
                                         lambda: download(entry, folder, False, cancel))
             else:
@@ -294,7 +373,7 @@ def main():
                 path = download(entry, folder, command == "swarm", cancel)
         # The transfer has settled. A late pause must also interrupt hashing
         # or the transition to inference after the final cancellation check.
-        signal.signal(signal.SIGTERM, terminate)
+        on_stop(terminate)
         ensure_active(cancel)
         discard_hub_prefix(target, entry, folder)
         pieces_root = entry.get("pieces_root")

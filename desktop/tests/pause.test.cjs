@@ -12,7 +12,7 @@ function transfer(t, operation) {
   let state;
   let child;
   t.mock.method(require('node:child_process'), 'spawn', (_, args) => {
-    child = Object.assign(new EventEmitter(), { operation: args[2], stdin: new PassThrough(), stdout: new PassThrough(), kill: t.mock.fn() });
+    child = Object.assign(new EventEmitter(), { operation: args[3], stdin: new PassThrough(), stdout: new PassThrough(), kill: t.mock.fn() });
     return child;
   });
   const runner = new Runner(__dirname, __dirname, (next) => {

@@ -1,12 +1,21 @@
 import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
-import { cpus, totalmem } from 'node:os';
+import { mkdirSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { dataFolder } from './platform';
 import { assetPath, documentUrl, isAppPage, validAction, webLink } from './policy';
 import { Runner } from './runner';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+// A profile named on the command line keeps tests away from the user's data.
+const data = app.commandLine.hasSwitch('user-data-dir') ? undefined : dataFolder(process.platform, process.env, homedir());
+if (data) {
+  mkdirSync(data, { recursive: true, mode: 0o700 });
+  app.setPath('userData', data);
+}
 
 async function openClient() {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
@@ -37,7 +46,8 @@ async function openClient() {
   const allowed = (event: IpcMainEvent | IpcMainInvokeEvent) => event.sender === view && event.senderFrame === view.mainFrame && isAppPage(view.mainFrame.url);
   const runner = new Runner(
     join(process.resourcesPath, 'native'),
-    join(app.getPath('userData'), 'models'),
+    // The worker refuses folders reached through a link or a short Windows name.
+    join(realpathSync.native(app.getPath('userData')), 'models'),
     (state) => {
       if (!view.isDestroyed() && isAppPage(view.mainFrame.url)) view.send('models:state', state);
     },
@@ -49,7 +59,7 @@ async function openClient() {
   });
   ipcMain.handle('models:hardware', (event) => {
     if (!allowed(event)) throw new Error('Open ModelSwarm first.');
-    return { chip: cpus()[0]?.model || 'Apple Silicon', gib: Math.round(totalmem() / 2 ** 30) };
+    return runner.hardware();
   });
   ipcMain.on('models:subscribe', (event) => {
     if (allowed(event)) runner.subscribe();

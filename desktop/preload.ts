@@ -4,6 +4,7 @@ import type { DesktopState, ModelSwarmDesktop } from './api';
 const desktop: ModelSwarmDesktop = {
   available: (saved) => ipcRenderer.invoke('models:available', saved),
   hardware: () => ipcRenderer.invoke('models:hardware'),
+  localCaches: process.platform === 'darwin',
   send(action) {
     ipcRenderer.send('models:action', action);
   },
