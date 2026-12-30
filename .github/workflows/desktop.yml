@@ -1,0 +1,188 @@
+name: Desktop apps
+
+# Builds, installs and runs the app on every system. The results are unsigned
+# and stay on the workflow run. Nothing here publishes a release.
+on:
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'cli/src/**'
+      - 'src/lib/desktop*.ts'
+      - 'src/components/desktop/**'
+      - '.github/workflows/desktop.yml'
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest system still sets which Linux versions the app runs on.
+          - { name: linux, os: ubuntu-22.04 }
+          - { name: windows, os: windows-2025 }
+          - { name: mac, os: macos-15 }
+    name: Build for ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Install the build tools
+        run: |
+          corepack enable
+          (cd .. && corepack yarn install --immutable)
+          corepack yarn install --immutable
+          python -m pip install --disable-pip-version-check --only-binary libtorrent ../cli
+          python -c "import sys; print('CLI_PYTHON=' + sys.executable)" >> "$GITHUB_ENV"
+      - name: Download the pinned inputs
+        run: corepack yarn inputs
+      - name: Build the site
+        run: cd .. && corepack yarn build
+      - name: Build the app
+        run: corepack yarn build
+      - name: Test the app code
+        run: corepack yarn test
+      - name: Test the worker
+        run: python -B -m unittest discover -s tests -p "*_test.py" -v
+        env:
+          PYTHONPATH: ../cli/src
+      - name: Check the bundled files and a loopback transfer
+        run: |
+          node tests/cache.mjs
+          native="build/ModelSwarm-$(node -p 'process.platform + "-" + process.arch')/resources/native"
+          [ "$RUNNER_OS" = macOS ] && native=build/ModelSwarm-darwin-arm64/ModelSwarm.app/Contents/Resources/native
+          [ "$RUNNER_OS" = Windows ] && python="$native/python/python.exe" || python="$native/python/bin/python3.11"
+          "$python" -IBS tests/loopback.py
+      - name: Make the installer
+        run: |
+          [ "$RUNNER_OS" = macOS ] && node build/app/installer.mjs || corepack yarn setup
+          mkdir installer
+          mv build/installer-*/ModelSwarm-* installer/
+          cat installer/*.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ModelSwarm-${{ matrix.name }}-unsigned
+          path: desktop/installer/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  run:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Another version of each system than the one that built the app.
+          # Ubuntu 24.04 and later also restrict Chromium's sandbox.
+          - { name: linux, os: ubuntu-24.04 }
+          - { name: windows, os: windows-2022 }
+          - { name: mac, os: macos-15 }
+    name: Install and run on ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    env:
+      QWEN: qwen2.5-0.5b-instruct-q4_k_m.gguf
+      QWEN_SHA256: 74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ModelSwarm-${{ matrix.name }}-unsigned
+          path: desktop/installer
+      - name: Install the test driver
+        run: |
+          corepack enable
+          corepack yarn install --immutable
+          corepack yarn exec tsc -p tsconfig.json
+          (cd installer && { command -v sha256sum >/dev/null && sha256sum -c *.sha256 || shasum -a 256 -c *.sha256; })
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem installer/*.exe
+          $done = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "Setup ended with $($done.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\Programs\ModelSwarm"
+          if (-not (Test-Path "$app\ModelSwarm.exe")) { throw 'The app is not installed' }
+          "MODELSWARM_APP=$app" >> $env:GITHUB_ENV
+      - name: Prepare the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          chmod +x installer/*.AppImage
+          echo "MODELSWARM_EXECUTABLE=$(realpath installer/*.AppImage)" >> "$GITHUB_ENV"
+          (cd build && ../installer/*.AppImage --appimage-extract >/dev/null)
+          echo "MODELSWARM_APP=$PWD/build/$(cd build && ls -d squashfs-root AppDir 2>/dev/null | head -1)" >> "$GITHUB_ENV"
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          echo "SCREEN=xvfb-run -a" >> "$GITHUB_ENV"
+      - name: Install on a Mac
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" installer/*.dmg
+          ditto "$RUNNER_TEMP/image/ModelSwarm.app" /Applications/ModelSwarm.app
+          hdiutil detach "$RUNNER_TEMP/image"
+          echo "MODELSWARM_APP=/Applications/ModelSwarm.app" >> "$GITHUB_ENV"
+      - name: Show the hardware the app detects
+        run: |
+          node --input-type=module -e "
+            import { native, python } from './tests/app.mjs';
+            import { spawnSync } from 'node:child_process';
+            console.log(spawnSync(python, ['-IBS', native + '/worker.py', 'hardware', '', ''], { encoding: 'utf8' }));"
+      - name: Download, run and reopen a model from Hugging Face
+        run: $SCREEN node tests/hub.mjs
+      - name: Pause and resume a download
+        run: node tests/transfer.mjs
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: desktop/qwen
+          key: qwen-74a4da8c9fdbcd15
+          enableCrossOsArchive: true
+      - name: Get the test model
+        run: |
+          mkdir -p qwen
+          [ -f "qwen/$QWEN" ] || curl -fsSL --retry 5 --retry-all-errors -o "qwen/$QWEN" "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/$QWEN"
+          node -e "const h=require('crypto').createHash('sha256');require('fs').createReadStream(process.argv[1]).on('data',d=>h.update(d)).on('end',()=>{if(h.digest('hex')!==process.env.QWEN_SHA256)throw Error('Unexpected model file')})" "qwen/$QWEN"
+      - name: Recheck a changed model file
+        run: QWEN_FILE="qwen/$QWEN" node tests/recheck.mjs
+      - name: Use the whole app offline
+        run: QWEN_FILE="qwen/$QWEN" $SCREEN node tests/smoke.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots-${{ matrix.name }}
+          path: desktop/build/*-smoke.png
+          if-no-files-found: ignore
+          retention-days: 14
