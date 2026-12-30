@@ -23,7 +23,7 @@ const POINTS: Point[] = [
   },
   {
     title: 'Collect feedback on a file',
-    body: 'Link a hub’s discussion to a signed release. Readers can compare results for the exact GGUF and report slow runs or failures. Try the public Qwen thread.',
+    body: 'Link a community’s discussion to a signed release. Readers can compare results for the exact GGUF and report slow runs or failures. Try the public Qwen thread.',
     today: true,
   },
   {

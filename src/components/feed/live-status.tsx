@@ -34,10 +34,10 @@ export function LiveStatus() {
   const { phase, checkedAt, readAt, followed, reached } = useHubs();
   useLiveCheck();
   if (!canReadHubs) return <p className={styles.status}>Saved posts from {day}. This copy works offline.</p>;
-  const hubs = followed.length === 1 ? 'your hub' : `${followed.length} hubs`;
+  const hubs = followed.length === 1 ? 'your community' : `${followed.length} communities`;
   const shown = readAt ? `Showing posts from ${time.format(readAt)}.` : `Showing posts saved on ${day}.`;
   const status = !followed.length
-    ? 'You follow no hubs.'
+    ? 'You follow no communities.'
     : phase === 'checking'
       ? `Checking ${hubs} for new posts…`
       : phase === 'live' && reached

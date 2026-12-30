@@ -256,7 +256,8 @@ html:has(.activity) {
     inset: auto 0 0;
     z-index: 10;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    /* “Communities” is wider than a fifth of a 320px screen, so its column can grow. */
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(max-content, 1fr) minmax(0, 1fr);
     align-items: center;
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--rule);

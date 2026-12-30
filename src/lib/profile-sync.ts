@@ -120,7 +120,7 @@ async function copyAll() {
     if (!uncopiedPosts().length) break;
   }
   const left = uncopiedPosts().length;
-  change({ phase: 'idle', ...(left && { problem: problem ?? 'Some hubs did not answer, so not every post is copied yet.' }) });
+  change({ phase: 'idle', ...(left && { problem: problem ?? 'Some communities did not answer, so not every post is copied yet.' }) });
 }
 
 let queue: Promise<unknown> = Promise.resolve();

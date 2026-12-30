@@ -29,7 +29,7 @@ function NostrFaceSources({ file, openFace, pirateFace }: { file: typeof demoFil
         )}
       </p>
       <details>
-        <summary>Indexer signature checked on {source.observedAt}</summary>
+        <summary>Signed by the indexer · checked on {source.observedAt}</summary>
         <p>The NostrFace indexer signed this listing. Check the original model card for authorship.</p>
         <ul className={styles.files}>
           <li>

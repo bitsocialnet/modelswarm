@@ -1,5 +1,5 @@
 import type { HubSnapshot } from '../lib/hub-feed.ts';
-import { defaultHub } from '../lib/social-state.ts';
+import { defaultHub, defaultHubOwner } from '../lib/social-state.ts';
 import { curatedThreads } from './curated-threads.ts';
 import thread from './qwen-thread.json' with { type: 'json' };
 import release from './demo-release.json' with { type: 'json' };
@@ -24,7 +24,7 @@ export const savedHubs: HubSnapshot[] = [
       {
         cid: thread.postCid,
         hub: thread.community,
-        author: '12D3KooWAnQ5KXPm4KsJznawGTHHSoB2p8rUb1wGR8N3uQa8jyHG',
+        author: defaultHubOwner,
         timestamp: 1797076399,
         release: { cid: thread.releaseCid, publisher: thread.publisher, name: 'modelswarm/qwen2.5-0.5b-instruct-gguf', version: release.version, timestamp: 1795699670 },
         upvotes: 0,

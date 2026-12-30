@@ -83,12 +83,12 @@ export function Feed() {
               No discussion yet. <a href='#/release#write-reply'>Ask the first question</a> about Qwen.
             </>
           ) : tab === 'following' ? (
-            'Nothing from the people you follow in these hubs yet.'
+            'Nothing from the people you follow in these communities yet.'
           ) : followed.length ? (
-            'No posts in your hubs yet.'
+            'No posts in your communities yet.'
           ) : (
             <>
-              You follow no hubs. <a href='#/hubs'>Choose a hub</a>
+              You follow no communities. <a href='#/hubs'>Choose a community</a>
             </>
           )}
         </p>
@@ -111,8 +111,8 @@ export function Feed() {
       )}
       {(tab === 'all' || tab === 'release') && <Listings limit={tab === 'all' ? 3 : 8} except={tab === 'all' ? undefined : copies} />}
       <p className={styles.end}>
-        You’re up to date{followed.length > 0 && ` with ${followed.length} ${followed.length === 1 ? 'hub' : 'hubs'}`}.{' '}
-        <a href='#/hubs'>{followed.length === 1 ? 'Follow another hub' : 'Choose hubs'}</a>
+        You’re up to date{followed.length > 0 && ` with ${followed.length} ${followed.length === 1 ? 'community' : 'communities'}`}.{' '}
+        <a href='#/hubs'>{followed.length === 1 ? 'Follow another community' : 'Choose communities'}</a>
       </p>
     </>
   );

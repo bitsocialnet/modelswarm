@@ -8,7 +8,7 @@ const groups = [
   ['Explore', ['All models', '#/models'], ['Under 1 GB', '#/models?size=1000000000'], ['GGUF', '#/models?format=GGUF']],
   [
     'Community',
-    ['Hubs', '#/hubs'],
+    ['Communities', '#/hubs'],
     ['Run reports', '#/runs'],
     ['Share a run', '#/share'],
     ['Discuss Qwen', '#/release#discussion-title'],

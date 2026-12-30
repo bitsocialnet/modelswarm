@@ -24,7 +24,7 @@ const titles: Record<string, string> = {
   '/how': 'How it works',
   '/release': 'Qwen2.5-0.5B-Instruct',
   '/profile': 'Profile',
-  '/hubs': 'Hubs',
+  '/hubs': 'Communities',
   '/you': 'You',
   '/share': 'Share a run',
 };

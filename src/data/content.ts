@@ -53,7 +53,7 @@ export const FAQ: Question[] = [
   },
   {
     q: 'What if a site goes offline?',
-    a: 'Another copy of ModelSwarm can follow the same communities. A cached catalogue still shows the files it knows about. A download needs someone with a copy, and a conversation needs a reachable hub to receive new posts.',
+    a: 'Another copy of ModelSwarm can follow the same communities. A cached catalogue still shows the files it knows about. A download needs someone with a copy, and a conversation needs a reachable community to receive new posts.',
     more: { label: 'About mirrors', href: '#/how#mirrors' },
   },
 ];
@@ -102,5 +102,5 @@ export const USEFUL_ALONE_AFTER = 2;
 export const QUESTIONS = [
   { text: 'Who publishes first?', anchor: 'who-publishes-first' },
   { text: 'How do run reports stay honest and comparable?', anchor: 'run-reports' },
-  { text: 'Which models should the mirror hub list?', anchor: 'mirror-records-and-the-mirror-hub' },
+  { text: 'Which models should the mirror community list?', anchor: 'mirror-records-and-the-mirror-hub' },
 ];

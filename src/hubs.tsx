@@ -10,13 +10,13 @@ import { socialState, updateSocialState } from './lib/social-store';
 import { Footer } from './sections/footer';
 import styles from './hubs.module.css';
 
-const name = (address: string, hub?: HubSnapshot) => hub?.title ?? `Hub …${address.slice(-6)}`;
+const name = (address: string, hub?: HubSnapshot) => hub?.title ?? `Community …${address.slice(-6)}`;
 
 // Follows or unfollows a hub, and says what happens next.
 function follow(address: string) {
   const { hubs, live } = socialState();
   const following = hubs.includes(address);
-  if (!following && hubs.length >= maxHubs) return `You can follow up to ${maxHubs} hubs. Unfollow one first.`;
+  if (!following && hubs.length >= maxHubs) return `You can follow up to ${maxHubs} communities. Unfollow one first.`;
   updateSocialState({ hubs: toggled(hubs, address) });
   if (following) return '';
   if (!live) return 'Added. Press Check now to read its posts.';
@@ -47,11 +47,11 @@ export default function Hubs() {
     <>
       <main id='main' className={`wrap ${styles.main}`}>
         <header className={styles.head}>
-          <h1>Hubs</h1>
-          <p>A hub is a forum that lists releases. Its owner sets the rules, and no single site controls it. The hubs you follow fill your feed.</p>
+          <h1>Communities</h1>
+          <p>A community is a forum that lists releases. Its owner sets the rules, and no single site controls it. The communities you follow fill your feed.</p>
         </header>
         <LiveStatus />
-        <ul className={styles.list} aria-label='Hubs you follow'>
+        <ul className={styles.list} aria-label='Communities you follow'>
           {followed.map((address) => {
             const hub = read(address);
             return (
@@ -60,7 +60,7 @@ export default function Hubs() {
                   <h2>
                     <a href={`#/hubs?hub=${address}`}>{name(address, hub)}</a>
                   </h2>
-                  <p>{hub ? hub.description : 'Nothing could be read from this hub yet.'}</p>
+                  <p>{hub ? hub.description : 'Nothing could be read from this community yet.'}</p>
                   {hub && (
                     <ul className='meta' aria-label='Activity'>
                       {facts(hub).map((fact) => (
@@ -76,7 +76,7 @@ export default function Hubs() {
             );
           })}
         </ul>
-        {!followed.length && <p className={styles.empty}>You follow no hubs, so your feed is empty. Add one by its address.</p>}
+        {!followed.length && <p className={styles.empty}>You follow no communities, so your feed is empty. Add one by its address.</p>}
         <AddHub followed={followed} />
       </main>
       <Footer />
@@ -89,7 +89,7 @@ function AddHub({ followed }: { followed: string[] }) {
   const [status, setStatus] = useState('');
   return (
     <section className={styles.add} aria-labelledby='add-hub'>
-      <h2 id='add-hub'>Follow another hub</h2>
+      <h2 id='add-hub'>Follow another community</h2>
       <p>
         Paste the address its owner shares. It starts with 12D3KooW. Any Bitsocial community works, and you can{' '}
         <a href='https://github.com/bitsocialnet/bitsocial-cli'>run your own</a>.
@@ -98,15 +98,15 @@ function AddHub({ followed }: { followed: string[] }) {
         onSubmit={(event) => {
           event.preventDefault();
           const value = address.trim();
-          if (!isKey(value)) setStatus('That is not a hub address. It has 52 characters and starts with 12D3KooW.');
-          else if (followed.includes(value)) setStatus('You already follow this hub.');
+          if (!isKey(value)) setStatus('That is not a community address. It has 52 characters and starts with 12D3KooW.');
+          else if (followed.includes(value)) setStatus('You already follow this community.');
           else {
             setStatus(follow(value));
             if (socialState().hubs.includes(value)) setAddress('');
           }
         }}
       >
-        <label htmlFor='hub-address'>Hub address</label>
+        <label htmlFor='hub-address'>Community address</label>
         <div>
           <input id='hub-address' value={address} onChange={(event) => setAddress(event.target.value)} autoComplete='off' autoCapitalize='none' spellCheck={false} />
           <button type='submit' className='button button-create'>
@@ -128,7 +128,7 @@ function Hub({ address, hub, followed }: { address: string; hub?: HubSnapshot; f
         <header className={styles.head}>
           <a className={styles.back} href='#/hubs'>
             <ArrowLeftIcon size={14} />
-            Hubs
+            Communities
           </a>
           <h1>{name(address, hub)}</h1>
           {hub?.description && <p>{hub.description}</p>}
@@ -159,7 +159,7 @@ function Hub({ address, hub, followed }: { address: string; hub?: HubSnapshot; f
               <SignedPosts items={items} label={'Posts in ' + name(address, hub)} />
             ) : (
               <p className={styles.empty}>
-                {hub ? 'No posts to show yet.' : followed ? 'Nothing has been read from this hub yet.' : 'Follow this hub to read its posts.'}
+                {hub ? 'No posts to show yet.' : followed ? 'Nothing has been read from this community yet.' : 'Follow this community to read its posts.'}
               </p>
             )}
             {hub && (!hub.complete || hub.skipped.length > 0) && (
@@ -171,9 +171,9 @@ function Hub({ address, hub, followed }: { address: string; hub?: HubSnapshot; f
             {hub?.rules.map((rule) => (
               <p key={rule}>{rule}</p>
             ))}
-            {hub && !hub.votes && <p>This hub does not take votes from readers.</p>}
+            {hub && !hub.votes && <p>This community does not take votes from readers.</p>}
             <h2>Address</h2>
-            <p>Share it so others can follow this hub.</p>
+            <p>Share it so others can follow this community.</p>
             <code>{address}</code>
           </aside>
         </div>

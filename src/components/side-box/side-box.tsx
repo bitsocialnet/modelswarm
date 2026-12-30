@@ -28,7 +28,7 @@ export function RunReportsPlanned({ id, lead }: { id: string; lead: string }) {
         ))}
       </ul>
       <p className={styles.planned}>
-        Planned after the mirror hub. <a href={doc('roadmap.md#4-run-reports-and-discussion')}>Roadmap</a>
+        Planned after the mirror community. <a href={doc('roadmap.md#4-run-reports-and-discussion')}>Roadmap</a>
       </p>
     </SideBox>
   );
@@ -37,9 +37,11 @@ export function RunReportsPlanned({ id, lead }: { id: string; lead: string }) {
 export function DiscussionPlanned({ id }: { id: string }) {
   return (
     <SideBox id={id} title='Discussion'>
-      <p>Threads about this model will show here from the hubs that list it: benchmarks, fine-tune requests, license questions and whether it runs on your machine.</p>
+      <p>
+        Threads about this model will show here from the communities that list it: benchmarks, fine-tune requests, license questions and whether it runs on your machine.
+      </p>
       <p className={styles.planned}>
-        Browser discussion for imported models is planned. The CLI can reply to a signed release shared in a hub.{' '}
+        Browser discussion for imported models is planned. The CLI can reply to a signed release shared in a community.{' '}
         <a href={doc('catalogue/README.md#publish-and-discuss-in-a-community')}>How to reply</a>
       </p>
     </SideBox>

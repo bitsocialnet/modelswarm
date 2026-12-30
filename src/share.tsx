@@ -18,7 +18,7 @@ files.sort((a, b) => Number(hubFor(b.file.sha256) !== undefined) - Number(hubFor
 
 function destination(sha256: string) {
   const hub = hubFor(sha256);
-  return !hub ? 'Saves on this device until a hub lists this file' : hub === defaultHub ? 'Posts to the ModelSwarm hub' : 'Posts to a public hub';
+  return !hub ? 'Saves on this device until a community lists this file' : hub === defaultHub ? 'Posts to the ModelSwarm community' : 'Posts to a public community';
 }
 
 // Where “Share a run” starts. A report belongs to one exact file, so the first question is which one.

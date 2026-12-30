@@ -122,7 +122,7 @@ export function DiscussionComposer({
               {!sharedGateway &&
                 (!canPost
                   ? busy
-                    ? ' Connecting to the hub. You can publish once it answers.'
+                    ? ' Connecting to the community. You can publish once it answers.'
                     : checkPeers
                       ? ' Press “Check live replies” before you publish. It connects to peers, who can see your IP address.'
                       : ' Connect in discussion settings before you publish.'

@@ -75,7 +75,7 @@ export default function You() {
                 <SignedPosts items={posts} label='Your posts' />
               ) : (
                 <p>
-                  Nothing in the hubs you follow yet. <a href='#/share'>Share a run</a> or see the ones <a href='#/runs?view=mine'>saved on this device</a>.
+                  Nothing in the communities you follow yet. <a href='#/share'>Share a run</a> or see the ones <a href='#/runs?view=mine'>saved on this device</a>.
                 </p>
               )}
             </section>
@@ -139,9 +139,9 @@ function Services() {
 
   return (
     <details className={styles.services}>
-      <summary>Routers and gateways</summary>
+      <summary>Connection settings</summary>
       <p>
-        Routers tell your browser which peers have a hub. Gateways fetch signed posts when peers cannot be reached. Neither can change a post, but both see your IP
+        Routers tell your browser which peers have a community. Gateways fetch signed posts when peers cannot be reached. Neither can change a post, but both see your IP
         address and what you ask for. Your browser asks all the routers, and all the gateways when it needs one.
       </p>
       <form
@@ -161,7 +161,7 @@ function Services() {
         </label>
         <div className={styles.actions}>
           <button type='submit' className='button button-small'>
-            Save services
+            Save settings
           </button>
           {network && (
             <button

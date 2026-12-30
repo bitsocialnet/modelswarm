@@ -49,7 +49,7 @@ const places = {
   home: { label: 'Home', href: '#/', Icon: HomeIcon, paths: ['/'] },
   models: { label: 'Models', href: '#/models', Icon: ModelsIcon, paths: ['/models', '/model', '/hub', '/release'] },
   runs: { label: 'Run reports', href: '#/runs', Icon: RunsIcon, paths: ['/runs'] },
-  hubs: { label: 'Hubs', href: '#/hubs', Icon: HubsIcon, paths: ['/hubs'] },
+  hubs: { label: 'Communities', href: '#/hubs', Icon: HubsIcon, paths: ['/hubs'] },
   you: { label: 'You', href: '#/you', Icon: YouIcon, paths: ['/you'] },
   how: { label: 'How it works', href: '#/how', Icon: HelpIcon, paths: ['/how'] },
 };

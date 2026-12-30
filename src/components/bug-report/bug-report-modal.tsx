@@ -370,7 +370,7 @@ function Report({ dismiss }: { dismiss: () => void }) {
           )}
           <label className={styles.destination}>
             <input type='checkbox' required checked={useReportsHub} onChange={(event) => setUseReportsHub(event.target.checked)} />
-            <span>Add the Bug Reports hub for this report only. Public Bitsocial routers will see the lookup.</span>
+            <span>Add the Bug Reports community for this report only. Public Bitsocial routers will see the lookup.</span>
           </label>
           <footer>
             <span>
