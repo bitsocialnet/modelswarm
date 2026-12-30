@@ -71,6 +71,11 @@ async function exercise(cold) {
     page.on('console', (m) => {
       if (m.type() === 'error' && m.text().includes('Content Security Policy')) errors.push(m.text().slice(0, 150));
     });
+    // Live posts contact Bitsocial routers from every page. Turn them off to see what a file asks for by itself.
+    await page.evaluate(() => localStorage.setItem('modelswarm.social.v1', JSON.stringify({ live: false })));
+    await client.evaluate(() => {
+      globalThis.remote = [];
+    });
     await page.reload({ waitUntil: 'networkidle' });
     if (cold) {
       const input = page.getByRole('searchbox', { name: 'Search models' });
