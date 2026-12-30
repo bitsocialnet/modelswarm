@@ -23,6 +23,15 @@ test('publishing at the reply limit displaces the oldest reply only for a new CI
 });
 
 const page = (...cids: string[]) => ({ comments: cids.map((cid) => ({ cid })) });
+// Real pages repeat each signed record.
+const full = (from: number, to: number, content = (n: number) => `Reply ${n}`) => ({
+  comments: Array.from({ length: from - to + 1 }, (_, i) => ({ cid: String(from - i), raw: { comment: { n: from - i, content: content(from - i) } } })),
+});
+const verifyRecord = async (raw: string) => {
+  const { n, content } = JSON.parse(raw);
+  return { ...reply(n), text: content };
+};
+const noFetch = async (cid: string): Promise<string> => assert.fail(`unexpected request for ${cid}`);
 const scan = {
   pages: {},
   pageCids: {},
@@ -95,6 +104,62 @@ test('only a thread known to have no children reports a complete empty list with
     assert.deepEqual(await readDiscussionReplies({ ...scan, childCount }), { replies: [], truncated: true });
   }
   assert.deepEqual(await readDiscussionReplies({ ...scan, pages: { best: page('1') }, childCount: 2 }), { replies: [reply(1)], truncated: true });
+});
+
+test('a long thread is read across its pages without a request for each reply', async () => {
+  const linked: Record<string, object> = { second: { ...full(100, 51), nextCid: 'third' }, third: full(50, 1) };
+  const getPage = async (cid: string) => linked[cid] as ReturnType<typeof full>;
+  const pages = { new: { ...full(150, 101), nextCid: 'second' } };
+  const result = await readDiscussionReplies({ ...scan, pages, getPage, fetchRecord: noFetch, verifyReply: verifyRecord, childCount: 150 });
+  assert.equal(result.truncated, false);
+  assert.deepEqual(
+    result.replies.map(({ timestamp }) => timestamp),
+    Array.from({ length: 150 }, (_, i) => 150 - i),
+  );
+});
+
+test('runs of one file are found behind any number of runs of other files', async () => {
+  const content = (n: number) => (n % 500 === 1 ? 'ours' : 'another file');
+  const pages = { new: { ...full(3000, 1501, content), nextCid: 'older' } };
+  const getPage = async () => full(1500, 1, content);
+  let checked = 0;
+  const verifyReply = async (raw: string) => {
+    checked++;
+    return verifyRecord(raw);
+  };
+  const wanted = (text: string) => text === 'ours';
+  const result = await readDiscussionReplies({ ...scan, pages, getPage, fetchRecord: noFetch, verifyReply, wanted, childCount: 3000 });
+  assert.deepEqual([result.replies.map(({ timestamp }) => timestamp), result.truncated], [[2501, 2001, 1501, 1001, 501, 1], false]);
+  assert.equal(checked, 6);
+  // A page without the records still works, and what does not match is not counted as missing.
+  const bare = await readDiscussionReplies({
+    ...scan,
+    pages: { new: page('2', '1') },
+    fetchRecord: async (cid) => JSON.stringify({ n: Number(cid), content: content(Number(cid)) }),
+    verifyReply: verifyRecord,
+    wanted,
+    childCount: 2,
+  });
+  assert.deepEqual([bare.replies.length, bare.truncated], [1, false]);
+});
+
+test('a record the hub changed is fetched again before it is left out', async () => {
+  const verifyReply = async (raw: string) => {
+    if (raw.includes('changed')) throw new Error('CID mismatch');
+    return verifyRecord(raw);
+  };
+  const pages = { new: full(1, 1, () => 'changed') };
+  const fetchRecord = async () => JSON.stringify({ n: 1, content: 'signed' });
+  assert.deepEqual(await readDiscussionReplies({ ...scan, pages, fetchRecord, verifyReply }), { replies: [{ ...reply(1), text: 'signed' }], truncated: false });
+});
+
+test('the replies a thread carries are used when its newest page cannot be read', async () => {
+  const getPage = async (cid: string) => {
+    if (cid === 'newest') throw new Error('page unavailable');
+    return page('1');
+  };
+  const pages = { best: { ...page('2', '3'), nextCid: 'more' } };
+  assert.deepEqual(await readDiscussionReplies({ ...scan, pages, pageCids: { new: 'newest' }, getPage }), { replies: [reply(3), reply(2), reply(1)], truncated: true });
 });
 
 test('cancellation during a page or reply read rejects the entire load', async () => {

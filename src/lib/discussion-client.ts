@@ -20,13 +20,17 @@ export type { DiscussionReply, DiscussionTarget } from './discussion-client-prot
 export type { DiscussionSnapshot } from './discussion-snapshot';
 export type DiscussionChallenge = { prompts: string[] };
 export type DiscussionOptions = { signal?: AbortSignal };
+export type DiscussionLoadOptions = DiscussionOptions & {
+  /** Keeps only the replies that name one of these files by SHA-256. */
+  files?: readonly string[];
+};
 export type DiscussionReplyOptions = DiscussionOptions & {
   expectedAuthor: string;
   onPublishAttempt?: () => void;
   onChallenge?: (challenge: DiscussionChallenge) => Promise<string[]>;
 };
 export type DiscussionClient = {
-  load(options?: DiscussionOptions): Promise<DiscussionSnapshot>;
+  load(options?: DiscussionLoadOptions): Promise<DiscussionSnapshot>;
   identity(mode: 'preview' | 'create'): Promise<string>;
   importIdentity(privateKey: string): Promise<string>;
   forgetIdentity(): Promise<void>;
@@ -237,10 +241,10 @@ export async function connectDiscussion(
 }
 
 // Never expose the gateway as a publishing client or hand it a signing key.
-export async function readPublicGateway(target: DiscussionTarget, signal: AbortSignal): Promise<DiscussionSnapshot> {
+export async function readPublicGateway(target: DiscussionTarget, signal: AbortSignal, files?: readonly string[]): Promise<DiscussionSnapshot> {
   const client = await openClient(gatewayNetwork(), target, undefined, signal);
   try {
-    return await client.load({ signal });
+    return await client.load({ signal, files });
   } finally {
     await client.close();
   }
@@ -375,6 +379,7 @@ async function openClient(network: Network, target: DiscussionTarget, onIdentity
     },
     async load(options = {}) {
       const signal = combinedSignal(options.signal);
+      const files = options.files && new Set(options.files);
       let thread: NativeComment | undefined;
       let snapshot: DiscussionSnapshot;
       try {
@@ -388,6 +393,7 @@ async function openClient(network: Network, target: DiscussionTarget, onIdentity
           getPage: (cid, scanSignal) => bounded(replies.getPage({ cid, abortSignal: scanSignal }), scanSignal, readTimeout),
           fetchRecord,
           verifyReply: (raw, cid, scanSignal) => bounded(verifyDiscussionReply(raw, cid, target), scanSignal, readTimeout),
+          wanted: files && ((text) => text.match(/\b[a-f0-9]{64}\b/g)?.some((hash) => files.has(hash)) === true),
           timeoutMs: readTimeout,
           signal,
         });
