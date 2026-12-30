@@ -6,7 +6,7 @@ import { Copy, RunSetup } from './components/run-setup/run-setup';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { ArrowLeftIcon } from './components/icons/icons';
 import { SignedPosts } from './components/feed/feed';
-import { LiveStatus } from './components/feed/live-status';
+import { LiveNotice, LiveStatus } from './components/feed/live-status';
 import { SectionLink } from './components/section-head/section-head';
 import { Signer } from './components/person/person';
 import { personFor } from './lib/people';
@@ -18,10 +18,11 @@ import { isDesktop, useDesktopSnapshot, useDesktopActivity } from './lib/desktop
 import { isSharedGatewayPath } from './lib/discussion-origin';
 import { reportBadge, threadLink } from './lib/discussion-links';
 import { runsOf } from './lib/hub-feed';
-import { useHubs } from './lib/hub-reader';
+import { canReadHubs, useHubs } from './lib/hub-reader';
 import { useOpenThread } from './lib/open-thread-reader';
 import { hubFile, hubPage, hubQuery, inspectHub, readHubSelection, signCommand, publisherKey, type HubFile, type HubSelection, type HubSnapshot } from './lib/hub';
 import { readPins, pinKey, pinPage, type ModelPin } from './lib/saved-models';
+import { useSocialState } from './lib/social-store';
 import type { VerifiedBundle } from './lib/verify-bundle';
 import { sampleFromLink, settingsFromLink, settingsPage } from './lib/model-fit';
 import modelPage from './model-page.module.css';
@@ -454,12 +455,14 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
       : (library.resume?.hub?.snapshot ??
         bundledSnapshot(selection) ??
         (saved ? { repo, revision, files: [saved.file], observedAt: saved.observedAt, count: 1 } : undefined));
-  // A reader who just searched for or typed this repository already asked for
-  // its file list. A link opened from elsewhere waits for the button. The header
-  // search can ask again, or for another revision, while this page is open.
-  const asked = (location.state as { check?: boolean } | null)?.check === true;
+  // Runs name a file by its hash, so a link to a model shows them only once its file
+  // list is here. A reader who searched for this repository asked for the list. For a
+  // link opened from elsewhere, the switch for live posts decides, and without it the
+  // button does. The header search can ask again while this page is open.
+  const { live } = useSocialState();
+  const automatic = (location.state as { check?: boolean } | null)?.check === true || (live && canReadHubs);
   const start = useEffectEvent(() => {
-    if (asked && !snapshot) void lookup();
+    if (automatic && !snapshot) void lookup();
   });
   useEffect(
     () => () => {
@@ -497,11 +500,17 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
           {selection.path && <code>{selection.path}</code>}
           {selection.file && <code>SHA-256 · {selection.file}</code>}
           {error && <p role='alert'>{error}</p>}
-          <button type='button' disabled={loading} className='button button-primary' onClick={() => void lookup()}>
-            {loading ? 'Checking…' : 'Load files from Hugging Face'}
-          </button>
-          <p>Shows the sizes, what fits your machine and the command to run it. No weights are downloaded yet.</p>
-          {selection.file && <FileRuns sha256={selection.file} />}
+          {automatic && !error ? (
+            <p role='status'>Loading the file list from Hugging Face…</p>
+          ) : (
+            <>
+              <button type='button' disabled={loading} className='button button-primary' onClick={() => void lookup()}>
+                {loading ? 'Checking…' : 'Load files from Hugging Face'}
+              </button>
+              <p>Shows the sizes, what fits your machine and the command to run it. No weights are downloaded yet.</p>
+            </>
+          )}
+          {selection.file ? <FileRuns sha256={selection.file} /> : <LiveNotice />}
           {offline && available && (
             <a href={publish ? offline + '#publish' : shared ? settingsPage(offline, shared, sampleFromLink(params)) + '#setup' : offline}>
               Browse {available.count} bundled files offline at revision {available.revision.slice(0, 10)}

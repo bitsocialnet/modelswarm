@@ -105,7 +105,10 @@ export default function You() {
                   <input type='checkbox' checked={live} onChange={(event) => updateSocialState({ live: event.target.checked, noted: true })} />
                   <span>Load new posts when I open ModelSwarm</span>
                 </label>
-                <p>Other peers and public Bitsocial services can see your IP address while it checks. With this off, you see saved posts until you press Check now.</p>
+                <p>
+                  Other peers and public Bitsocial services can see your IP address while it checks. So can Hugging Face when you open a model, because its file list
+                  comes from there. With this off, nothing loads until you press a button.
+                </p>
                 <Services />
               </>
             )}
