@@ -315,6 +315,8 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     setPhase('connecting');
     setStatus('Connecting to Bitsocial…');
     const usePeers = allowPublic && !endpoint.trim();
+    // The limit is for finding the thread. A long one may take more time to read, and keeps the replies it got to.
+    const within = (limit: number) => AbortSignal.any([controller.signal, AbortSignal.timeout(limit)]);
     try {
       const { connectDiscussion } = await import('../../lib/discussion-client');
       if (generation.current !== current) return;
@@ -336,8 +338,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
       setConnected(true);
       setPhase('loading');
       setStatus('Checking signatures…');
-      const signal = usePeers ? AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]) : controller.signal;
-      const result = await next.load({ signal, files });
+      const result = await next.load({ signal: controller.signal, finding: usePeers ? within(20_000) : undefined, files });
       if (generation.current !== current) return;
       setLive(result);
       onThreadChange?.(target);
@@ -353,7 +354,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         try {
           const { readPublicGateway } = await import('../../lib/discussion-client');
           if (generation.current !== current) return;
-          const result = await readPublicGateway(target, AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]), files);
+          const result = await readPublicGateway(target, controller.signal, files, within(15_000));
           if (generation.current !== current) return;
           setLive(result);
           onThreadChange?.(target);
