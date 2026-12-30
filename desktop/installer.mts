@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { checkCandidate, digest, installerOptions } from './installer-policy.mjs';
+import { digest } from './inputs.mjs';
+import { checkCandidate, installerOptions } from './installer-policy.mjs';
 
 function run(tool: string, args: string[]) {
   execFileSync(tool, args, { stdio: 'inherit' });

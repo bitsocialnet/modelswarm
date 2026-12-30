@@ -27,7 +27,7 @@ SOURCES = (
     "cli/src/modelswarm/bridge/forge-hosting.mjs", "cli/src/modelswarm/bridge/protocol.mjs",
     "desktop/*.ts", "desktop/*.mts", "desktop/*.py",
     "desktop/tsconfig.json", "desktop/package.json", "desktop/yarn.lock", "desktop/licenses/*.txt",
-    "desktop/README.md", "desktop/PACKAGING.md", "desktop/tests/*.py", "desktop/tests/*.mjs", "desktop/tests/*.cjs",
+    "desktop/icons/icon.ico", "desktop/icons/icon.png", "desktop/README.md", "desktop/PACKAGING.md", "desktop/tests/*.py", "desktop/tests/*.mjs", "desktop/tests/*.cjs",
 )
 
 
