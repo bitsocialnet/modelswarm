@@ -1,6 +1,6 @@
 # Finding repeat users for ModelSwarm
 
-Started 12 December 2026. Updated 21 December 2026. Use the first thirty days to test the following goals, then review on 11 January 2027. These are targets. The catalogue size, project tests and pull request activity are not evidence of adoption.
+Started 12 December 2026. Updated 30 December 2026. Use the first thirty days after launch to test the following goals, then review them. The launch waits for the [launch gates](#launch-gates), not for a date. These are targets. The catalogue size, project tests and pull request activity are not evidence of adoption.
 
 ## The decision we want to improve
 
@@ -35,7 +35,9 @@ For a first-use study, rotate the order of the clients. Start with clean profile
 | Did they return? | A second action on another day using the rules below. |
 | Did the publisher link back? | With permission, confirm a voluntary working link on a publisher-controlled page. Check the release ID, bundle, file and discussion destination from a fresh profile. |
 
-## First month
+## First month after launch
+
+The days count from the announcement. Until then, contact nobody to promote ModelSwarm.
 
 | When | Work | Evidence to collect |
 | --- | --- | --- |
@@ -44,11 +46,11 @@ For a first-use study, rotate the order of the clients. Start with clean profile
 | Days 11–20 | Cover twenty useful models with variants chosen from actual requests. Ask for missing hardware, slow runs and failures. Check one report on a second mirror and repeat a run with the same settings. | Record how often reports change file choice. Separate Apple unified memory, discrete GPU, CPU and browser runs. Avoid averaging incompatible benchmarks. |
 | Days 21–30 | Revisit the first two groups. Ask what model they chose next and what changed as a result of feedback. Remove the main site from one test and retry the core flow. | Count completed second actions and publishers who voluntarily return. Decide where to invest next. |
 
-Start with opt-in conversations in existing local AI and quantization communities. Ask about the last file they chose, a download they gave up on, and what they had to check elsewhere. Observe behavior before explaining the product. A useful publisher invitation is “Can I help you publish one signed GGUF release and collect reports on the exact files you already distribute?” Respect community rules and individual consent. No automated outreach or manufactured votes.
+After launch, start with opt-in conversations in existing local AI and quantization communities. Ask about the last file they chose, a download they gave up on, and what they had to check elsewhere. Observe behavior before explaining the product. A useful publisher invitation is “Can I help you publish one signed GGUF release and collect reports on the exact files you already distribute?” Respect community rules and individual consent. No automated outreach or manufactured votes.
 
 ## Scorecard
 
-| 30-day target | Counting rule |
+| Target, 30 days after launch | Counting rule |
 | --- | --- |
 | 5 independent publishers | Five unaffiliated publishers control their keys and each signs at least one real release. Curated imports and project keys do not count. |
 | 20 useful models | A person can select an appropriate variant and obtain the exact file. Confirm demand and successful delivery. Listing twenty repositories only supplies candidates. |
@@ -65,4 +67,15 @@ Measure return use separately. Among people who have had at least seven days to 
 
 ## Launch gates
 
-Follow the [Show HN guidelines](https://news.ycombinator.com/showhn.html). Wait until a stranger can reach a real result without an account, a tutorial or copying RPC settings. Have several independent signed releases and useful reports, an honest description of the supported platforms, a working fallback mirror and evidence of recovery from a failed download. Show a repeatable action and report limitations. Wait for a signed, clean-machine-tested installer and repeat use before a Product Hunt launch. The [roadmap](../roadmap.md) tracks engineering priorities.
+Decided 30 December 2026. **No outreach and no advertising until ModelSwarm is ready.** That covers Show HN, Twitter, posts in other communities and messages to publishers. Someone who tries it while it is awkward is unlikely to come back. Ready means a very good experience for the person using it. The definition and its checks will be listed here once they are agreed.
+
+Launching with no users is fine if the announcement says so plainly. Reports from outside the project, releases signed by independent publishers and repeat use are goals for after launch. The [scorecard](#scorecard) counts them, and none of them is a condition for announcing.
+
+These hold for any announcement:
+
+- A stranger can reach a real result without an account, a tutorial or copying RPC settings.
+- The announcement names the platforms that work, the known limits and how many people use it.
+- A fallback mirror works, and a failed download has been shown to recover.
+- It follows the [Show HN guidelines](https://news.ycombinator.com/showhn.html).
+
+Wait for a signed, clean-machine-tested installer and repeat use before a Product Hunt launch. The [roadmap](../roadmap.md) tracks engineering priorities.

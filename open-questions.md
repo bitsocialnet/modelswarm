@@ -2,11 +2,19 @@
 
 The [adoption plan](docs/pmf-plan.md) defines the first group of users, the evidence to gather and when to reconsider. The questions below remain open unless marked decided.
 
+## Launch
+
+Outreach and advertising [wait until ModelSwarm is ready](docs/pmf-plan.md#launch-gates) (decided 30 December 2026).
+
+- Do we launch first for people comfortable with a terminal, and say so in the announcement, or wait for the desktop app? The site and the CLI work today. The app still needs signing, notarization, licence notices and a [clean-machine test](roadmap.md#1-make-a-first-run-dependable).
+- What is the simplest way to share a run without saving a file and opening it on the site?
+- What is the simplest way to run a model without installing the CLI and llama.cpp separately?
+
 ## Who Publishes First
 
 The hardest question is not technical. Publishers already have their audience on Hugging Face, and its tools are the default everywhere.
 
-The [current client](cli/README.md) can choose and run a public GGUF without any ModelSwarm publisher. [Portable releases](cli/RELEASES.md#share-a-portable-release) let a quantizer sign weights hosted on Hugging Face and share a hardware results badge. The [adoption plan](docs/pmf-plan.md) starts with independent quantizers.
+The [current client](cli/README.md) can choose and run a public GGUF without any ModelSwarm publisher. [Portable releases](cli/RELEASES.md#share-a-portable-release) let a quantizer sign weights hosted on Hugging Face and share a hardware results badge. After launch, the [adoption plan](docs/pmf-plan.md) starts with independent quantizers.
 
 - Will publishers put a badge and bundle on their own model cards? How often do reported failures influence the next quantization or default settings?
 - Which publishers come first: the quantizers who publish most of the GGUF files people run, fine-tuners whose models hosts are likeliest to restrict, or labs? Which have had models removed or gated?
@@ -62,7 +70,7 @@ The design is in [how-it-could-work.md](how-it-could-work.md#models-that-are-onl
 
 ## Run Reports
 
-Updated 21 December 2026. Share only after review and an explicit publish action. A native report matches the SHA-256, pieces root and quantization. A public key identifies an assertion. Keep project trials, outside benchmarks and signed user reports separate. [Local comparisons](docs/run-evaluation.md) use fixed prompts, output limits and runtime settings. Compare answers as well as speed. Memory budgets come from the user or optional local detection.
+Updated 30 December 2026. Share only after review and an explicit publish action. A native report matches the SHA-256, pieces root and quantization. A public key identifies an assertion. Keep project trials, outside benchmarks and signed user reports separate. [Local comparisons](docs/run-evaluation.md) use fixed prompts, output limits and runtime settings. Compare answers as well as speed. Memory budgets come from the user or optional local detection.
 
 The design is in [how-it-could-work.md](how-it-could-work.md#discussion-and-run-reports).
 
@@ -71,7 +79,7 @@ The design is in [how-it-could-work.md](how-it-could-work.md#discussion-and-run-
 - Keys are free. How does a reader tell honest reports from fake ones: the hub's challenge, the reporter's history, the number of reports that agree?
 - A report reveals its author's hardware. Should the CLI offer a separate key for reports?
 - Can a hub require the structured format, or reject reports without numbers?
-- The site can send reports for any GGUF to one open thread in the hub, but it reads only 32 replies per thread and does not follow later pages. Should the reader follow them, or should the hub open a thread per month? A copy of the site names only one thread, so it would also need a list of earlier ones to keep their reports on each file's page.
+- Reports for any GGUF share one open thread in the hub, and a reader downloads all of it to find one file's runs. That is about 1.7 KB per run, and the site stops at 5,000. Before a thread gets that long, should the hub open a thread per month, or should an index name the runs of each file? A copy of the site names only one thread, so it would also need a list of earlier ones.
 
 ## Sponsor Links
 

@@ -92,7 +92,7 @@ export const STEPS: Step[] = [
   {
     title: 'Follow up with publishers',
     body: 'Test whether users return for a second model and whether reports lead independent publishers to change their builds.',
-    estimate: 'After first runs',
+    estimate: 'After launch',
   },
 ];
 

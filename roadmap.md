@@ -2,7 +2,7 @@
 
 What is built, what is next, what each step waits on, and where each decision is written down. Update this file in the same change that finishes or reshapes an item.
 
-Last reviewed 21 December 2026. The current priority is repeat use by people running models and the publishers who make their files.
+Last reviewed 30 December 2026. The current priority is an experience good enough to announce. Until it meets the [launch gates](docs/pmf-plan.md#launch-gates), there is no outreach or advertising. Repeat use by people running models and the publishers who make their files comes next.
 
 ## Built
 
@@ -28,10 +28,17 @@ Last reviewed 21 December 2026. The current priority is repeat use by people run
 
 ## Next
 
-Use the [30-day product plan](docs/pmf-plan.md) to decide what earns another month. Fix a failed first run before broadening the catalogue. Count returns, independent reports and publisher links separately from archive coverage.
+Use the [30-day product plan](docs/pmf-plan.md) to decide what earns another month after launch. Fix a failed first run before broadening the catalogue. Count returns, independent reports and publisher links separately from archive coverage.
 
 ### 1. Make a first run dependable
 
+The first five items are the problems known on 30 December 2026. They come before the announcement.
+
+- [x] Show every run of a file. The site read only the newest 32 replies of the shared thread, looked for it only in the communities a reader follows, and hid runs behind **Load files from Hugging Face** on links to a model. It now reads whole threads and loads the list when the link opens (2026-12-30). See [any other GGUF](docs/reference/discussion.md#any-other-gguf).
+- [ ] Make sharing a run easy. For most models, someone has to run a command, save a file and open it on the site.
+- [ ] Make running a model one step. Today it takes the CLI, a separate llama.cpp install and a long pasted command.
+- [ ] Publish a run from a phone, and test the site and the hub with launch-day traffic.
+- [ ] Test the installed wheel on native Windows and Linux with representative GPU drivers and real installed runtimes. Verify the upgrade path before publishing a package. Track SDK compatibility separately from support for each app.
 - [ ] Observe five new users. Can each choose a file, complete a local run, understand the report and recover from an interrupted transfer without coaching?
 - [ ] Test the Apple Silicon app on a clean machine without development tools. Verify provenance of every bundled binary, include required notices and corresponding source, sign and notarize the installer, and verify a rollback before offering a public download.
 - [x] Verify cached CLI inference on the Mac with networking blocked and offline reuse after a restart in the packaged app.
@@ -40,7 +47,7 @@ Use the [30-day product plan](docs/pmf-plan.md) to decide what earns another mon
 
 ### 2. Turn real reports into better file choices
 
-- [ ] Bring the Qwen flow to the first five independent quantizers. Have each sign with their own key, link a badge and bundle from a page they control, and confirm their release in a hub. Keep third-party mirrors clearly attributed.
+- [ ] After launch, bring the Qwen flow to the first five independent quantizers. Have each sign with their own key, link a badge and bundle from a page they control, and confirm their release in a hub. Keep third-party mirrors clearly attributed.
 - [ ] Follow actual model requests. Confirm successful single-file delivery across twenty useful models with variants. Repeat the header checks and compare them with completed downloads and real peer availability. Preserve byte-identical mirrors without merging different torrent swarms.
 - [ ] Collect successes, out-of-memory failures and slow runs. Match exact file hashes and a voluntary hardware selection locally. Include context, backend, memory, prompt and generation speeds. Keep raw reports visible and label self-reported numbers. Test how a reader handles conflicting or misleading reports.
 - [x] Open the site on signed posts from the hubs and people a reader follows, with a file that carries their follows and signing key to another browser or mirror. No paid ranking.
@@ -52,11 +59,10 @@ Use the [30-day product plan](docs/pmf-plan.md) to decide what earns another mon
 - [ ] Test hosted profile provisioning separately from portable signing. Keep Forge RPC an optional default for hosted workflows, allow another compatible provider or self-hosting, and test migration with the publisher's key. Add signed sponsor links with the stable release format.
 - [ ] Open email sign-up. Sign-up through Forge RPC is [built](docs/reference/accounts.md) but off, because Forge is not public yet. Until it is, a first post creates a key that stays in the browser. Once Forge opens, make it the default again and test sign-up, email codes and the copying of posts to hosted profiles on modelswarm.org. Reading, downloading and private reports never need an account.
 - [ ] Suggest hubs to follow. Readers can already add one by address and read it live, with the saved copy as a fallback. Use indexers only for search. Test a mirror hub that indexes existing files, attributes the upstream repository, and reconciles signed records with matching file hashes.
-- [ ] Test the installed wheel on native Windows and Linux with representative GPU drivers and real installed runtimes. Verify the upgrade path before publishing a package. Track SDK compatibility separately from support for each app.
 
 ## What blocks what
 
-Reporting across the catalogue needs a verified record for each file and an active discussion in a hub. A publisher's own key and public link come before a follow feed. A general-purpose desktop release needs repeatable, licensed builds and clean-machine tests. The web client, portable archive and independent peer reads can ship while installers are being tested.
+Reporting across the catalogue needs a verified record for each file and an active discussion in a hub. A publisher's own key and public link come before a follow feed. A general-purpose desktop release needs repeatable, licensed builds and clean-machine tests. Any announcement waits for the launch gates. The web client, portable archive and independent peer reads can ship while installers are being tested.
 
 ## Deferred
 
