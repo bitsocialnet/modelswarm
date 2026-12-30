@@ -61,6 +61,7 @@ def archive_fixture(folder, *, piece_length=65536):
     return demo, raw, selected, payload, index
 
 
+@unittest.skipUnless(sys.platform == "darwin", "Sharing other apps' files needs clonefile")
 class CacheSeeding(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

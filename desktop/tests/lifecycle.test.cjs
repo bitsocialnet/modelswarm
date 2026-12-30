@@ -1,4 +1,5 @@
-const { test } = require('node:test');
+// The fake worker is a script with a shebang, which Windows cannot start. stop_test.py covers the real worker there.
+const test = process.platform === 'win32' ? require('node:test').test.skip : require('node:test').test;
 const assert = require('node:assert/strict');
 const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');

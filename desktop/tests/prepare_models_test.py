@@ -49,10 +49,12 @@ class SwarmPackaging(unittest.TestCase):
         self.assertEqual(prepare.package_sources(self.snapshot, [], self.output, self.cache)["additional"],
                          {self.file["sha256"]: [self.v2]})
 
-    def test_archive_mismatch_rejected_and_optional_absence_is_offline(self):
+    def test_a_changed_or_missing_extra_archive_is_left_out(self):
         self.identity["infohash"] = "0" * 40
-        with self.assertRaisesRegex(ValueError, "Unexpected hybrid"):
-            prepare.package_sources(self.snapshot, [], self.output, self.cache)
+        with redirect_stderr(io.StringIO()) as errors:
+            result = prepare.package_sources(self.snapshot, [], self.output, self.cache)
+        self.assertEqual(result["additional"], {})
+        self.assertIn("Unexpected hybrid", errors.getvalue())
         self.identity["infohashV2"] = "1" * 64
         with redirect_stderr(io.StringIO()) as errors:
             result = prepare.package_sources(self.snapshot, [], self.output, self.cache)
@@ -60,8 +62,10 @@ class SwarmPackaging(unittest.TestCase):
             self.assertEqual(result["rebuild"], {})
         self.assertIn("Skipping unavailable", errors.getvalue())
         (self.cache / ("1" * 64 + ".torrent")).write_bytes((self.cache / self.name).read_bytes())
-        with self.assertRaisesRegex(ValueError, "Archive hash"):
-            prepare.package_sources(self.snapshot, [], self.output, self.cache)
+        with redirect_stderr(io.StringIO()) as errors:
+            result = prepare.package_sources(self.snapshot, [], self.output, self.cache)
+        self.assertEqual(result["additional"], {})
+        self.assertIn("Archive hash differs", errors.getvalue())
         self.assertFalse(list(self.output.iterdir()))
 
     def test_nostrface_requires_same_revision_and_file(self):

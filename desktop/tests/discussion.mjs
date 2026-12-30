@@ -2,16 +2,16 @@
 // tell the bundled copy from the network.
 import { _electron as electron } from 'playwright-core';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
+import { executable } from './app.mjs';
 
-const app = resolve(process.env.MODELSWARM_APP ?? 'build/ModelSwarm-darwin-arm64/ModelSwarm.app');
-const profile = realpathSync(mkdtempSync(join(tmpdir(), 'modelswarm-discussion-')));
+const profile = realpathSync.native(mkdtempSync(join(tmpdir(), 'modelswarm-discussion-')));
 let client;
 try {
   client = await electron.launch({
-    executablePath: join(app, 'Contents/MacOS/ModelSwarm'),
+    executablePath: executable,
     args: [`--user-data-dir=${profile}`],
     timeout: 20_000,
   });
@@ -47,7 +47,9 @@ try {
     .getByText(/Each reply is signed by its author|Live replies are unavailable/)
     .first()
     .waitFor({ timeout: 45_000 });
-  const status = (await area.innerText()).split('\n').filter((text) => text.startsWith('Each reply is signed by its author') || text.includes('Live replies are unavailable'));
+  const status = (await area.innerText())
+    .split('\n')
+    .filter((text) => text.startsWith('Each reply is signed by its author') || text.includes('Live replies are unavailable'));
   console.log({ status, blocked: [...blocked] });
   assert.ok(
     status.some((text) => text.startsWith('Each reply is signed by its author')),

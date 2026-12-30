@@ -1,16 +1,16 @@
 // Explicit opt-in. Downloads the 271 MB SmolLM2 file over HTTPS only.
 // Use build/ for an isolated throwaway cache, never a user's models.
 import { Runner } from '../build/app/runner.js';
-import { constants, copyFileSync, existsSync, mkdtempSync, readFileSync, statSync, truncateSync } from 'node:fs';
+import { constants, copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, statSync, truncateSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
+import { native } from './app.mjs';
 
 const { entries } = JSON.parse(readFileSync('../src/data/openface.json'));
 const { sha256: id, path, bytes } = entries.find((entry) => entry.name === 'unsloth/SmolLM2-360M-Instruct-GGUF').files[0];
 assert.equal(bytes, 270590560);
-const native = resolve('build/ModelSwarm-darwin-arm64/ModelSwarm.app/Contents/Resources/native');
-const cache = mkdtempSync(resolve('build/transfer-'));
+const cache = realpathSync.native(mkdtempSync(resolve('build/transfer-')));
 const payload = join(cache, id, 'payload', path);
 console.log(cache);
 let state;

@@ -7,11 +7,11 @@ import { createReadStream, mkdtempSync, realpathSync, rmSync, statSync } from 'n
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
+import { executable, native, python } from './app.mjs';
 
-const app = resolve(process.env.MODELSWARM_APP ?? 'build/ModelSwarm-darwin-arm64/ModelSwarm.app');
 const loopback = process.argv[2] === '--loopback';
 assert.ok(process.argv.length === 2 || (loopback && process.argv.length === 4), 'Use --loopback <path to SmolLM2 Q5_K_M>');
-const profile = realpathSync(mkdtempSync(join(tmpdir(), 'modelswarm-public-hub-')));
+const profile = realpathSync.native(mkdtempSync(join(tmpdir(), 'modelswarm-public-hub-')));
 const repo = loopback ? 'unsloth/SmolLM2-360M-Instruct-GGUF' : 'bartowski/SmolLM2-135M-Instruct-GGUF';
 const revision = loopback ? '391ed11137586e383b1be0fab9acf01d282c2e11' : '09816acd5d99df7be770d85ea30822623dab342c';
 const file = loopback ? 'SmolLM2-360M-Instruct-Q5_K_M.gguf' : 'SmolLM2-135M-Instruct-Q4_K_M.gguf';
@@ -22,8 +22,7 @@ const target = join(profile, 'models', sha256, 'payload', 'weights.gguf');
 const bytes = loopback ? 289944160 : 105454432;
 
 function recover() {
-  const native = join(app, 'Contents/Resources/native');
-  const log = execFileSync(join(native, 'python/bin/python3.11'), ['-IBS', 'tests/hub_loopback.py', native, profile, resolve(process.argv[3])], {
+  const log = execFileSync(python, ['-IBS', 'tests/hub_loopback.py', native, profile, resolve(process.argv[3])], {
     env: { ...process.env, HOME: profile },
     input: JSON.stringify({ target: { repo, revision, path: file, bytes }, sha256 }),
     encoding: 'utf8',
@@ -43,7 +42,7 @@ function recover() {
 async function exercise(cold) {
   const client = await electron.launch({
     env: { ...process.env, HOME: profile },
-    executablePath: join(app, 'Contents/MacOS/ModelSwarm'),
+    executablePath: executable,
     args: [
       `--user-data-dir=${profile}`,
       ...(cold && !loopback ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND', '--proxy-server=http://127.0.0.1:1', '--proxy-bypass-list=<-loopback>']),

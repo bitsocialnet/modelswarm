@@ -3,14 +3,14 @@ import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, r
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
+import { executable, mac, native, windows } from './app.mjs';
 
 const fixture = process.env.QWEN_FILE;
 if (!fixture) throw new Error('Set QWEN_FILE to an already downloaded Qwen Q4_K_M GGUF.');
 const { weights } = JSON.parse(readFileSync('../src/data/demo-release.json'));
 const { entries } = JSON.parse(readFileSync('../src/data/openface.json'));
 const smol = entries.find((entry) => entry.name === 'unsloth/SmolLM2-360M-Instruct-GGUF');
-const app = resolve(process.env.MODELSWARM_APP ?? 'build/ModelSwarm-darwin-arm64/ModelSwarm.app');
-const profile = realpathSync(mkdtempSync(join(tmpdir(), 'modelswarm-smoke-')));
+const profile = realpathSync.native(mkdtempSync(join(tmpdir(), 'modelswarm-smoke-')));
 const payload = join(profile, 'models', weights.sha256, 'payload');
 let client;
 
@@ -28,19 +28,19 @@ try {
   cpSync(fixture, join(blobs, 'sha256-' + weights.sha256));
   client = await electron.launch({
     env: { ...process.env, HOME: profile },
-    executablePath: join(app, 'Contents/MacOS/ModelSwarm'),
+    executablePath: executable,
     args: [`--user-data-dir=${profile}`, '--host-resolver-rules=MAP * ~NOTFOUND', '--proxy-server=http://127.0.0.1:1', '--proxy-bypass-list=<-loopback>'],
     timeout: 20_000,
   });
   assert.equal(await client.evaluate(({ app }) => app.getPath('userData')), profile);
   assert.equal(await client.evaluate(() => process.env.HOME), profile);
-  // Exercise the real IPC mapping without actually launching Finder.
+  // Exercise the real IPC mapping without opening a file window.
   await client.evaluate(({ shell }) => {
     const record = (path) => {
       globalThis.revealedModel = path;
     };
     shell.showItemInFolder = record;
-    if (shell.showItemInFolder !== record) throw new Error('Unable to intercept Finder in the test');
+    if (shell.showItemInFolder !== record) throw new Error('Unable to intercept the file window in the test');
   });
   const page = await client.firstWindow({ timeout: 15_000 });
   const errors = [];
@@ -83,12 +83,13 @@ try {
   await page.locator('#run-reports').waitFor();
   await page.waitForFunction(() => Number(document.querySelector('#setup input[type=number]')?.value) > 0);
   assert.equal(Number(await capacity.inputValue()), detected);
-  assert.ok((await page.getByRole('combobox', { name: 'Memory', exact: true }).inputValue()) === 'unified');
+  const kind = await page.getByRole('combobox', { name: 'Memory', exact: true }).inputValue();
+  assert.ok(mac ? kind === 'unified' : ['gpu', 'cpu'].includes(kind), kind);
   await page.getByRole('button', { name: 'Run on this computer' }).click();
   const answer = await page.getByRole('link', { name: 'Review run report before sharing' }).locator('..').innerText();
   assert.match(answer, /Jupiter/i);
   assert.match(answer, /tokens\/s/);
-  assert.match(answer, /GiB peak memory/);
+  if (!windows) assert.match(answer, /GiB peak memory/);
   assert.equal(await page.getByRole('checkbox', { name: /Seed Qwen/ }).isChecked(), false);
   assert.equal(await page.evaluate(() => typeof window.require), 'undefined');
   await page.getByRole('button', { name: 'Show in folder' }).click();
@@ -230,98 +231,104 @@ try {
     location.hash = '#/models';
   });
   const panel = page.getByRole('region', { name: 'Share models you already have' });
-  await panel.getByRole('button', { name: 'Scan caches' }).click();
-  const cached = panel.getByRole('checkbox', { name: /Ollama/ });
-  await cached.waitFor();
-  assert.equal(await cached.isChecked(), false);
-  assert.equal(await panel.getByRole('checkbox').count(), process.env.SMOLLM_FILE ? 2 : 1);
-  if (process.env.SMOLLM_FILE) assert.equal(await panel.getByRole('checkbox', { name: /ModelSwarm/ }).isChecked(), false);
-  const start = panel.getByRole('button', { name: 'Start sharing' });
-  assert.equal(await start.isEnabled(), false);
-  await cached.check();
-  assert.equal(await start.isEnabled(), true);
-  assert.match(await panel.innerText(), /IP address/);
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  await panel.screenshot({ path: 'build/sharing-smoke.png' });
-  await cached.uncheck();
-  const automatic = panel.getByRole('radio', { name: 'Share matching files automatically' });
-  await automatic.check();
-  const preserve = panel.getByRole('checkbox', { name: 'Preserve endangered models' });
-  assert.equal(await preserve.isChecked(), false);
-  await panel.getByLabel('Shared file limit').selectOption('1');
-  await preserve.check();
-  await panel.getByText(/Download up to 1 GiB/).waitFor();
-  await panel.getByRole('button', { name: 'Start sharing and downloading' }).waitFor();
-  await panel.getByText(/eligible models/).click();
-  const sources = JSON.parse(readFileSync(join(app, 'Contents/Resources/native/swarm-sources.json')));
-  assert.deepEqual(
-    await panel.locator('ol li > span:first-child').allTextContents(),
-    sources.scarce.map((id) => entries.find(({ files }) => files[0].sha256 === id).files[0].path),
-  );
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  await panel.getByText(/eligible models/).click();
-  await page.setViewportSize({ width: 1260, height: 960 });
-  await panel.evaluate((element) => element.scrollIntoView({ behavior: 'instant', block: 'center' }));
-  await panel.screenshot({ path: 'build/preservation-smoke.png' });
-  await page.setViewportSize({ width: 375, height: 810 });
-  // Exercise the real automatic worker with no data and no downloads. Only
-  // verified matches can start a peer session, so this stays entirely offline.
-  await preserve.uncheck();
-  renameSync(blobs, join(profile, 'offline-fixture'));
-  renameSync(join(profile, 'models'), join(profile, 'offline-downloads'));
-  await panel.getByRole('button', { name: 'Scan again' }).click();
-  await panel.getByText(/No matching files found/).waitFor();
-  await automatic.check();
-  assert.equal(await preserve.isChecked(), false);
-  await panel.getByRole('button', { name: 'Start automatic sharing' }).click();
-  await panel.getByText(/Waiting for matching files/).waitFor();
-  await panel.getByRole('button', { name: 'Stop sharing' }).click();
-  await panel.getByText(/Sharing stopped/).waitFor();
-  assert.ok(await panel.getByRole('radio', { name: 'Choose files' }).isChecked());
-  console.log('Passed preservation preview, separate opt-in, automatic worker start and stop.');
-  // Repeat a cold open using only a model that belongs to a separate runtime.
-  renameSync(join(profile, 'offline-fixture'), blobs);
-  if (process.env.RELEASE_BUNDLE) {
-    await page.evaluate(() => {
-      location.hash = '#/hub';
-    });
-    await page.getByLabel('Open signed release').setInputFiles(resolve(process.env.RELEASE_BUNDLE));
-    await page.getByText(/Signature and manifest match/).waitFor();
-    await page.getByRole('link', { name: weights.path, exact: true }).click();
-    await page.locator('#run-reports').waitFor();
+  if (mac) {
+    await panel.getByRole('button', { name: 'Scan caches' }).click();
+    const cached = panel.getByRole('checkbox', { name: /Ollama/ });
+    await cached.waitFor();
+    assert.equal(await cached.isChecked(), false);
+    assert.equal(await panel.getByRole('checkbox').count(), process.env.SMOLLM_FILE ? 2 : 1);
+    if (process.env.SMOLLM_FILE) assert.equal(await panel.getByRole('checkbox', { name: /ModelSwarm/ }).isChecked(), false);
+    const start = panel.getByRole('button', { name: 'Start sharing' });
+    assert.equal(await start.isEnabled(), false);
+    await cached.check();
+    assert.equal(await start.isEnabled(), true);
+    assert.match(await panel.innerText(), /IP address/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await panel.screenshot({ path: 'build/sharing-smoke.png' });
+    await cached.uncheck();
+    const automatic = panel.getByRole('radio', { name: 'Share matching files automatically' });
+    await automatic.check();
+    const preserve = panel.getByRole('checkbox', { name: 'Preserve endangered models' });
+    assert.equal(await preserve.isChecked(), false);
+    await panel.getByLabel('Shared file limit').selectOption('1');
+    await preserve.check();
+    await panel.getByText(/Download up to 1 GiB/).waitFor();
+    await panel.getByRole('button', { name: 'Start sharing and downloading' }).waitFor();
+    await panel.getByText(/eligible models/).click();
+    const sources = JSON.parse(readFileSync(join(native, 'swarm-sources.json')));
+    assert.deepEqual(
+      await panel.locator('ol li > span:first-child').allTextContents(),
+      sources.scarce.map((id) => entries.find(({ files }) => files[0].sha256 === id).files[0].path),
+    );
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await panel.getByText(/eligible models/).click();
+    await page.setViewportSize({ width: 1260, height: 960 });
+    await panel.evaluate((element) => element.scrollIntoView({ behavior: 'instant', block: 'center' }));
+    await panel.screenshot({ path: 'build/preservation-smoke.png' });
+    await page.setViewportSize({ width: 375, height: 810 });
+    // Exercise the real automatic worker with no data and no downloads. Only
+    // verified matches can start a peer session, so this stays entirely offline.
+    await preserve.uncheck();
+    renameSync(blobs, join(profile, 'offline-fixture'));
+    renameSync(join(profile, 'models'), join(profile, 'offline-downloads'));
+    await panel.getByRole('button', { name: 'Scan again' }).click();
+    await panel.getByText(/No matching files found/).waitFor();
+    await automatic.check();
+    assert.equal(await preserve.isChecked(), false);
+    await panel.getByRole('button', { name: 'Start automatic sharing' }).click();
+    await panel.getByText(/Waiting for matching files/).waitFor();
+    await panel.getByRole('button', { name: 'Stop sharing' }).click();
+    await panel.getByText(/Sharing stopped/).waitFor();
+    assert.ok(await panel.getByRole('radio', { name: 'Choose files' }).isChecked());
+    console.log('Passed preservation preview, separate opt-in, automatic worker start and stop.');
+    // Repeat a cold open using only a model that belongs to a separate runtime.
+    renameSync(join(profile, 'offline-fixture'), blobs);
+    if (process.env.RELEASE_BUNDLE) {
+      await page.evaluate(() => {
+        location.hash = '#/hub';
+      });
+      await page.getByLabel('Open signed release').setInputFiles(resolve(process.env.RELEASE_BUNDLE));
+      await page.getByText(/Signature and manifest match/).waitFor();
+      await page.getByRole('link', { name: weights.path, exact: true }).click();
+      await page.locator('#run-reports').waitFor();
+    } else {
+      await page.evaluate(() => {
+        location.hash = '#/release';
+      });
+    }
+    const reuse = page.getByRole('checkbox', { name: /Check local ModelSwarm/ });
+    await reuse.waitFor();
+    assert.equal(await reuse.isChecked(), false);
+    await reuse.check();
+    const optIn = page.getByRole('checkbox', { name: /Use BitTorrent/ });
+    if (await optIn.count()) assert.equal(await optIn.isChecked(), false);
+    await page.getByRole('button', { name: /^Download & run/ }).click();
+    if (process.env.RELEASE_BUNDLE) {
+      await page.getByRole('banner').getByRole('link', { name: 'ModelSwarm home' }).click();
+      await page.getByRole('link', { name: 'View result' }).click();
+      await page.getByText(/Signed by the publisher/).waitFor();
+    }
+    await page.getByText(/Ollama cache · File verified/).waitFor();
+    await page.getByText(/Answer contains the expected text/).waitFor();
+    const original = statSync(join(blobs, 'sha256-' + weights.sha256));
+    const reused = statSync(join(payload, weights.path));
+    assert.equal(reused.size, original.size);
+    assert.notEqual(reused.ino, original.ino);
+    assert.equal(reused.nlink, 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    if (process.env.RELEASE_BUNDLE) {
+      await page.getByRole('link', { name: 'Review run report', exact: true }).click();
+      await page.locator('#run-report-hardware').waitFor();
+      assert.match(await page.evaluate(() => location.hash), /[?&]release=Qm/);
+      assert.equal(await page.locator('#run-report-verdict').inputValue(), 'works');
+      console.log('Verified a signed publisher release, reused the cache and reviewed the report offline.');
+    }
+    console.log('Reused a verified private file from a separate Ollama cache.');
   } else {
-    await page.evaluate(() => {
-      location.hash = '#/release';
-    });
+    // Sharing another app's files needs copy-on-write clones, so far only on a Mac.
+    await page.getByRole('heading', { name: 'Models', exact: true }).first().waitFor();
+    assert.equal(await panel.count(), 0);
   }
-  const reuse = page.getByRole('checkbox', { name: /Check local ModelSwarm/ });
-  await reuse.waitFor();
-  assert.equal(await reuse.isChecked(), false);
-  await reuse.check();
-  const optIn = page.getByRole('checkbox', { name: /Use BitTorrent/ });
-  if (await optIn.count()) assert.equal(await optIn.isChecked(), false);
-  await page.getByRole('button', { name: /^Download & run/ }).click();
-  if (process.env.RELEASE_BUNDLE) {
-    await page.getByRole('banner').getByRole('link', { name: 'ModelSwarm home' }).click();
-    await page.getByRole('link', { name: 'View result' }).click();
-    await page.getByText(/Signed by the publisher/).waitFor();
-  }
-  await page.getByText(/Ollama cache · File verified/).waitFor();
-  await page.getByText(/Answer contains the expected text/).waitFor();
-  const original = statSync(join(blobs, 'sha256-' + weights.sha256));
-  const reused = statSync(join(payload, weights.path));
-  assert.equal(reused.size, original.size);
-  assert.notEqual(reused.ino, original.ino);
-  assert.equal(reused.nlink, 1);
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  if (process.env.RELEASE_BUNDLE) {
-    await page.getByRole('link', { name: 'Review run report', exact: true }).click();
-    await page.locator('#run-report-hardware').waitFor();
-    assert.match(await page.evaluate(() => location.hash), /[?&]release=Qm/);
-    assert.equal(await page.locator('#run-report-verdict').inputValue(), 'works');
-    console.log('Verified a signed publisher release, reused the cache and reviewed the report offline.');
-  }
-  console.log('Reused a verified private file from a separate Ollama cache.');
   await page.evaluate(() => {
     location.hash = '#/release';
   });

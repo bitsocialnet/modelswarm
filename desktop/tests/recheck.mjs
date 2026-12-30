@@ -1,14 +1,14 @@
 // Simulate a replaced model between verification and the next prompt.
 import { Runner } from '../build/app/runner.js';
 import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
+import { native } from './app.mjs';
 
 const { weights } = JSON.parse(readFileSync('../src/data/demo-release.json'));
-const native = resolve('build/ModelSwarm-darwin-arm64/ModelSwarm.app/Contents/Resources/native');
-const cache = realpathSync(mkdtempSync(join(tmpdir(), 'modelswarm-recheck-')));
+const cache = realpathSync.native(mkdtempSync(join(tmpdir(), 'modelswarm-recheck-')));
 const payload = join(cache, weights.sha256, 'payload');
 const id = 'demo';
 let state;
