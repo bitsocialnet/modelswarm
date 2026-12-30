@@ -4,7 +4,7 @@ import { inspectBundle } from './installer-policy.mjs';
 import { checkInput, componentSources, digest, electronVersion, inputsFor } from './inputs.mjs';
 import { pythonIn } from './platform.js';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 
 // MODELSWARM_TARGET=win32-x64 lays out an app for another system. It cannot run
@@ -147,7 +147,7 @@ function bundleRuntime(native: string, llamaDir: string) {
   cpSync('../LICENSE', join(native, 'LICENSE'));
   copyLlama(llamaDir, join(native, 'llama'));
   for (const item of readdirSync(native, { recursive: true, withFileTypes: true })) {
-    if (item.isSymbolicLink() && !realpathSync(join(item.parentPath, item.name)).startsWith(realpathSync(native) + '/')) {
+    if (item.isSymbolicLink() && !realpathSync(join(item.parentPath, item.name)).startsWith(realpathSync(native) + sep)) {
       throw new Error(`Native module links outside the app: ${item.name}`);
     }
   }
@@ -252,6 +252,7 @@ try {
   // The Windows archive has no folder of its own.
   bundleRuntime(join(resources, 'native'), join(app, 'llama', windows ? '' : 'llama-b13171'));
   mkdirSync(join(resources, 'Notices'));
+  if (platform === 'linux') cpSync('icons/icon.png', join(resources, 'icon.png'));
   copySystemLibraries(join(resources, 'native'), join(resources, 'Notices'));
   bundleNotices(output, bundle, resources);
   console.log(`Built local ${target} client at ${bundle}`);

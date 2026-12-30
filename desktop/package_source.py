@@ -15,7 +15,8 @@ SOURCES = (
     "src/data/benchmarks.json", "src/data/external-results.json", "src/data/demo-release.json",
     "src/data/nostrface.json", "src/data/openface.json", "src/data/pirateface-preview.json",
     "src/data/qwen-llama-run.json", "src/data/qwen-thread.json", "src/data/smollm2-runs.json",
-    "src/data/curated-threads.json", "public/logo.svg", "public/og.png", "public/hardware-results.svg",
+    "src/data/curated-threads.json", "src/data/open-thread.json", "public/logo.svg", "public/og.png",
+    "public/hardware-results.svg",
     "public/demo/qwen-q4-k-m.json", "public/demo/qwen-signed-manifest.json",
     "public/demo/qwen2.5-0.5b-instruct-q4_k_m.gguf.torrent",
     "catalogue/PIRATE-FACE-INDEX-LICENSE", "catalogue/openface.py", "catalogue/import_pirateface.py",
@@ -27,7 +28,8 @@ SOURCES = (
     "cli/src/modelswarm/bridge/forge-hosting.mjs", "cli/src/modelswarm/bridge/protocol.mjs",
     "desktop/*.ts", "desktop/*.mts", "desktop/*.py",
     "desktop/tsconfig.json", "desktop/package.json", "desktop/yarn.lock", "desktop/licenses/*.txt",
-    "desktop/icons/icon.ico", "desktop/icons/icon.png", "desktop/README.md", "desktop/PACKAGING.md", "desktop/tests/*.py", "desktop/tests/*.mjs", "desktop/tests/*.cjs",
+    "desktop/icons/icon.ico", "desktop/icons/icon.png", "desktop/README.md", "desktop/PACKAGING.md",
+    "desktop/tests/*.py", "desktop/tests/*.mjs", "desktop/tests/*.cjs",
 )
 
 

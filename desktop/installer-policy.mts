@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, readlinkSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, relative } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { componentSources, inputsFor } from './inputs.mjs';
 
@@ -31,7 +31,7 @@ export function inspectBundle(bundle: string, provenance = 'Contents/Resources/N
       const name = relative(root, path);
       if (entry.isSymbolicLink()) {
         const link = readlinkSync(path);
-        if (isAbsolute(link) || !realpathSync(path).startsWith(root + '/')) throw new Error('Link outside app bundle: ' + name);
+        if (isAbsolute(link) || !realpathSync(path).startsWith(root + sep)) throw new Error('Link outside app bundle: ' + name);
         inventory.push(JSON.stringify([name, 'link', link]));
       } else if (entry.isDirectory()) {
         visit(path);

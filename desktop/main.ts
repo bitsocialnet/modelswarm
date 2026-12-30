@@ -17,6 +17,9 @@ if (data) {
   app.setPath('userData', data);
 }
 
+// Windows groups the window with its shortcut by this name.
+if (process.platform === 'win32') app.setAppUserModelId('org.modelswarm.desktop');
+
 async function openClient() {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
@@ -40,6 +43,10 @@ async function openClient() {
     minWidth: 480,
     minHeight: 520,
     backgroundColor: '#0d0e0a',
+    // The menu bar only repeats keyboard shortcuts. Alt still opens it.
+    autoHideMenuBar: true,
+    // Windows and Mac take the icon from the app itself.
+    ...(process.platform === 'linux' && { icon: join(process.resourcesPath, 'icon.png') }),
     webPreferences: { preload: join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true },
   });
   const view = win.webContents;

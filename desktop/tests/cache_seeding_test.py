@@ -13,8 +13,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
-NATIVE = ROOT / "desktop/build/ModelSwarm-darwin-arm64/ModelSwarm.app/Contents/Resources/native"
-sys.path[:0] = [str(NATIVE)] if Path(sys.executable).is_relative_to(NATIVE) else [str(ROOT / "desktop"), str(ROOT / "cli/src")]
+# Started with the app's own interpreter, this tests the packaged modules.
+NATIVE = next((folder for folder in Path(sys.executable).resolve().parents if folder.name == "native"), None)
+sys.path[:0] = [str(NATIVE)] if NATIVE else [str(ROOT / "desktop"), str(ROOT / "cli/src")]
 import libtorrent as lt
 import cache_seeding as cache
 from modelswarm import packing
