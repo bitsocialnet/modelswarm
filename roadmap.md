@@ -34,7 +34,7 @@ Use the [30-day product plan](docs/pmf-plan.md) to decide what earns another mon
 
 The first five items are the problems known on 30 December 2026. They come before the announcement.
 
-- [x] Show every run of a file. The site read only the newest 32 replies of the shared thread, looked for it only in the communities a reader follows, and hid runs behind **Load files from Hugging Face** on links to a model. It now reads whole threads and loads the list when the link opens (2026-12-30). See [any other GGUF](docs/reference/discussion.md#any-other-gguf).
+- [x] Find the runs of any file. The site read only the newest 32 replies of the shared thread, looked for it only in the communities a reader follows, and hid runs behind **Load files from Hugging Face** on links to a model. It now looks through up to 5,000 replies or eight pages of that thread, shows up to 200 runs of a model’s files, and says when it could read only part. With **Live posts** on, a link to a model also loads its file list (2026-12-30). A longer thread is an [open question](open-questions.md). See [any other GGUF](docs/reference/discussion.md#any-other-gguf).
 - [ ] Make sharing a run easy. For most models, someone has to run a command, save a file and open it on the site.
 - [ ] Make running a model one step. Today it takes the CLI, a separate llama.cpp install and a long pasted command.
 - [ ] Publish a run from a phone, and test the site and the hub with launch-day traffic.
