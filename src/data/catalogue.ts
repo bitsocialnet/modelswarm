@@ -106,10 +106,13 @@ const localOpenThread = import.meta.env.DEV
 // One hub thread for runs of files that no release thread covers. Adding the file with its two identifiers turns it on.
 export const openThread = localOpenThread ?? import.meta.glob<OpenThread>('./open-thread.json', { import: 'default', eager: true })['./open-thread.json'];
 
+// A private pin must never be sent to public peers.
+export const openThreadPublic = openThread !== undefined && !localOpenThread && import.meta.env.VITE_DISCUSSION_OFFLINE !== '1';
+
 export async function loadCuratedDiscussions(file: WeightIdentity): Promise<ReleaseDiscussionSnapshot[]> {
   const index = (await localCurated?.()) ?? { version: 1, entries: curatedThreads };
   const threads = threadsForFile(index, file);
-  if (!threads.length && openThread) return [{ ...openThread, replies: [], publicThread: !localOpenThread && import.meta.env.VITE_DISCUSSION_OFFLINE !== '1' }];
+  if (!threads.length && openThread) return [{ ...openThread, replies: [], publicThread: openThreadPublic }];
   return threads.map(({ publisher, releaseCid, community, postCid, observedAt, replies }) => ({
     publisher,
     releaseCid,

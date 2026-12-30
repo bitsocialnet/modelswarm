@@ -7,7 +7,7 @@ import { useHubs } from '../../lib/hub-reader';
 import { measuredGroups } from '../../lib/measured-feed';
 import { useSocialState } from '../../lib/social-store';
 import { Posts } from '../post/post';
-import { FeedPost, ListingPost, MeasuredPost } from './feed-post';
+import { FeedPost, ListingPost, MeasuredPost, type FilePage } from './feed-post';
 import styles from './feed.module.css';
 
 export const tabs = { all: 'Everything', release: 'Releases', run: 'Runs', question: 'Discussion' } as const;
@@ -36,13 +36,13 @@ function Section({ id, title, text, children }: { id: string; title: string; tex
 }
 
 /** The signed posts among `items`, each with what its hub allows. */
-export function SignedPosts({ items, label }: { items: FeedItem[]; label: string }) {
+export function SignedPosts({ items, label, filePage }: { items: FeedItem[]; label: string; filePage?: FilePage }) {
   const { read, address } = useHubs();
   return (
     <Posts label={label}>
       {items.map((item) => (
         <li key={item.id}>
-          <FeedPost item={item} hub={read(item.hub)} you={address} />
+          <FeedPost item={item} hub={read(item.hub)} you={address} filePage={filePage} />
         </li>
       ))}
     </Posts>

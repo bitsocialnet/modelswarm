@@ -17,8 +17,9 @@ import { doc } from './data/content';
 import { isDesktop, useDesktopSnapshot, useDesktopActivity } from './lib/desktop';
 import { isSharedGatewayPath } from './lib/discussion-origin';
 import { reportBadge, threadLink } from './lib/discussion-links';
-import { feedItems } from './lib/hub-feed';
+import { runsOf } from './lib/hub-feed';
 import { useHubs } from './lib/hub-reader';
+import { useOpenThread } from './lib/open-thread-reader';
 import { hubFile, hubPage, hubQuery, inspectHub, readHubSelection, signCommand, publisherKey, type HubFile, type HubSelection, type HubSnapshot } from './lib/hub';
 import { readPins, pinKey, pinPage, type ModelPin } from './lib/saved-models';
 import type { VerifiedBundle } from './lib/verify-bundle';
@@ -199,18 +200,47 @@ function SignRelease({ repo, revision, file, expanded }: { repo: string; revisio
   );
 }
 
+type Pages = ReadonlyMap<string, string>;
 // Anyone can report a run of a public file by its hash, whether or not this copy of the catalogue lists it.
-function FileRuns({ sha256, page }: { sha256: string; page?: string }) {
+// `others` are the pages of the model's other files, so a link to a model shows every run of it.
+function FileRuns({ sha256, page, others }: { sha256: string; page?: string; others?: Pages }) {
   const { hubs, phase } = useHubs();
-  const runs = feedItems(hubs).filter((item) => item.kind === 'run' && item.file.sha256 === sha256);
+  const files = [sha256, ...(others?.keys() ?? [])];
+  const thread = useOpenThread(files);
+  const found = runsOf(thread.found ? [...hubs, thread.found] : hubs, new Set(files));
+  const runs = found.filter(({ file }) => file.sha256 === sha256);
+  const more = found.filter(({ file }) => file.sha256 !== sha256);
+  const checking = phase === 'checking' || thread.phase === 'checking';
   return (
     <section className={styles.runs} aria-labelledby='run-reports'>
       <h2 id='run-reports'>
         <SectionLink target='run-reports'>Who ran this file</SectionLink>
       </h2>
       <LiveStatus />
+      {thread.phase && thread.phase !== 'live' && (
+        <p className={styles.thread}>
+          <span role='status'>
+            {thread.phase === 'checking'
+              ? 'Looking through the shared thread for more runs…'
+              : thread.phase === 'failed'
+                ? 'Couldn’t reach the shared thread, so runs may be missing.'
+                : 'The shared thread may hold more runs.'}
+          </span>{' '}
+          {thread.phase !== 'checking' && (
+            <button type='button' className='button button-small' onClick={thread.again}>
+              Check the shared thread
+            </button>
+          )}
+        </p>
+      )}
       {runs.length > 0 && <SignedPosts items={runs} label='Runs of this file' />}
-      {!runs.length && phase !== 'checking' && <p>No run of this exact file in the communities you follow yet.</p>}
+      {!runs.length && !checking && <p>Nobody has posted a run of this exact file yet.</p>}
+      {more.length > 0 && (
+        <>
+          <h3>Runs of this model’s other files</h3>
+          <SignedPosts items={more} label='Runs of this model’s other files' filePage={(hash) => others?.get(hash)} />
+        </>
+      )}
       {page && (
         <>
           <p>
@@ -269,6 +299,9 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
   if ((bundle && !signedRoot) || (workerRoot && workerRoot !== root) || (known && known.piecesRoot !== root))
     return <p role='alert'>The release and this file have different pieces roots. Check the publisher’s original manifest.</p>;
   const kept = library.pins.some((pin) => pinPage(pin) === page);
+  const others: Pages = new Map(
+    files.filter((f) => !f.parts && f.sha256 !== file.sha256).map((f) => [f.sha256, hubPage({ repo, revision, file: f.sha256, path: f.path }) + '#run-reports']),
+  );
   const reportFile = { sha256: file.sha256, pieces_root: root ?? '', path: file.path, quantization: file.quantization };
   return (
     <>
@@ -380,7 +413,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
         {file.parts && <p>Signed releases and public run reports cover single-file models for now, because each one names a single file hash.</p>}
         {!bundle && !file.parts && repo.includes('/') && <SignRelease key={'publish/' + page} repo={repo} revision={revision} file={file} expanded={publish} />}
       </div>
-      {!root && !file.parts && <FileRuns sha256={file.sha256} page={hubPage({ repo, revision, file: file.sha256, path: file.path })} />}
+      {!root && !file.parts && <FileRuns sha256={file.sha256} page={hubPage({ repo, revision, file: file.sha256, path: file.path })} others={others} />}
       {root && (
         <div className={styles.reports}>
           {bundle ? (
@@ -394,7 +427,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
               reportFile={reportFile}
             />
           ) : (
-            <ReleaseDiscussion page={page} reportPage={cataloguePage ?? null} reportFile={reportFile} />
+            <ReleaseDiscussion page={page} reportPage={cataloguePage ?? null} reportFile={reportFile} others={others} />
           )}
         </div>
       )}
