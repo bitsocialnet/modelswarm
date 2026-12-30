@@ -52,7 +52,8 @@ function Person({ publicKey }: { publicKey: string }) {
     hubs,
   );
   const known = publicKey === release.publisher;
-  const { name } = personFor(publicKey, { project: posts.some(({ id }) => isProjectReport(id)) });
+  // One of the project's tests is signed with the community's key, and that key does more than test.
+  const { name } = personFor(publicKey, { project: publicKey !== defaultHubOwner && posts.some(({ id }) => isProjectReport(id)) });
   const following = people.includes(publicKey);
   const counts = tally(posts);
   const facts = [
