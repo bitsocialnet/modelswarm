@@ -10,7 +10,7 @@ import { feedItems, repliesTo } from './lib/hub-feed';
 import { canReadHubs, checkHubs, recheckHubs, refreshAddress, useHubs } from './lib/hub-reader';
 import { identityStorageKey, savedAddress, savedKey } from './lib/identity';
 import { personFor } from './lib/people';
-import { changedServices, defaultNetwork, encodeBackup, readBackup, readNetwork, toggled } from './lib/social-state';
+import { changedServices, defaultNetwork, encodeBackup, noticeVersion, readBackup, readNetwork, toggled } from './lib/social-state';
 import { updateSocialState, useSocialState } from './lib/social-store';
 import { Footer } from './sections/footer';
 import styles from './hubs.module.css';
@@ -102,12 +102,12 @@ export default function You() {
               <>
                 <h2>Live posts</h2>
                 <label className={styles.check}>
-                  <input type='checkbox' checked={live} onChange={(event) => updateSocialState({ live: event.target.checked, noted: true })} />
+                  <input type='checkbox' checked={live} onChange={(event) => updateSocialState({ live: event.target.checked, noted: noticeVersion })} />
                   <span>Load new posts when I open ModelSwarm</span>
                 </label>
                 <p>
                   Other peers and public Bitsocial services can see your IP address while it checks. So can Hugging Face when you open a model, because its file list
-                  comes from there. With this off, nothing loads until you press a button.
+                  comes from there. With this off, nothing loads until you press a button or search for a model’s address.
                 </p>
                 <Services />
               </>

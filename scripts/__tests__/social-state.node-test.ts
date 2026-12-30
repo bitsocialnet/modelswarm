@@ -6,6 +6,7 @@ import {
   defaultNetwork,
   encodeBackup,
   maxHubs,
+  noticeVersion,
   readBackup,
   readNetwork,
   readSocialState,
@@ -19,8 +20,18 @@ const privateKey = 'A'.repeat(43);
 test('a new reader follows the ModelSwarm hub, and damaged storage starts over', () => {
   for (const text of [null, '', 'not json', '[]', '"text"', 'x'.repeat(70_000)]) {
     const state = readSocialState(text);
-    assert.deepEqual([state.hubs, state.people, state.live, state.noted], [[defaultHub], [], true, false]);
+    assert.deepEqual([state.hubs, state.people, state.live, state.noted], [[defaultHub], [], true, 0]);
   }
+});
+
+test('a reader who answered an older notice sees the new one once, and keeps their choice about live posts', () => {
+  for (const live of [true, false]) {
+    const before = readSocialState(JSON.stringify({ live, noted: true }));
+    assert.deepEqual([before.live, before.noted < noticeVersion], [live, true]);
+    const after = readSocialState(JSON.stringify({ ...before, noted: noticeVersion }));
+    assert.deepEqual([after.live, after.noted < noticeVersion], [live, false]);
+  }
+  for (const noted of ['2', -1, 1.5, null]) assert.equal(readSocialState(JSON.stringify({ noted })).noted, 0);
 });
 
 test('saved follows keep valid keys once, and a reader can follow no hub', () => {

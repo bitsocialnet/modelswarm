@@ -1,5 +1,6 @@
 import { savedAt } from '../../data/hubs';
 import { canReadHubs, checkHubs, useHubs, useLiveCheck } from '../../lib/hub-reader';
+import { noticeVersion } from '../../lib/social-state';
 import { updateSocialState, useSocialState } from '../../lib/social-store';
 import styles from './feed.module.css';
 
@@ -9,7 +10,7 @@ const day = new Date(savedAt).toLocaleDateString(undefined, { dateStyle: 'medium
 // Shown until it is answered, because reading a hub or a model's file list tells other computers that this one is asking.
 export function LiveNotice() {
   const { live, noted } = useSocialState();
-  if (noted || !live || !canReadHubs) return null;
+  if (noted >= noticeVersion || !live || !canReadHubs) return null;
   return (
     <aside className={styles.notice} aria-label='About live posts'>
       <p>
@@ -17,10 +18,10 @@ export function LiveNotice() {
         open a model, it asks Hugging Face for the file list. They can see your IP address.
       </p>
       <div>
-        <button type='button' className='button button-small' onClick={() => updateSocialState({ noted: true })}>
+        <button type='button' className='button button-small' onClick={() => updateSocialState({ noted: noticeVersion })}>
           Keep it on
         </button>
-        <button type='button' className='button button-small button-quiet' onClick={() => updateSocialState({ noted: true, live: false })}>
+        <button type='button' className='button button-small button-quiet' onClick={() => updateSocialState({ noted: noticeVersion, live: false })}>
           Turn off
         </button>
       </div>
