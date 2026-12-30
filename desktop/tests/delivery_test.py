@@ -22,6 +22,9 @@ from modelswarm.engine import describe_file, session_settings, InterruptedDownlo
 from modelswarm.upstream import OriginUnavailable, PublicHub, UpstreamError, UpstreamModel
 
 
+clones = unittest.skipUnless(sys.platform == "darwin", "Reusing other apps' files needs clonefile")
+
+
 class Delivery(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -263,6 +266,7 @@ class Delivery(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             self.fetch(self.server())
 
+    @clones
     def test_cache_uses_copy_on_write_and_checks_identity(self):
         home = self.root / "home"
         src = home / ".ollama/models/blobs/fixture"
@@ -275,6 +279,7 @@ class Delivery(unittest.TestCase):
         src.write_bytes(b"changed")
         self.assertEqual(self.target.read_bytes(), self.data)
 
+    @clones
     def test_cli_and_openface_reuse_never_start_a_sharing_session(self):
         home = self.root / "home"
         digest = self.entry["sha256"]
@@ -536,6 +541,7 @@ class Delivery(unittest.TestCase):
                 self.assertFalse(source.exists())
                 payload.unlink()
 
+    @clones
     def test_catalogue_cache_hit_releases_only_matching_inactive_hub_prefix(self):
         digest = self.entry["sha256"]
         hub = PublicHub(self.out / digest)

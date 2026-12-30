@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import sys
 import tempfile
 import time
 
@@ -78,7 +79,8 @@ def cache_files(root):
 
 
 def scan(home, records, staging=None, room=None, misses=None, downloads=None):
-    if not records:
+    # Only a Mac can take the private copy-on-write snapshot in clone().
+    if not records or sys.platform != "darwin":
         return []
     sizes = {entry["bytes"] for entry in records.values()}
     matches = {}
