@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -393,6 +394,29 @@ class Delivery(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(), self.data)
         self.assertFalse(part.exists())
 
+    def test_a_paused_torrent_needs_room_for_the_pieces_it_lacks(self):
+        partial, size = self.out / "paused.gguf", 64 * delivery.MIB
+        if os.name == "nt":
+            subprocess.run(["fsutil", "file", "createnew", str(partial), str(size)], check=True, capture_output=True)
+            subprocess.run(["fsutil", "sparse", "setflag", str(partial)], check=True, capture_output=True)
+            subprocess.run(["fsutil", "sparse", "setrange", str(partial), "0", str(size)], check=True, capture_output=True)
+        else:
+            with partial.open("wb") as stream:
+                stream.truncate(size)
+        with partial.open("r+b") as stream:
+            stream.write(os.urandom(8 * delivery.MIB))
+        self.assertEqual(partial.stat().st_size, size)
+        self.assertTrue(8 * delivery.MIB <= delivery.allocated(partial) < size // 2)
+        for missing, enough in ((50, False), (60, True)):
+            free = type("Usage", (), {"free": (256 + missing) * delivery.MIB})
+            with self.subTest(missing=missing), patch.object(delivery.shutil, "disk_usage", return_value=free):
+                if enough:
+                    delivery.room_for(self.out, size, partial)
+                else:
+                    with self.assertRaises(SystemExit) as stopped:
+                        delivery.room_for(self.out, size, partial)
+                    self.assertEqual(stopped.exception.code, 28)
+
     def test_cancelled_parallel_download_reports_only_received_bytes_then_resumes(self):
         target = {"repo": "a/b", "revision": "a" * 40, "path": "sub/model.gguf", "bytes": len(self.data)}
         entry = delivery.target_entry(target, self.entry["sha256"])
@@ -410,7 +434,9 @@ class Delivery(unittest.TestCase):
         hub.cancel.clear()
         self.assertTrue(0 < counts[0] < len(self.data))
         self.spans.clear()
-        with patch.object(delivery, "check_file", side_effect=AssertionError("Unexpected full-file scan")):
+        # Windows can change a file's write time after it is closed, so a paused file is read again there.
+        scan = {"wraps": delivery.check_file} if os.name == "nt" else {"side_effect": AssertionError("Unexpected full-file scan")}
+        with patch.object(delivery, "check_file", **scan):
             self.assertEqual(delivery.staged_hub(target, entry, self.out, self.target, client=hub, recover=True), counts[0])
         self.assertFalse(self.target.exists())
         self.assertFalse(self.spans)

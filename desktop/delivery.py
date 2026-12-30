@@ -31,13 +31,28 @@ def target_entry(target, digest):
     return {"sha256": digest, "format": "gguf", "path": "weights.gguf", "size": target["bytes"]}
 
 
+def allocated(path):
+    """The disk space a file takes. A paused torrent has its full length and holds only the pieces that arrived."""
+    info = path.stat()
+    if hasattr(info, "st_blocks"):
+        return info.st_blocks * 512
+    # Windows leaves the space out of stat() and has a call for it.
+    import ctypes
+    from ctypes import wintypes
+    size_on_disk = ctypes.WinDLL("kernel32", use_last_error=True).GetCompressedFileSizeW
+    size_on_disk.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD)]
+    size_on_disk.restype = wintypes.DWORD
+    high = wintypes.DWORD()
+    ctypes.set_last_error(0)
+    low = size_on_disk(str(path), ctypes.byref(high))
+    if low == 0xFFFFFFFF and ctypes.get_last_error():
+        raise ctypes.WinError(ctypes.get_last_error())
+    return (high.value << 32) + low
+
+
 def room_for(folder, size, partial):
-    allocated = 0
-    if partial.exists():
-        info = partial.stat()
-        # Windows does not report allocated blocks.
-        allocated = info.st_blocks * 512 if hasattr(info, "st_blocks") else info.st_size
-    if shutil.disk_usage(folder).free < max(0, size - allocated) + 256 * MIB:
+    held = allocated(partial) if partial.exists() else 0
+    if shutil.disk_usage(folder).free < max(0, size - held) + 256 * MIB:
         raise SystemExit(28)
 
 
