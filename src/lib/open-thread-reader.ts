@@ -38,9 +38,8 @@ export function useOpenThread(files: readonly string[]) {
 
   const follows = openThread !== undefined && followed.includes(openThread.community);
   const listed = hubs.find(({ address }) => address === openThread?.community)?.threads.find(({ cid }) => cid === openThread?.postCid);
-  // One connection at a time: a check of the followed communities ends first.
-  const settled = check === 'live' || check === 'failed' || !followed.length || !live;
-  const missing = canReadHubs && openThreadPublic && (follows ? check === 'live' && (!listed || listed.partial === true) : settled);
+  // A followed community brings the thread along, so its check ends before this asks for more.
+  const missing = canReadHubs && openThreadPublic && (!follows || (check === 'live' && (!listed || listed.partial === true)));
   const start = missing && (live || asked > 0);
 
   useEffect(() => {
