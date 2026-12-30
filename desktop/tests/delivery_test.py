@@ -396,17 +396,19 @@ class Delivery(unittest.TestCase):
 
     def test_a_paused_torrent_needs_room_for_the_pieces_it_lacks(self):
         partial, size = self.out / "paused.gguf", 64 * delivery.MIB
+        partial.touch()
         if os.name == "nt":
-            subprocess.run(["fsutil", "file", "createnew", str(partial), str(size)], check=True, capture_output=True)
             subprocess.run(["fsutil", "sparse", "setflag", str(partial)], check=True, capture_output=True)
-            subprocess.run(["fsutil", "sparse", "setrange", str(partial), "0", str(size)], check=True, capture_output=True)
-        else:
-            with partial.open("wb") as stream:
-                stream.truncate(size)
         with partial.open("r+b") as stream:
             stream.write(os.urandom(8 * delivery.MIB))
+            # Nothing is stored for the gap before the last byte.
+            stream.seek(size - 1)
+            stream.write(b"\0")
+            stream.flush()
+            os.fsync(stream.fileno())
         self.assertEqual(partial.stat().st_size, size)
-        self.assertTrue(8 * delivery.MIB <= delivery.allocated(partial) < size // 2)
+        self.assertGreaterEqual(delivery.allocated(partial), 8 * delivery.MIB)
+        self.assertLess(delivery.allocated(partial), size // 2)
         for missing, enough in ((50, False), (60, True)):
             free = type("Usage", (), {"free": (256 + missing) * delivery.MIB})
             with self.subTest(missing=missing), patch.object(delivery.shutil, "disk_usage", return_value=free):
