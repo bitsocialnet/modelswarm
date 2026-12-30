@@ -1,8 +1,28 @@
-# Packaging ModelSwarm for Apple Silicon
+# Packaging ModelSwarm
 
-The Mac client is a local alpha. The installer is a drag-to-Applications disk image for macOS 15 or later. These commands do not publish a release, install a background service or replace a previously installed application.
+The desktop app is a local alpha. These commands do not publish a release, install a background service or replace a previously installed application.
 
-## Build and check a local image
+| System | Installer | Signing |
+|---|---|---|
+| Mac | Disk image, drag to Applications | [Optional Developer ID and notarization](#sign-then-verify) |
+| Windows | `ModelSwarm-Setup-<version>.exe`, installs for the current user | None yet |
+| Linux | `ModelSwarm-<version>-x64.AppImage`, one file that runs without installing | None |
+
+## Make a Windows or Linux installer
+
+Follow [Build locally](README.md#build-locally) on that system, then run this from `desktop`.
+
+```sh
+corepack yarn setup
+```
+
+It checks the app against the inventory from the build, then writes the installer and its SHA-256 to a new `build/installer-*/` directory. A download without a signature shows a Windows SmartScreen warning. Say so wherever the file is offered, with the checksum next to it.
+
+- **Windows:** the installer asks for no administrator password. Removing the app keeps downloaded models in `%LOCALAPPDATA%\ModelSwarm\Data`.
+- **Linux:** the AppImage needs no FUSE library. Its launcher turns off Chromium's sandbox on systems that forbid unprivileged user namespaces, such as Ubuntu 24.04. The app shows only its bundled site and blocks navigation elsewhere.
+- **Other computers:** `MODELSWARM_TARGET=win32-x64` or `linux-x64` lays out an app on another system to inspect the files. Never ship that build. It lacks the system's C++ or OpenMP runtime, and the bundled programs were never started.
+
+## Build and check a local Mac image
 
 Follow [Build locally](README.md#build-locally) from a trusted checkout. Use the standard public catalogue and a fresh site build. From the `desktop` directory run the following checks.
 
@@ -16,27 +36,17 @@ The last command creates a new `build/installer-*/` directory, verifies the imag
 
 ## Prepare a signing candidate
 
-Use Xcode's command-line tools and the [pinned inputs](installer-policy.mts). A signing candidate requires the original archives, even if Python and libtorrent are installed. From `desktop`, get the binaries before rebuilding.
+Use Xcode's command-line tools and the [pinned inputs](inputs.mts). A signing candidate requires the original archives, even if Python and libtorrent are installed. From `desktop`, get the binaries before rebuilding.
 
 ```sh
-mkdir -p build
-gh release download v44.10.1 --repo electron/electron --pattern electron-v44.10.1-darwin-arm64.zip --dir build --skip-existing
-gh release download b13171 --repo ggml-org/llama.cpp --pattern llama-b13171-bin-macos-arm64.tar.gz --dir build --skip-existing
-gh release download 20260510 --repo astral-sh/python-build-standalone \
-  --pattern 'cpython-3.11.15+20260510-aarch64-apple-darwin-install_only.tar.gz' \
-  --pattern 'cpython-3.11.15+20260510-aarch64-apple-darwin-pgo+lto-full.tar.zst' --dir build --skip-existing
-curl -fsSLO --output-dir build 'https://files.pythonhosted.org/packages/c5/95/bd4df0d598e69ff4c3075a04cd04489ba787511b3921b37294a3848453ef/libtorrent-2.1.1-cp311-cp311-macosx_15_0_arm64.whl'
-curl -fsSL 'https://codeload.github.com/pkcprotocol/pkc-js/tar.gz/ce7f6cae236e496c74e6f877318ee6487a649827' -o build/pkc-js-0.0.194-source.tar.gz
-curl -fsSL 'https://codeload.github.com/pkcprotocol/pkc-logger/tar.gz/f73ffb36fab1cd106c89a8a21e3f924ab3ace3d5' -o build/pkc-logger-0.3.1-source.tar.gz
-curl -fsSL 'https://codeload.github.com/elpheria/rpc-websockets/tar.gz/783ade0f4d80dad3fc3c4d959e24c18ef0a24f73' -o build/rpc-websockets-9.3.8-source.tar.gz
+corepack yarn inputs
 ```
 
 Verify the release digests against the publishers, including [libtorrent on PyPI](https://pypi.org/project/libtorrent/2.1.1/#files). The three source tarballs use each installed package's npm `gitHead`. If a dependency changes or the hosting service regenerates an archive, check the commit, version, source tree and licenses before updating the digest.
 
-Set `ELECTRON_ZIP_DIR` to the directory containing the pinned Electron ZIP. A checked copy already in the Electron cache also works.
+Then rebuild. The packager uses the pinned Electron ZIP in `build/`, or the one in `ELECTRON_ZIP_DIR`.
 
 ```sh
-export ELECTRON_ZIP_DIR="$PWD/build"
 corepack yarn build
 ```
 
@@ -61,6 +71,6 @@ Check the printed image in its output directory with `shasum -a 256 -c *.dmg.sha
 
 ## Source and notices
 
-Show Package Contents in Finder and open `Contents/Resources`. The `Notices` folder holds the ModelSwarm source ZIP, Electron and Chromium notices, native dependency licenses, catalogue attribution and `provenance.json`. A signed build also includes source tarballs for pkc-js, pkc-logger and rpc-websockets. The source ZIP captures the checkout, including uncommitted changes. Review its contents before distribution. The pre-signing digest describes the app before its signatures are replaced. It checks local consistency. Verify the signing identity separately.
+On a Mac, show Package Contents in Finder and open `Contents/Resources`. On Windows and Linux, open `resources` in the app folder. The `Notices` folder holds the ModelSwarm source ZIP, Electron and Chromium notices, native dependency licenses, catalogue attribution and `provenance.json`. A signed build also includes source tarballs for pkc-js, pkc-logger and rpc-websockets. The source ZIP captures the checkout, including uncommitted changes. Review its contents before distribution. The pre-signing digest describes the app before its signatures are replaced. It checks local consistency. Verify the signing identity separately.
 
-The ModelSwarm license is in `native/LICENSE`. CPython and llama.cpp include their licenses under `native/python/lib/python3.11/` and `native/llama/`. The bundled website carries `app/site/third-party-licenses.md` and `app/site/wllama-license.txt`. Keep the matching source and dependency notices with any candidate. Before public distribution, confirm that the source archive rebuilds the candidate, review the third-party notices and source requirements for every redistributed component, and record installation and rollback results.
+The ModelSwarm license is in `native/LICENSE`. CPython's license is under `native/python/`, and the `Notices` folder has a copy of llama.cpp's. The bundled website carries `app/site/third-party-licenses.md` and `app/site/wllama-license.txt`. Keep the matching source and dependency notices with any candidate. Before public distribution, confirm that the source archive rebuilds the candidate, review the third-party notices and source requirements for every redistributed component, and record installation and rollback results.

@@ -16,7 +16,7 @@ Last reviewed 21 December 2026. The current priority is repeat use by people run
 - [x] Crossposts and replies from the community CLI. An operator can export signed releases and replies from selected Bitsocial communities and rebuild a static catalogue.
 - [x] The [public Qwen thread](docs/reference/discussion.md) with signed replies, portable saved reports, local drafts and a browser runner for the signed GGUF.
 - [x] A [portable static app](docs/reference/mirrors.md) with searchable file choices across [twenty additional repositories](docs/reference/model-sources.md), exact links to variants and fallback torrent sources.
-- [x] A local [Apple Silicon alpha](desktop/README.md) with a bundled transfer engine and runtime. This milestone is a tested local build.
+- [x] A local [Apple Silicon alpha](desktop/README.md) with a bundled transfer engine and runtime. This milestone is a tested local build. The same app also builds for Windows and Linux, but has not run there yet (2026-12-30).
 - [x] Exact links, local reports, filters and Mac measurement review across 53 curated GGUFs. A catalogue operator can [sign a copy and attach its crosspost](catalogue/README.md#connect-a-curated-file-to-a-signed-discussion), and the site then takes public reports for those files. Qwen remains the bundled public thread.
 - [x] [NostrFace source matching](docs/reference/model-sources.md) with signature checks, shared torrents and an extra Qwen source.
 - [x] [Model Packing Standard v1.1](cli/interop/README.md) for standalone hybrid torrents alongside signed v0 releases. The Mac app can rebuild missing torrents from complete sets of selected catalogue files. Verified matching infohashes and bidirectional transfers with Pirate Face and NostrFace over loopback.
