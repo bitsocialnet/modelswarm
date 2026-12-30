@@ -21,6 +21,8 @@ export type SocialState = {
 export type Upvoted = { address: string; posts: string[] };
 
 export const defaultHub = '12D3KooWGWxwdnwk8vagkyqg1Kz7cC2Cddci1Gu8txDhautYaHaJ';
+/** The key that owns the default hub. It starts the hub's threads. */
+export const defaultHubOwner = '12D3KooWAnQ5KXPm4KsJznawGTHHSoB2p8rUb1wGR8N3uQa8jyHG';
 export const maxHubs = 8;
 
 export type Network = { routers: string[]; gateways: string[] };
