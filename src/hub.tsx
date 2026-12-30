@@ -460,9 +460,14 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
   // link opened from elsewhere, the switch for live posts decides, and without it the
   // button does. The header search can ask again while this page is open.
   const { live } = useSocialState();
-  const automatic = (location.state as { check?: boolean } | null)?.check === true || (live && canReadHubs);
+  const searched = (location.state as { check?: boolean } | null)?.check === true;
+  const onOpen = live && canReadHubs;
+  const automatic = searched || onOpen;
   const start = useEffectEvent(() => {
-    if (automatic && !snapshot) void lookup();
+    if (snapshot || pending.current) return;
+    const controller = new AbortController();
+    void lookup(controller);
+    return controller;
   });
   useEffect(
     () => () => {
@@ -471,10 +476,22 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
     },
     [revision],
   );
-  useEffect(() => start(), [location.key]);
-  async function lookup() {
+  useEffect(() => {
+    if (searched) start();
+  }, [location.key, searched]);
+  // Turning live posts off ends a lookup that they started, and turning them on starts one. A lookup the reader asked for goes on.
+  useEffect(() => {
+    if (searched || !onOpen) return;
+    const started = start();
+    return () => {
+      if (!started || pending.current !== started) return;
+      pending.current = null;
+      started.abort();
+      setLoading(false);
+    };
+  }, [location.key, searched, onOpen]);
+  async function lookup(controller = new AbortController()) {
     if (pending.current) return;
-    const controller = new AbortController();
     pending.current = controller;
     setLoading(true);
     setError('');
