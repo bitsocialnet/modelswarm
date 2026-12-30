@@ -77,8 +77,7 @@ export type Hardware = { kind: 'unified' | 'gpu' | 'cpu'; chip: string; gib: num
 export type ModelSwarmDesktop = {
   available: (saved: string[]) => Promise<Record<string, number>>;
   hardware: () => Promise<Hardware>;
-  // Reading other apps' model folders needs copy-on-write clones, so far only on a Mac.
-  localCaches: boolean;
+  platform: string;
   send: (action: DesktopAction) => void;
   subscribe: (callback: (state: DesktopState) => void) => () => void;
 };

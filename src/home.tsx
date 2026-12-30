@@ -33,7 +33,7 @@ export default function Home() {
               <>
                 <div className={styles.actions}>
                   <a className='button button-primary button-small' href={isDesktop() ? '#/release#setup' : '#/release#try'}>
-                    {isDesktop() ? 'Run Qwen on this Mac' : 'Try a model in your browser'}
+                    {isDesktop() ? 'Run Qwen on this computer' : 'Try a model in your browser'}
                   </a>
                   <a className='button button-small' href='#/models'>
                     Find a model
@@ -98,18 +98,18 @@ function YourMachine() {
           ))}
         </select>
       </label>
-      {isDesktop() ? <MacFit /> : <a href='#/runs?view=fit'>Find a model that fits your memory</a>}
+      {isDesktop() ? <ComputerFit /> : <a href='#/runs?view=fit'>Find a model that fits your memory</a>}
     </SideBox>
   );
 }
 
-function MacFit() {
+function ComputerFit() {
   const navigate = useNavigate();
   const { detect, chip, memory } = useDeviceMemory();
   if (chip && memory)
     return (
       <a href='#/runs?view=fit'>
-        Find models for this Mac ({chip}, {memory.gib} GiB)
+        Find models for this computer ({chip}, {memory.gib} GiB)
       </a>
     );
   return (
@@ -121,7 +121,7 @@ function MacFit() {
         void navigate('/runs?view=fit');
       }}
     >
-      Detect my Mac
+      Detect my hardware
     </button>
   );
 }

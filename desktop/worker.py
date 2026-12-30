@@ -250,11 +250,34 @@ def hardware_label(gpu=None):
     return " · ".join([gpu, *parts] if gpu else parts)
 
 
+def llama():
+    return ROOT / "llama" / ("llama-completion.exe" if sys.platform == "win32" else "llama-completion")
+
+
+def graphics_cards(listing):
+    """Read `llama-completion --list-devices` as (name, GiB) pairs."""
+    found = re.findall(r"^ {2}\w+: (.+) \((\d+) MiB, \d+ MiB free\)$", listing, re.MULTILINE)
+    return [(" ".join(re.sub(r"\((?:R|TM)\)", " ", name).split())[:80], int(mib) / 1024) for name, mib in found if int(mib)]
+
+
+def detect_hardware():
+    """The memory that limits a run. llama.cpp knows the cards it can use, whoever made them."""
+    try:
+        listing = subprocess.run([llama(), "--list-devices"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, timeout=10, check=True)
+        cards = graphics_cards(listing.stdout.decode("utf-8", "replace").replace("\r\n", "\n"))
+    except (OSError, subprocess.SubprocessError):
+        cards = []
+    if cards:
+        name, gib = max(cards, key=lambda card: card[1])
+        return {"kind": "gpu", "chip": name, "gib": max(1, round(gib))}
+    return {"kind": "cpu", "gib": round(fit._ram() / 2**30)}
+
+
 def infer(path, prompt, settings):
     on_stop(terminate)
     samples = json.loads((ROOT / "test-prompts.json").read_text(encoding="utf-8"))
-    binary = "llama-completion.exe" if sys.platform == "win32" else "llama-completion"
-    answer, verdict, metrics = measured_turn(ROOT / "llama" / binary, path, prompt, settings, samples, name_gpu=True)
+    answer, verdict, metrics = measured_turn(llama(), path, prompt, settings, samples, name_gpu=True)
     metrics["hardware"] = hardware_label(metrics.pop("gpu", None))
     system = f"macOS {platform.mac_ver()[0]}" if sys.platform == "darwin" else platform.system()
     metrics["runtime"] = f"llama.cpp b13171 · {system}"
@@ -267,7 +290,7 @@ def main():
     if sys.platform == "win32":
         end_children_with_worker()
     if command == "hardware":
-        emit("hardware", **fit.detect())
+        emit("hardware", **detect_hardware())
         return
     if flags[-1:] == ["--supervised"]:
         # The app sends one line and keeps the pipe open until it wants to stop.

@@ -3,7 +3,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import promptsForTests from '../../../cli/src/modelswarm/test-prompts.json';
 import { deliveryFor, sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
 import { useRef, useState } from 'react';
-import { isBusyPhase, useDesktopState, followRun, useDesktopActivity, type RunOrigin } from '../../lib/desktop';
+import { isBusyPhase, isMacApp, useDesktopState, followRun, useDesktopActivity, type RunOrigin } from '../../lib/desktop';
 import { demoModel } from '../../data/demo-model';
 import type { WeightDownload } from '../../lib/model-sources';
 import { reportFileFor } from '../../lib/run-report';
@@ -18,7 +18,7 @@ const prompts = {
   downloading: 'Downloading…',
   pausing: 'Saving progress…',
   paused: 'Resume & run',
-  ready: 'Run on this Mac',
+  ready: 'Run on this computer',
   running: 'Generating…',
 };
 
@@ -114,7 +114,7 @@ export function DesktopRun({
             });
           }}
         >
-          <label htmlFor='desktop-prompt'>{selected ? 'Try a text prompt on this Mac' : 'Ask Qwen on this Mac'}</label>
+          <label htmlFor='desktop-prompt'>{selected ? 'Try a text prompt on this computer' : 'Ask Qwen on this computer'}</label>
           <textarea id='desktop-prompt' value={prompt} disabled={busy} onChange={(event) => setPrompt(event.target.value)} rows={2} maxLength={16384} required />
           <div className={styles.actions}>
             <label>
@@ -139,14 +139,14 @@ export function DesktopRun({
             {pause}
             {phase === 'ready' && (
               <button type='button' className='button' onClick={() => send?.({ action: 'reveal', id })}>
-                Show in Finder
+                Show in folder
               </button>
             )}
             {cached && <span className={styles.verified}>✓ {size} verified</span>}
           </div>
         </form>
       )}
-      {!cached && phase !== 'checking' && phase !== 'unavailable' && (
+      {isMacApp() && !cached && phase !== 'checking' && phase !== 'unavailable' && (
         <label className={styles.check}>
           <input type='checkbox' checked={reuse} disabled={busy} onChange={(e) => setReuse(e.target.checked)} />
           <span>Check local ModelSwarm CLI, Hugging Face, OpenFace, Ollama, LM Studio and OpenAgents caches first. Matching files are reused without uploading.</span>
@@ -170,7 +170,7 @@ export function DesktopRun({
         ) : phase === 'running' ? (
           'Running locally with llama.cpp…'
         ) : (
-          'Your prompt stays on this Mac.'
+          'Your prompt stays on this computer.'
         )}
       </div>
       {(error || returned?.error) && (
@@ -244,7 +244,7 @@ export function DesktopRun({
       )}
       {selected && !target && phase === 'ready' && (
         <p>
-          <a href='#/models#cache'>Share this file from your Mac</a> by scanning for verified downloads and selecting it.
+          <a href='#/models#cache'>Share this file from your computer</a> by scanning for verified downloads and selecting it.
         </p>
       )}
       {((!selected && cached) || seed !== 'off') && (

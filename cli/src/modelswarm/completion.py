@@ -169,7 +169,9 @@ def measured_turn(executable, path, prompt, settings, samples, *, name_gpu=False
                 else:
                     verdict = "no-output"
                     if result.returncode:
-                        verdict = "crashes" if result.returncode < 0 else "runtime-error"
+                        # A signal is negative. Windows ends a crashed process with an NTSTATUS error code.
+                        crashed = result.returncode < 0 or result.returncode >= 0xC0000000
+                        verdict = "crashes" if crashed else "runtime-error"
         peak = _peak()
     metrics = _timings(log, settings, prompt, samples, answer)
     if peak is not None and peak > before:

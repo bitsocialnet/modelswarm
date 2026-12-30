@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import type { RunSettings } from '../../../desktop/api';
-import { isDesktop } from '../../lib/desktop';
+import { isDesktop, isMacApp } from '../../lib/desktop';
 import type { Memory } from '../../lib/model-fit';
 
 type Kind = Memory['kind'];
@@ -10,7 +10,7 @@ const DeviceContext = createContext<[Device, Dispatch<SetStateAction<Device>>] |
 // Keep the user's budget when moving between comparison, file and report pages.
 // A fresh tab starts empty. No hardware information goes in a link or storage.
 export function MemoryProvider({ children }: { children: ReactNode }) {
-  const state = useState<Device>(() => ({ kind: isDesktop() ? 'unified' : 'gpu', capacities: {} }));
+  const state = useState<Device>(() => ({ kind: isMacApp() ? 'unified' : 'gpu', capacities: {} }));
   return <DeviceContext value={state}>{children}</DeviceContext>;
 }
 
@@ -23,13 +23,13 @@ export function useDeviceMemory(layers?: RunSettings['gpuLayers']) {
   const capacity = capacities[kind] ?? '';
   const gib = Number(capacity);
   const memory: Memory | undefined = gib >= 1 && gib <= 4096 && Number.isInteger(gib) ? { kind, gib } : undefined;
-  const notice = error ? 'Couldn’t detect this Mac. Enter memory manually.' : capacity && !memory ? 'Enter 1–4,096 whole GiB.' : '';
+  const notice = error ? 'Couldn’t detect your hardware. Enter memory manually.' : capacity && !memory ? 'Enter 1–4,096 whole GiB.' : '';
   const select = (value: Kind) => setDevice({ kind: value, capacities });
   const enter = (value: string) => setDevice({ kind, capacities: { ...capacities, [kind]: value } });
   async function detect() {
     try {
       const hw = await window.modelSwarmDesktop!.hardware();
-      setDevice((previous) => ({ kind: 'unified', capacities: { ...previous.capacities, unified: String(hw.gib) }, chip: hw.chip }));
+      setDevice((previous) => ({ kind: hw.kind, capacities: { ...previous.capacities, [hw.kind]: String(hw.gib) }, chip: hw.chip }));
     } catch {
       setDevice((previous) => ({ ...previous, error: true }));
     }
@@ -73,7 +73,7 @@ export function MemoryControls({ device, onSelect, children }: Fields) {
       {children}
       {isDesktop() && (
         <button type='button' className='button button-small' onClick={() => void device.detect()}>
-          Detect my Mac
+          Detect my hardware
         </button>
       )}
     </>

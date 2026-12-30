@@ -97,14 +97,14 @@ async function exercise(cold) {
       assert.equal(await page.getByRole('checkbox', { name: /Check local ModelSwarm/ }).isChecked(), false);
       console.log('Confirmed one listing request for', file);
     } else {
-      const library = page.getByRole('region', { name: 'On this Mac' });
+      const library = page.getByRole('region', { name: 'On this computer' });
       await library.getByText(file, { exact: true }).click();
       assert.equal(await page.getByRole('button', { name: 'Load files from Hugging Face' }).count(), 0);
       assert.ok(page.url().includes(sha256));
     }
     await page.locator('#setup').getByText(file, { exact: true }).first().waitFor();
     const start = Date.now();
-    await page.getByRole('button', { name: cold ? /^Download & run/ : 'Run on this Mac' }).click();
+    await page.getByRole('button', { name: cold ? /^Download & run/ : 'Run on this computer' }).click();
     const review = page.getByRole('link', { name: 'Review run report', exact: true });
     await review.or(page.locator('#setup [role=alert]')).first().waitFor({ timeout: 180_000 });
     if (!(await review.isVisible())) throw new Error(await page.locator('#setup [role=alert]').first().innerText());

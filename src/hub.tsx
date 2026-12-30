@@ -349,7 +349,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
             )
           }
         </RunSetup>
-        {isDesktop() && !file.parts && !bundle && !known && !kept && <p>Save this link to reopen the download from “On this Mac” after you quit.</p>}
+        {isDesktop() && !file.parts && !bundle && !known && !kept && <p>Save this link to reopen the download from “On this computer” after you quit.</p>}
         {!isDesktop() && !file.parts && (
           <FileCheck
             key={page}

@@ -65,11 +65,11 @@ try {
   await page.getByRole('heading', { name: 'Open-weight models, and the people running them' }).waitFor();
   assert.equal(await page.evaluate(() => location.hash), '#/');
   assert.deepEqual(await client.evaluate(() => [...globalThis.remoteOrigins]), []);
-  const local = page.getByRole('region', { name: 'On this Mac' });
+  const local = page.getByRole('region', { name: 'On this computer' });
   await local.getByRole('link', { name: new RegExp(weights.path) }).waitFor();
   if (process.env.SMOLLM_FILE) await local.getByText(smol.files[0].path).waitFor();
   await page.screenshot({ path: 'build/home-smoke.png' });
-  await page.getByRole('button', { name: 'Detect my Mac' }).click();
+  await page.getByRole('button', { name: 'Detect my hardware' }).click();
   const capacity = page.getByRole('spinbutton', { name: 'Total GiB' });
   await page.waitForFunction(() => Number(document.querySelector('main input[type=number]')?.value) > 0);
   assert.equal(await page.evaluate(() => location.hash), '#/runs?view=fit');
@@ -77,21 +77,21 @@ try {
   assert.ok(detected > 0);
   await page.locator('main tbody tr').first().waitFor();
   await page.getByRole('banner').getByRole('link', { name: 'ModelSwarm home' }).click();
-  await page.getByRole('link', { name: 'Find models for this Mac' }).waitFor();
+  await page.getByRole('link', { name: 'Find models for this computer' }).waitFor();
   await page.getByRole('link', { name: 'Run Qwen' }).first().waitFor();
   await local.getByRole('link', { name: new RegExp(weights.path) }).click();
   await page.locator('#run-reports').waitFor();
   await page.waitForFunction(() => Number(document.querySelector('#setup input[type=number]')?.value) > 0);
   assert.equal(Number(await capacity.inputValue()), detected);
   assert.ok((await page.getByRole('combobox', { name: 'Memory', exact: true }).inputValue()) === 'unified');
-  await page.getByRole('button', { name: 'Run on this Mac' }).click();
+  await page.getByRole('button', { name: 'Run on this computer' }).click();
   const answer = await page.getByRole('link', { name: 'Review run report before sharing' }).locator('..').innerText();
   assert.match(answer, /Jupiter/i);
   assert.match(answer, /tokens\/s/);
   assert.match(answer, /GiB peak memory/);
   assert.equal(await page.getByRole('checkbox', { name: /Seed Qwen/ }).isChecked(), false);
   assert.equal(await page.evaluate(() => typeof window.require), 'undefined');
-  await page.getByRole('button', { name: 'Show in Finder' }).click();
+  await page.getByRole('button', { name: 'Show in folder' }).click();
   assert.equal(await client.evaluate(() => globalThis.revealedModel), join(payload, weights.path));
   await page.screenshot({ path: 'build/desktop-smoke.png' });
   console.log(answer);
@@ -123,7 +123,7 @@ try {
   // Browse a different model while the first worker finishes. Only an
   // explicit return may display the old answer alongside another prompt.
   await page.locator('#desktop-prompt').fill('Which is the largest planet?');
-  await page.getByRole('button', { name: 'Run on this Mac' }).click();
+  await page.getByRole('button', { name: 'Run on this computer' }).click();
   await page.evaluate((row) => {
     location.hash = '#/model?m=' + encodeURIComponent(row.name) + '&hash=' + row.infohash;
   }, smol);
@@ -139,11 +139,11 @@ try {
   await page.getByRole('button', { name: 'Hide', exact: true }).click();
   assert.equal(await viewResult.count(), 0);
   await page.reload({ waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Run on this Mac' }).waitFor();
+  await page.getByRole('button', { name: 'Run on this computer' }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Review run report before sharing' }).count(), 0);
   await page.locator('#setup').getByRole('combobox', { name: 'Context limit' }).selectOption('512');
   await page.getByLabel('Test prompt', { exact: true }).selectOption('inventory-v1');
-  await page.getByRole('button', { name: 'Run on this Mac' }).click();
+  await page.getByRole('button', { name: 'Run on this computer' }).click();
   await page.getByText(/The prompt is too long/).waitFor();
   await page.getByRole('link', { name: 'Review run report before sharing' }).click();
   assert.equal(await page.locator('#run-report-verdict').inputValue(), 'context-limit');
@@ -196,7 +196,7 @@ try {
       });
       observer.observe(document.getElementById('main'), { attributes: true, attributeFilter: ['disabled'], childList: true, subtree: true });
     });
-    await page.getByRole('button', { name: 'Run on this Mac' }).click();
+    await page.getByRole('button', { name: 'Run on this computer' }).click();
     await page.getByText('Paris', { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => window.fileLocked), true);
     await preset.waitFor();
@@ -325,19 +325,19 @@ try {
   await page.evaluate(() => {
     location.hash = '#/release';
   });
-  await page.getByRole('button', { name: 'Run on this Mac' }).waitFor();
+  await page.getByRole('button', { name: 'Run on this computer' }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   const verified = page.getByText(/^✓ [0-9,.]+ [KMGT]?B verified$/);
   await verified.waitFor();
   const duplicate = join(profile, 'duplicate');
   linkSync(join(payload, weights.path), duplicate);
-  await page.getByRole('button', { name: 'Run on this Mac' }).click();
+  await page.getByRole('button', { name: 'Run on this computer' }).click();
   await page.getByRole('button', { name: 'Check again' }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Show in Finder' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Show in folder' }).count(), 0);
   assert.equal(await verified.count(), 0);
   rmSync(duplicate);
   await page.getByRole('button', { name: 'Check again' }).click();
-  await page.getByRole('button', { name: 'Show in Finder' }).waitFor();
+  await page.getByRole('button', { name: 'Show in folder' }).waitFor();
   assert.deepEqual(await client.evaluate(() => [...globalThis.remoteOrigins]), []);
   assert.deepEqual(errors, []);
   console.log('Passed report handoff, file choice, narrow layout, CSP and offline renderer checks.');

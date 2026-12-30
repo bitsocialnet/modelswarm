@@ -61,7 +61,7 @@ Verified NostrFace listings point to the same 20 swarms and one additional Qwen 
 
 ## What You Can Do
 
-- **[Run offline on a Mac](desktop/README.md).** Build the Apple Silicon alpha or [make a signed disk image](desktop/PACKAGING.md) locally. Choose **Detect my Mac** to read chip and memory on this device. **Download & run** checks the selected weights and runs llama.cpp. Reopen verified downloads under **On this Mac**. There is no public installer yet.
+- **[Run offline on a Mac](desktop/README.md).** Build the Apple Silicon alpha or [make a signed disk image](desktop/PACKAGING.md) locally. Choose **Detect my hardware** to read chip and memory on this device. **Download & run** checks the selected weights and runs llama.cpp. Reopen verified downloads under **On this Mac**. There is no public installer yet.
 - **[Use an installed runtime](cli/README.md#runtime-options).** Run a public GGUF with llama.cpp, Ollama or LM Studio. The CLI looks for existing files first. For a supported pin, `--swarm` lets peers help HTTPS and can recover a file when the origin is unavailable. Peers can see your IP address and receive pieces.
 - **[Seed models you already have](desktop/README.md#share-models-you-already-have).** The Mac app can share verified files from local caches. Automatic sharing and capped preservation downloads are opt-in. Check the license before sharing.
 - **[Share a torrent](cli/interop/README.md).** Reuse an existing torrent to keep its peers together. For a new archive, pack a hybrid torrent that works with BitTorrent v1 and v2 clients.

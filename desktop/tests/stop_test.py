@@ -107,7 +107,7 @@ cache_seeding.share = run
             worker.main()
         (event,), found = emit.call_args
         self.assertEqual(event, "hardware")
-        self.assertIn(found["kind"], ("cpu", "gpu", "unified"))
+        self.assertIn(found["kind"], ("cpu", "gpu"))
         self.assertGreater(found["gib"], 0)
 
 
@@ -131,6 +131,30 @@ class HardwareLabelTests(unittest.TestCase):
                "0.03 I llama_prepare_model_devices: using device Vulkan2 (NVIDIA GeForce RTX 3060) (0000:05:00.0) - 12000 MiB free\n")
         self.assertEqual(_gpu_names(log), "AMD Radeon RX 7900 XTX (RADV NAVI31), NVIDIA GeForce RTX 3060")
         self.assertEqual(_gpu_names("no device here"), "")
+
+
+class DetectionTests(unittest.TestCase):
+    LISTING = ("Available devices:\n"
+               "  Vulkan0: Intel(R) UHD Graphics 770 (ADL-S GT1) (15890 MiB, 15000 MiB free)\n"
+               "  Vulkan1: AMD Radeon RX 7900 XTX (RADV NAVI31) (24560 MiB, 24000 MiB free)\n"
+               "  BLAS: OpenBLAS (0 MiB, 0 MiB free)\n")
+
+    def test_every_card_is_read_by_name_and_memory(self):
+        self.assertEqual(worker.graphics_cards(self.LISTING),
+                         [("Intel UHD Graphics 770 (ADL-S GT1)", 15890 / 1024), ("AMD Radeon RX 7900 XTX (RADV NAVI31)", 24560 / 1024)])
+
+    def test_the_largest_card_sets_the_budget(self):
+        for listing in (self.LISTING, self.LISTING.replace("\n", "\r\n")):
+            with patch.object(worker.subprocess, "run") as run:
+                run.return_value.stdout = listing.encode()
+                self.assertEqual(worker.detect_hardware(), {"kind": "gpu", "chip": "AMD Radeon RX 7900 XTX (RADV NAVI31)", "gib": 24})
+
+    def test_no_card_or_no_driver_uses_the_memory_of_the_computer(self):
+        with patch.object(worker.fit, "_ram", return_value=32 * 2**30), patch.object(worker.subprocess, "run") as run:
+            run.return_value.stdout = b"Available devices:\n"
+            self.assertEqual(worker.detect_hardware(), {"kind": "cpu", "gib": 32})
+            run.side_effect = subprocess.TimeoutExpired("llama", 10)
+            self.assertEqual(worker.detect_hardware(), {"kind": "cpu", "gib": 32})
 
 
 if __name__ == "__main__":
