@@ -23,6 +23,8 @@ const [file] = (
     config: {
       appId: 'org.modelswarm.desktop',
       productName: 'ModelSwarm',
+      // The default line has a © sign, which the installer's compiler cannot read from a Windows command line.
+      copyright: `Copyright ${new Date().getFullYear()} ModelSwarm`,
       extraMetadata: { name: 'ModelSwarm', version, description: 'Run open-weight models on your own computer', author: 'ModelSwarm' },
       directories: { output: join(out, 'work') },
       // This AppImage runtime needs no FUSE library. The launcher keeps Chromium's
