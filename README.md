@@ -37,7 +37,7 @@
 
 Use **Your runs** to compare saved results and CLI reports across catalogue files. Save your own result privately or review it before posting to a verified Bitsocial thread. The [Qwen reports](https://modelswarm.org/#/release#run-reports) include results from llama.cpp and a browser. **Ask author** prepares a public reply. Review it before sending.
 
-**Follow people and hubs.** [Home](https://modelswarm.org/) shows signed releases, runs and replies from the [hubs](https://modelswarm.org/#/hubs) you follow. A hub is a Bitsocial community with its own moderators, and you can add any by its address. **Share a run** posts how a model did on your machine. Open someone's profile to check their key and follow them. Your own signing key and follows stay on this device. [You](https://modelswarm.org/#/you) saves them to a file you can open in another browser or mirror.
+**Follow people and communities.** [Home](https://modelswarm.org/) shows signed releases, runs and replies from the [communities](https://modelswarm.org/#/hubs) you follow. Each is a Bitsocial community with its own moderators, and you can add any by its address. **Share a run** posts how a model did on your machine. Open someone's profile to check their key and follow them. Your own signing key and follows stay on this device. [You](https://modelswarm.org/#/you) saves them to a file you can open in another browser or mirror.
 
 New posts load when you open the site. That connects to peers and public services, which can see your IP address. You can turn it off on the first visit or later under **You**.
 
@@ -103,11 +103,11 @@ ModelSwarm is free software and has no token. Finding, downloading, discussing a
 
 ### How do model authors get paid?
 
-Releases will carry sponsor links in a `funding` field, starting with the first stable release format. Model and publisher pages show them. The links are covered by the publisher's signature, so a hub or website cannot swap them for its own, and someone who only mirrors a model cannot add links to it. Tips come later. Clients and indexers never rank or sort models by tips, so a model cannot buy its way up the list.
+Releases will carry sponsor links in a `funding` field, starting with the first stable release format. Model and publisher pages show them. The links are covered by the publisher's signature, so a community or website cannot swap them for its own, and someone who only mirrors a model cannot add links to it. Tips come later. Clients and indexers never rank or sort models by tips, so a model cannot buy its way up the list.
 
 ### What about spam and fake models?
 
-- Each hub has its own moderators, rules and anti-spam challenge, and you choose which hubs you follow. A moderator can remove anything from their hub.
+- Each community has its own moderators, rules and anti-spam challenge, and you choose which ones you follow. A moderator can remove anything from their community.
 - Only the publisher can post in their own profile.
 - ModelSwarm releases are signed. Imported listings may instead identify a third-party indexer. Anyone can publish a model called `llama-5`, but only the real publisher's key signs releases in the real publisher's profile. Check the key against the publisher's website or model card. Readable `.bso` names come later.
 

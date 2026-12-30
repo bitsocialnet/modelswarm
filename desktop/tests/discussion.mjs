@@ -44,16 +44,16 @@ try {
   );
   await check.click();
   await area
-    .getByText(/Signatures checked|Live replies are unavailable/)
+    .getByText(/Each reply is signed by its author|Live replies are unavailable/)
     .first()
     .waitFor({ timeout: 45_000 });
-  const status = (await area.innerText()).split('\n').filter((text) => text.startsWith('Signatures checked') || text.includes('Live replies are unavailable'));
+  const status = (await area.innerText()).split('\n').filter((text) => text.startsWith('Each reply is signed by its author') || text.includes('Live replies are unavailable'));
   console.log({ status, blocked: [...blocked] });
   assert.ok(
-    status.some((text) => text.startsWith('Signatures checked')),
+    status.some((text) => text.startsWith('Each reply is signed by its author')),
     'Only the snapshot was available',
   );
-  if (status.some((text) => text.startsWith('Signatures checked.'))) {
+  if (status.some((text) => text.startsWith('Each reply is signed by its author. Hardware'))) {
     assert.ok(await area.getByRole('button', { name: 'Refresh' }).isVisible());
     assert.ok(await area.getByRole('button', { name: 'Write a reply', exact: true }).isVisible());
   }

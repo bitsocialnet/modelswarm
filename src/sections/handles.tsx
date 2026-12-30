@@ -133,7 +133,7 @@ export function Handles() {
               </ul>
               {kind === 'agent' && (
                 <p className={styles.note}>
-                  Whether hubs label agent accounts, and which jobs agents take on, are <a href={doc('open-questions.md#agents-as-participants')}>open questions</a>.
+                  Whether communities label agent accounts, and which jobs agents take on, are <a href={doc('open-questions.md#agents-as-participants')}>open questions</a>.
                 </p>
               )}
             </div>

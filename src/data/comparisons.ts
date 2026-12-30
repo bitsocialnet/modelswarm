@@ -55,7 +55,7 @@ export const modelSwarm: Project = {
       doc('desktop/README.md#share-models-you-already-have'),
     ),
     publishing: strength(
-      'Sign once. Any hub can list it.',
+      'Sign once. Any community can list it.',
       'Sign weights already hosted on Hugging Face and share a small .modelswarm file with your model card. Signing needs no node. A compatible Bitsocial provider can connect the release to a public discussion.',
       doc('cli/RELEASES.md'),
     ),

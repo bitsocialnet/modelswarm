@@ -210,7 +210,7 @@ function FileRuns({ sha256, page }: { sha256: string; page?: string }) {
       </h2>
       <LiveStatus />
       {runs.length > 0 && <SignedPosts items={runs} label='Runs of this file' />}
-      {!runs.length && phase !== 'checking' && <p>No run of this exact file in the hubs you follow yet.</p>}
+      {!runs.length && phase !== 'checking' && <p>No run of this exact file in the communities you follow yet.</p>}
       {page && (
         <>
           <p>
@@ -498,7 +498,7 @@ function Signed({ selection, bundle, library }: { selection: HubSelection; bundl
     <>
       <details>
         <summary>
-          ✓ Signature checked · {bundle.version} · {bundle.license}
+          ✓ Signed by the publisher · {bundle.version} · {bundle.license}
         </summary>
         <Signature bundle={bundle} />
       </details>

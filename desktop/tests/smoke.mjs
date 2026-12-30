@@ -304,7 +304,7 @@ try {
   if (process.env.RELEASE_BUNDLE) {
     await page.getByRole('banner').getByRole('link', { name: 'ModelSwarm home' }).click();
     await page.getByRole('link', { name: 'View result' }).click();
-    await page.getByText(/Signature checked/).waitFor();
+    await page.getByText(/Signed by the publisher/).waitFor();
   }
   await page.getByText(/Ollama cache · File verified/).waitFor();
   await page.getByText(/Answer contains the expected text/).waitFor();

@@ -129,7 +129,7 @@ function MacFit() {
 function Hubs() {
   const { read, followed } = useHubs();
   return (
-    <SideBox id='your-hubs' title='Your hubs'>
+    <SideBox id='your-hubs' title='Your communities'>
       {followed.length ? (
         <ul className={styles.list}>
           {followed.map((address) => {
@@ -137,16 +137,16 @@ function Hubs() {
             const posts = hub?.threads.reduce((sum, thread) => sum + 1 + thread.replies.length, 0) ?? 0;
             return (
               <li key={address}>
-                <a href={`#/hubs?hub=${address}`}>{hub?.title ?? `Hub …${address.slice(-6)}`}</a>
+                <a href={`#/hubs?hub=${address}`}>{hub?.title ?? `Community …${address.slice(-6)}`}</a>
                 <span>{hub ? `${posts} ${posts === 1 ? 'post' : 'posts'}` : 'Not read yet'}</span>
               </li>
             );
           })}
         </ul>
       ) : (
-        <p>You follow no hubs.</p>
+        <p>You follow no communities.</p>
       )}
-      <a href='#/hubs'>Add a hub</a>
+      <a href='#/hubs'>Add a community</a>
     </SideBox>
   );
 }

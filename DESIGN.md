@@ -68,9 +68,9 @@ Every release, run and reply comes from someone. Show who before showing what.
 
 | Window | Navigation |
 |---|---|
-| Over 68rem | A 14.5rem rail: logo, search, Home, Models, Run reports, Hubs, You, then Share a run. How it works sits at the bottom. |
+| Over 68rem | A 14.5rem rail: logo, search, Home, Models, Run reports, Communities, You, then Share a run. How it works sits at the bottom. |
 | 40rem to 68rem | The same rail as icons, each with a title. |
-| Under 40rem | Logo and search on top, and a bottom bar: Home, Models, a lime plus for Share a run, Hubs, You. |
+| Under 40rem | Logo and search on top, and a bottom bar: Home, Models, a lime plus for Share a run, Communities, You. |
 
 - Share a run is the rail's one primary action, so a page keeps lime for its own.
 - “You” shows a count of new replies. Nothing else in the rail carries a badge.
@@ -78,7 +78,7 @@ Every release, run and reply comes from someone. Show who before showing what.
 
 ## Home and the feed
 
-- Home opens on the feed. A short introduction sits above it until the reader closes it, then a composer row. The side column holds the reader's machine, their hubs and models that could use a seeder.
+- Home opens on the feed. A short introduction sits above it until the reader closes it, then a composer row. The side column holds the reader's machine, their communities and models that could use a seeder.
 - Signed posts come first, newest first. If the reader chose their hardware, runs from similar machines lead. Below, under their own headings, come runs tested by ModelSwarm and listings that nobody has signed.
 - Never fill a quiet feed with invented people, counts or activity. An empty tab says what would appear there and links to the way to post it.
 - Say when posts were last checked and offer Check now. The first time, a notice says that peers and public services can see the reader's IP address, with a switch to turn live posts off.

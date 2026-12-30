@@ -209,7 +209,7 @@ export function AccountDialog({ start, waiting, onReady, onClose }: AccountDialo
                 'Your browser makes the key that signs your posts.'
               )}
             </li>
-            <li>You get a public profile. Your posts are copied to it, except from hubs that hide who is posting.</li>
+            <li>You get a public profile. Your posts are copied to it, except from communities that hide who is posting.</li>
             <li>{service} keeps your email and your key, locked with your password. It never gets the password itself.</li>
           </ul>
           <div ref={check} className={styles.check} />

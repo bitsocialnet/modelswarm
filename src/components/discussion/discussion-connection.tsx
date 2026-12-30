@@ -49,7 +49,7 @@ export function DiscussionConnection({
       <form className={styles.connection} onSubmit={(event) => void onConnect(event)} method='post' aria-label='Discussion connection'>
         {snapshots.length ? (
           <div className={styles.field}>
-            <label htmlFor='discussion-source'>Hub thread</label>
+            <label htmlFor='discussion-source'>Community thread</label>
             <select id='discussion-source' name='source' value={source} disabled={busy || connected} onChange={(event) => onSourceChange(event.target.value)}>
               {snapshots.map((snapshot, index) => (
                 <option key={`${snapshot.community}:${snapshot.postCid}`} value={index}>
@@ -60,14 +60,14 @@ export function DiscussionConnection({
                       : `${shortKey(snapshot.community)} / ${shortKey(snapshot.postCid)}`}
                 </option>
               ))}
-              {allowCustom && <option value='custom'>Another hub crosspost</option>}
+              {allowCustom && <option value='custom'>Another community crosspost</option>}
             </select>
           </div>
         ) : null}
         {source === 'custom' ? (
           <>
             <div className={styles.field}>
-              <label htmlFor='discussion-community'>Hub address (required)</label>
+              <label htmlFor='discussion-community'>Community address (required)</label>
               <input
                 id='discussion-community'
                 name='community'
@@ -81,7 +81,7 @@ export function DiscussionConnection({
               />
             </div>
             <div className={styles.field}>
-              <label htmlFor='discussion-post'>Hub crosspost CID (required)</label>
+              <label htmlFor='discussion-post'>Community crosspost CID (required)</label>
               <input
                 id='discussion-post'
                 name='postCid'
@@ -116,20 +116,20 @@ export function DiscussionConnection({
               </>
             )}
             <div>
-              <dt>Hub address</dt>
+              <dt>Community address</dt>
               <dd>
                 <code>{selected.community}</code>
               </dd>
             </div>
             <div>
-              <dt>{selected.releaseCid ? 'Hub crosspost CID' : 'Hub post CID'}</dt>
+              <dt>{selected.releaseCid ? 'Community crosspost CID' : 'Community post CID'}</dt>
               <dd>
                 <code>{selected.postCid}</code>
               </dd>
             </div>
           </dl>
         ) : (
-          <p id='discussion-anchor-help'>Choose a hub post that shares this signed release. ModelSwarm checks the connection before showing replies.</p>
+          <p id='discussion-anchor-help'>Choose a community post that shares this signed release. ModelSwarm checks the connection before showing replies.</p>
         )}
         <div className={styles.field}>
           <label htmlFor='discussion-rpc'>Your node’s WebSocket RPC URL {canUsePeers ? '(optional)' : '(required)'}</label>

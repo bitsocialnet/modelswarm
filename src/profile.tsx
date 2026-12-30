@@ -10,7 +10,7 @@ import { useHubs } from './lib/hub-reader';
 import { isProjectReport, personFor } from './lib/people';
 import { withProfile } from './lib/profile-feed';
 import { useProfile, type LoadedProfile } from './lib/profile-reader';
-import { isKey, toggled } from './lib/social-state';
+import { defaultHubOwner, isKey, toggled } from './lib/social-state';
 import { updateSocialState, useSocialState } from './lib/social-store';
 import { Footer } from './sections/footer';
 import { Bones } from './components/bones/bones';
@@ -19,8 +19,8 @@ import styles from './profile.module.css';
 
 const sources: Record<LoadedProfile['phase'], string> = {
   loading: 'Looking for their own profile too…',
-  found: 'Posts from their own profile and the hubs you follow.',
-  missing: 'No profile of their own was found. These posts are from the hubs you follow.',
+  found: 'Posts from their own profile and the communities you follow.',
+  missing: 'No profile of their own was found. These posts are from the communities you follow.',
 };
 
 // Anyone's signed posts, gathered from the hubs this reader follows and, in a build with accounts, from the profile
@@ -83,7 +83,9 @@ function Person({ publicKey }: { publicKey: string }) {
               <p className={styles.bio}>
                 {known
                   ? 'Signs copies of models that other people made, so anyone can check the files and share how they run. This is not the makers’ account.'
-                  : 'This person has not proven a name, so their key is the only way to recognize them.'}
+                  : publicKey === defaultHubOwner
+                    ? 'Runs the ModelSwarm community and starts its threads. Any runs here are the project’s own tests.'
+                    : 'This person has not proven a name, so their key is the only way to recognize them.'}
               </p>
               <ul className='meta' aria-label='Profile'>
                 <li>
@@ -133,7 +135,7 @@ function Person({ publicKey }: { publicKey: string }) {
             {shown.length ? (
               <SignedPosts items={shown} label={tabs[tab]} />
             ) : (
-              <p className={styles.end}>Nothing here from this key{profile?.phase === 'found' ? '' : ' in the hubs you follow'}.</p>
+              <p className={styles.end}>Nothing here from this key{profile?.phase === 'found' ? '' : ' in the communities you follow'}.</p>
             )}
           </section>
           <aside className={styles.side}>

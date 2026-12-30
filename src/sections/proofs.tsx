@@ -24,7 +24,7 @@ const PROOFS: Proof[] = [
   },
   {
     title: 'Signed by its publisher, kept in their profile',
-    body: "A release is a signed post in its publisher's own profile. The same key covers every release, so a reader can tell a known publisher from an imitator, and no hub, indexer or company can remove it from there.",
+    body: "A release is a signed post in its publisher's own profile. The same key covers every release, so a reader can tell a known publisher from an imitator, and no community, indexer or company can remove it from there.",
     more: { label: 'Nobody runs the list', href: doc('how-it-could-work.md#why-modelswarm') },
     visual: <SignedRelease />,
   },
@@ -216,7 +216,7 @@ function FormatPolicy() {
           </li>
         ))}
       </ul>
-      <figcaption className={styles.caption}>The default policy; a hub can also refuse flagged formats as a posting rule.</figcaption>
+      <figcaption className={styles.caption}>The default policy; a community can also refuse flagged formats as a posting rule.</figcaption>
     </figure>
   );
 }

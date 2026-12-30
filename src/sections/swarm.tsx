@@ -42,9 +42,9 @@ export function Swarm() {
               <p>Its manifest lists each file with its size, SHA-256 and BitTorrent v2 pieces root. The release lives in the publisher's own profile.</p>
             </li>
             <li className={styles.node}>
-              <h3>Hubs</h3>
+              <h3>Communities</h3>
               <p className={styles.value}>crossposts</p>
-              <p>Communities that curate a model family or task and host the discussion. A hub can drop a release only from its own board.</p>
+              <p>Forums that curate a model family or task and host the discussion. A community can drop a release only from its own board.</p>
             </li>
           </ol>
 

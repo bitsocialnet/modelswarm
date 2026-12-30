@@ -560,7 +560,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
             }
             challengeAnswer.current = { resolve, reject };
             setChallenge({ prompts, answers: prompts.map(() => '') });
-            setStatus('The hub requires a challenge answer before it accepts your reply.');
+            setStatus('The community requires a challenge answer before it accepts your reply.');
           }),
       });
       if (generation.current !== current) return false;
@@ -750,7 +750,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
           <p>Opening the saved discussion…</p>
         ) : open ? (
           <p>
-            This file has no thread of its own, so its runs go to one public thread in the ModelSwarm hub.{' '}
+            This file has no thread of its own, so its runs go to one public thread in the ModelSwarm community.{' '}
             {posts.some(({ report, other }) => report && !other)
               ? 'Hardware and performance are reported by each author.'
               : live && !live.truncated
@@ -758,18 +758,18 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
                 : 'No run of this exact file has loaded so far.'}
           </p>
         ) : online ? (
-          <p>Signatures checked. Hardware and performance are reported by each author.</p>
+          <p>Each reply is signed by its author. Hardware and performance are what they reported.</p>
         ) : live ? (
-          <p>Signatures checked through a read-only gateway.{!sharedGateway && ' Connect to peers to post.'}</p>
+          <p>Each reply is signed by its author. These came through a read-only gateway.{!sharedGateway && ' Connect to peers to post.'}</p>
         ) : selected ? (
           <p>
             You’re reading a saved copy{selected.observedAt ? ` from ${selected.observedAt.slice(0, 10)}` : ''}.{' '}
             {busy || (checksItself && !opened) ? null : allowPublic ? 'Live replies may have changed.' : 'Choose a node in discussion settings to read new replies.'}
           </p>
         ) : thread && community === thread.community && postCid === thread.post ? (
-          <p>Open discussion settings to verify the linked hub post and read its replies.</p>
+          <p>Open discussion settings to verify the linked community post and read its replies.</p>
         ) : (
-          <p>No discussion is linked to this copy. Save a private run here or connect to a hub in discussion settings.</p>
+          <p>No discussion is linked to this copy. Save a private run here or connect to a community in discussion settings.</p>
         )}
         {offerCheck && <p id='discussion-privacy'>Checking live replies connects to public peers, who can see your IP address.</p>}
         {allowPublic && <LiveNotice />}
