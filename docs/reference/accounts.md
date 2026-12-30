@@ -1,12 +1,12 @@
 # Accounts and hosted profiles
 
-Accounts use Forge RPC (`rpc.bitsocialforge.com`), the default that every Bitsocial app shares through [`@bitsocial/account-client`](https://github.com/bitsocialnet/account-client). One email and password open the same key in all of them. Forge has not opened to the public yet, so until it does the dialog says that the service did not answer and offers to continue without email.
+Accounts are off for now. They will use Forge RPC (`rpc.bitsocialforge.com`), the default that every Bitsocial app shares through [`@bitsocial/account-client`](https://github.com/bitsocialnet/account-client), so one email and password open the same key in all of them. Forge has not opened to the public yet, and sign-up would fail. Until it does, a first post creates a key in the browser. The rest of this page describes a build that names a service.
 
 An account is an email and password for a Bitsocial key, as specified in [BSIP-26](https://bsips.bitsocial.net/bsip-26). The browser derives everything from the password. The service stores the email and the encrypted key, and receives neither the password nor the open key. Nobody can reset a forgotten password, so sign-up offers a copy of the key. The profile is a [BSIP-14](https://bsips.bitsocial.net/bsip-14) community at the person's own key.
 
 ## Choose the service
 
-To use another service, name its host when you build or start the site. With `off`, no account code ships and a first post creates a key in the browser:
+To turn accounts on, name the service's host when you build or start the site. Without one, or with `off`, no account code ships and a first post creates a key in the browser:
 
 ```bash
 VITE_ACCOUNT_SERVICE=accounts.example corepack yarn build
