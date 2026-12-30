@@ -6,7 +6,10 @@ The [adoption plan](docs/pmf-plan.md) defines the first group of users, the evid
 
 Outreach and advertising [wait until ModelSwarm is ready](docs/pmf-plan.md#launch-gates) (decided 30 December 2026).
 
-- Do we launch first for people comfortable with a terminal, and say so in the announcement, or wait for the desktop app? The site and the CLI work today. The app still needs signing, notarization, licence notices and a [clean-machine test](roadmap.md#1-make-a-first-run-dependable).
+The CLI and the desktop app launch together, with the app on Mac, Windows and Linux (decided 30 December 2026). There is no deadline. The work is in the [roadmap](roadmap.md#1-make-a-first-run-dependable).
+
+- Does the desktop app support Intel Macs? The llama.cpp b13171 release that the app bundles has an Intel Mac build. The b13837 release does not.
+- Which GPU builds of llama.cpp do the Windows and Linux apps include? The Vulkan builds are about 30 MB. The CUDA builds are over 200 MB.
 - What is the simplest way to share a run without saving a file and opening it on the site?
 - What is the simplest way to run a model without installing the CLI and llama.cpp separately?
 

@@ -69,6 +69,8 @@ Measure return use separately. Among people who have had at least seven days to 
 
 Decided 30 December 2026. **No outreach and no advertising until ModelSwarm is ready.** That covers Show HN, Twitter, posts in other communities and messages to publishers. Someone who tries it while it is awkward is unlikely to come back. Ready means a very good experience for the person using it. The definition and its checks will be listed here once they are agreed.
 
+The command-line tool and the desktop app launch together, with the app on Mac, Windows and Linux. There is no deadline.
+
 Launching with no users is fine if the announcement says so plainly. Reports from outside the project, releases signed by independent publishers and repeat use are goals for after launch. The [scorecard](#scorecard) counts them, and none of them is a condition for announcing.
 
 These hold for any announcement:
@@ -78,4 +80,4 @@ These hold for any announcement:
 - A fallback mirror works, and a failed download has been shown to recover.
 - It follows the [Show HN guidelines](https://news.ycombinator.com/showhn.html).
 
-Wait for a signed, clean-machine-tested installer and repeat use before a Product Hunt launch. The [roadmap](../roadmap.md) tracks engineering priorities.
+Wait for clean-machine-tested installers and repeat use before a Product Hunt launch. The [roadmap](../roadmap.md) tracks engineering priorities.
