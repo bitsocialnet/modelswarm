@@ -99,15 +99,18 @@ function ReleaseCard({ item }: { item: Extract<FeedItem, { kind: 'release' }> })
   );
 }
 
+/** The page of a file this copy does not list, where the reader has the model's file list open. */
+export type FilePage = (sha256: string) => string | undefined;
 type FeedPostProps = {
   item: FeedItem;
   /** The hub as last read, for whether it takes votes. */
   hub?: HubSnapshot;
   /** The reader's own public key. */
   you?: string;
+  filePage?: FilePage;
 };
 
-export function FeedPost({ item, hub, you }: FeedPostProps) {
+export function FeedPost({ item, hub, you, filePage }: FeedPostProps) {
   const person = personFor(item.author, { you, project: isProjectReport(item.id) });
   const thread = conversation(item);
   const replies = item.thread.replies.length;
@@ -119,7 +122,7 @@ export function FeedPost({ item, hub, you }: FeedPostProps) {
   } else if (item.kind === 'run') {
     // The file decides the name, not the thread: anyone can reply to a release with a report about another file.
     const listed = reportedFile(item.file);
-    const page = listed && listed.file.page + '#run-reports';
+    const page = listed ? listed.file.page + '#run-reports' : filePage?.(item.file.sha256);
     const name = listed ? (listed.file.page === demoModel.page ? demoModel.title : listed.name) : item.file.path;
     action = 'ran a model';
     content = (

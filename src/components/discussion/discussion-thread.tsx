@@ -91,14 +91,17 @@ type RepliesProps = {
   you?: string;
   /** Null where a question could not be shown with the report it is about. */
   onAsk?: ((report: ReportReference) => void) | null;
+  /** The pages of files this copy does not list, by SHA-256. */
+  pages?: ReadonlyMap<string, string>;
 };
 
-function OtherFile({ file }: { file: RunReportFile }) {
-  const page = reportedFile(file)?.file.page;
-  return <h3>{page ? <a href={page + '#run-reports'}>{file.path}</a> : file.path}</h3>;
+function OtherFile({ file, pages }: { file: RunReportFile; pages: RepliesProps['pages'] }) {
+  const listed = reportedFile(file)?.file.page;
+  const page = listed ? listed + '#run-reports' : pages?.get(file.sha256);
+  return <h3>{page ? <a href={page}>{file.path}</a> : file.path}</h3>;
 }
 
-export function DiscussionReplies({ posts, publisher, you, onAsk }: RepliesProps) {
+export function DiscussionReplies({ posts, publisher, you, onAsk, pages }: RepliesProps) {
   if (!posts.length) return null;
   return (
     <Posts label='Discussion replies'>
@@ -137,7 +140,7 @@ export function DiscussionReplies({ posts, publisher, you, onAsk }: RepliesProps
           >
             {report ? (
               <RunCard report={report} sameFile={!other}>
-                {other && <OtherFile file={other} />}
+                {other && <OtherFile file={other} pages={pages} />}
               </RunCard>
             ) : (
               <p className={postStyles.text}>{text}</p>

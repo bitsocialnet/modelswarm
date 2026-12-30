@@ -153,6 +153,8 @@ export function useHubs() {
     reached: times.filter((time) => time >= startedAt).length,
     readAt: times.length ? Math.max(...times) : undefined,
     read: shownHub,
+    /** Whether the latest check read this hub. Otherwise the pages show an older copy of it. */
+    fresh: (hub: string) => (readAt[hub] ?? -1) >= startedAt,
     hubs: followed.flatMap((hub) => shownHub(hub) ?? []),
   };
 }

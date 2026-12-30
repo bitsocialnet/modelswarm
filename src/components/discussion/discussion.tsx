@@ -42,6 +42,8 @@ type ReleaseLayout = ReleaseIdentity & {
   draft?: RunReportInput;
   /** Rendered beside the conversation, such as who signed the release. A page that passes it leads with the conversation. */
   aside?: ReactNode;
+  /** The pages of the model's other files. Their runs show too when the thread holds runs of many files. */
+  others?: ReadonlyMap<string, string>;
 };
 type ChallengeAnswer = { resolve: (answers: string[]) => void; reject: (reason: Error) => void };
 
@@ -88,7 +90,7 @@ export function ReleaseDiscussion(props: ReleaseLayout) {
   );
 }
 
-function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPage, thread, onThreadChange, variants, draft, aside }: ReleaseLayout) {
+function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPage, thread, onThreadChange, variants, draft, aside, others }: ReleaseLayout) {
   const { sha256, pieces_root, quantization } = reportFile;
   const [snapshots, setSnapshots] = useState<ReleaseDiscussionSnapshot[] | null>(null);
   const [snapshotError, setSnapshotError] = useState(false);
@@ -169,6 +171,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
   const linked = target !== null;
   // The shared thread holds runs of many files, so this page shows only those of its own.
   const open = selected !== undefined && selected.releaseCid === undefined;
+  const files = open ? [sha256, ...(others?.keys() ?? [])] : undefined;
   const busy = phase !== 'idle';
   // Reading takes seconds, so writing goes on meanwhile. Only a post or a key change on its way holds the forms.
   const sending = phase === 'posting' || phase === 'reporting' || phase === 'identity';
@@ -312,6 +315,8 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     setPhase('connecting');
     setStatus('Connecting to Bitsocial…');
     const usePeers = allowPublic && !endpoint.trim();
+    // The limit is for finding the thread. A long one may take more time to read, and keeps the replies it got to.
+    const within = (limit: number) => AbortSignal.any([controller.signal, AbortSignal.timeout(limit)]);
     try {
       const { connectDiscussion } = await import('../../lib/discussion-client');
       if (generation.current !== current) return;
@@ -333,8 +338,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
       setConnected(true);
       setPhase('loading');
       setStatus('Checking signatures…');
-      const signal = usePeers ? AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]) : controller.signal;
-      const result = await next.load({ signal });
+      const result = await next.load({ signal: controller.signal, finding: usePeers ? within(20_000) : undefined, files });
       if (generation.current !== current) return;
       setLive(result);
       onThreadChange?.(target);
@@ -350,7 +354,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         try {
           const { readPublicGateway } = await import('../../lib/discussion-client');
           if (generation.current !== current) return;
-          const result = await readPublicGateway(target, AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]));
+          const result = await readPublicGateway(target, controller.signal, files, within(15_000));
           if (generation.current !== current) return;
           setLive(result);
           onThreadChange?.(target);
@@ -381,7 +385,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
     setError('');
     setStatus('Refreshing verified replies…');
     try {
-      const result = await currentClient.load({ signal: controller.signal });
+      const result = await currentClient.load({ signal: controller.signal, files });
       if (generation.current !== current) return;
       setLive(result);
       setStatus(refreshedStatus(result));
@@ -712,6 +716,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
         <RunReportTable
           page={page ?? '#/release'}
           rows={rows}
+          unread={!target ? undefined : live ? (live.truncated ? 'partial' : undefined) : busy || (checksItself && !opened) ? 'checking' : 'offline'}
           file={reportFile}
           addLabel={mode === 'report' ? 'Close' : saved ? 'Review saved run' : 'Add your run'}
           addExpanded={mode === 'report'}
@@ -731,6 +736,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
   );
   // Offering the check for the moment before it starts by itself would make the page jump.
   const offerCheck = !online && allowPublic && !endpoint && !busy && (opened || !checksItself);
+  const otherRuns = open ? posts.filter(({ report, other }) => report && other && others?.has(other.sha256)) : [];
   const conversation = linked && (
     <div className={aside ? styles.lead : styles.talk}>
       <section className={styles.discussion} aria-labelledby='discussion-title'>
@@ -806,6 +812,12 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
             you={you}
             onAsk={open ? null : sending ? undefined : askAuthor}
           />
+          {otherRuns.length > 0 && (
+            <>
+              <h3>Runs of this model’s other files</h3>
+              <DiscussionReplies posts={otherRuns} you={you} onAsk={null} pages={others} />
+            </>
+          )}
         </Bones>
         <DiscussionConnection
           allowCustom={publisher !== undefined}

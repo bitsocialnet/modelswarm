@@ -1,8 +1,8 @@
 import { portablePath, runnablePath, splitPaths, validRepo } from '../../desktop/target.mts';
 export { runnablePath, validRepo };
 
-// A shared link is a description, never an instruction to contact a third party.
-// The only remote lookup here is an explicit, credential-free Hub request.
+// A shared link is a description. It names a public repository and can never choose which site is contacted.
+// The only remote lookup here is a credential-free Hub request, which opening a model starts while live posts are on.
 export type SharedThread = { community: string; post: string };
 export type HubSelection = { repo: string; revision: string; path?: string; file?: string; release?: string; thread?: SharedThread };
 type HubPart = { path: string; bytes: number; sha256: string; https: string };

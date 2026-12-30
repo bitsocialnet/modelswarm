@@ -6,7 +6,7 @@ import { Copy, RunSetup } from './components/run-setup/run-setup';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { ArrowLeftIcon } from './components/icons/icons';
 import { SignedPosts } from './components/feed/feed';
-import { LiveStatus } from './components/feed/live-status';
+import { LiveNotice, LiveStatus } from './components/feed/live-status';
 import { SectionLink } from './components/section-head/section-head';
 import { Signer } from './components/person/person';
 import { personFor } from './lib/people';
@@ -17,10 +17,12 @@ import { doc } from './data/content';
 import { isDesktop, useDesktopSnapshot, useDesktopActivity } from './lib/desktop';
 import { isSharedGatewayPath } from './lib/discussion-origin';
 import { reportBadge, threadLink } from './lib/discussion-links';
-import { feedItems } from './lib/hub-feed';
-import { useHubs } from './lib/hub-reader';
+import { runsOf } from './lib/hub-feed';
+import { canReadHubs, useHubs } from './lib/hub-reader';
+import { useOpenThread } from './lib/open-thread-reader';
 import { hubFile, hubPage, hubQuery, inspectHub, readHubSelection, signCommand, publisherKey, type HubFile, type HubSelection, type HubSnapshot } from './lib/hub';
 import { readPins, pinKey, pinPage, type ModelPin } from './lib/saved-models';
+import { useSocialState } from './lib/social-store';
 import type { VerifiedBundle } from './lib/verify-bundle';
 import { sampleFromLink, settingsFromLink, settingsPage } from './lib/model-fit';
 import modelPage from './model-page.module.css';
@@ -199,18 +201,49 @@ function SignRelease({ repo, revision, file, expanded }: { repo: string; revisio
   );
 }
 
+type Pages = ReadonlyMap<string, string>;
 // Anyone can report a run of a public file by its hash, whether or not this copy of the catalogue lists it.
-function FileRuns({ sha256, page }: { sha256: string; page?: string }) {
+// `others` are the pages of the model's other files, so a link to a model shows every run of it.
+function FileRuns({ sha256, page, others }: { sha256: string; page?: string; others?: Pages }) {
   const { hubs, phase } = useHubs();
-  const runs = feedItems(hubs).filter((item) => item.kind === 'run' && item.file.sha256 === sha256);
+  const files = [sha256, ...(others?.keys() ?? [])];
+  const thread = useOpenThread(files);
+  const found = runsOf(thread.found ? [...hubs, thread.found] : hubs, new Set(files));
+  const runs = found.filter(({ file }) => file.sha256 === sha256);
+  const more = found.filter(({ file }) => file.sha256 !== sha256);
+  const checking = phase === 'checking' || thread.checking;
   return (
     <section className={styles.runs} aria-labelledby='run-reports'>
       <h2 id='run-reports'>
         <SectionLink target='run-reports'>Who ran this file</SectionLink>
       </h2>
       <LiveStatus />
-      {runs.length > 0 && <SignedPosts items={runs} label='Runs of this file' />}
-      {!runs.length && phase !== 'checking' && <p>No run of this exact file in the communities you follow yet.</p>}
+      {thread.phase && (thread.phase !== 'live' || thread.partial) && (
+        <p className={styles.thread}>
+          <span role='status'>
+            {thread.phase === 'checking'
+              ? 'Looking through the shared thread for more runs…'
+              : thread.phase === 'failed'
+                ? 'Couldn’t reach the shared thread, so runs may be missing.'
+                : thread.partial
+                  ? 'Only part of the shared thread could be read, so runs may be missing.'
+                  : 'The shared thread may hold more runs.'}
+          </span>{' '}
+          {thread.phase !== 'checking' && (
+            <button type='button' className='button button-small' onClick={thread.again}>
+              Check the shared thread
+            </button>
+          )}
+        </p>
+      )}
+      {runs.length > 0 && <SignedPosts items={runs} first={10} label='Runs of this file' />}
+      {!runs.length && !checking && <p>{thread.complete ? 'Nobody has posted a run of this exact file yet.' : 'No run of this exact file has loaded so far.'}</p>}
+      {more.length > 0 && (
+        <>
+          <h3>Runs of this model’s other files</h3>
+          <SignedPosts items={more} first={10} label='Runs of this model’s other files' filePage={(hash) => others?.get(hash)} />
+        </>
+      )}
       {page && (
         <>
           <p>
@@ -269,6 +302,9 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
   if ((bundle && !signedRoot) || (workerRoot && workerRoot !== root) || (known && known.piecesRoot !== root))
     return <p role='alert'>The release and this file have different pieces roots. Check the publisher’s original manifest.</p>;
   const kept = library.pins.some((pin) => pinPage(pin) === page);
+  const others: Pages = new Map(
+    files.filter((f) => !f.parts && f.sha256 !== file.sha256).map((f) => [f.sha256, hubPage({ repo, revision, file: f.sha256, path: f.path }) + '#run-reports']),
+  );
   const reportFile = { sha256: file.sha256, pieces_root: root ?? '', path: file.path, quantization: file.quantization };
   return (
     <>
@@ -380,7 +416,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
         {file.parts && <p>Signed releases and public run reports cover single-file models for now, because each one names a single file hash.</p>}
         {!bundle && !file.parts && repo.includes('/') && <SignRelease key={'publish/' + page} repo={repo} revision={revision} file={file} expanded={publish} />}
       </div>
-      {!root && !file.parts && <FileRuns sha256={file.sha256} page={hubPage({ repo, revision, file: file.sha256, path: file.path })} />}
+      {!root && !file.parts && <FileRuns sha256={file.sha256} page={hubPage({ repo, revision, file: file.sha256, path: file.path })} others={others} />}
       {root && (
         <div className={styles.reports}>
           {bundle ? (
@@ -394,7 +430,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
               reportFile={reportFile}
             />
           ) : (
-            <ReleaseDiscussion page={page} reportPage={cataloguePage ?? null} reportFile={reportFile} />
+            <ReleaseDiscussion page={page} reportPage={cataloguePage ?? null} reportFile={reportFile} others={others} />
           )}
         </div>
       )}
@@ -421,12 +457,19 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
       : (library.resume?.hub?.snapshot ??
         bundledSnapshot(selection) ??
         (saved ? { repo, revision, files: [saved.file], observedAt: saved.observedAt, count: 1 } : undefined));
-  // A reader who just searched for or typed this repository already asked for
-  // its file list. A link opened from elsewhere waits for the button. The header
-  // search can ask again, or for another revision, while this page is open.
-  const asked = (location.state as { check?: boolean } | null)?.check === true;
+  // Runs name a file by its hash, so a link to a model shows them only once its file
+  // list is here. A reader who searched for this repository asked for the list. For a
+  // link opened from elsewhere, the switch for live posts decides, and without it the
+  // button does. The header search can ask again while this page is open.
+  const { live } = useSocialState();
+  const searched = (location.state as { check?: boolean } | null)?.check === true;
+  const onOpen = live && canReadHubs;
+  const automatic = searched || onOpen;
   const start = useEffectEvent(() => {
-    if (asked && !snapshot) void lookup();
+    if (snapshot || pending.current) return;
+    const controller = new AbortController();
+    void lookup(controller);
+    return controller;
   });
   useEffect(
     () => () => {
@@ -435,10 +478,22 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
     },
     [revision],
   );
-  useEffect(() => start(), [location.key]);
-  async function lookup() {
+  useEffect(() => {
+    if (searched) start();
+  }, [location.key, searched]);
+  // Turning live posts off ends a lookup that they started, and turning them on starts one. A lookup the reader asked for goes on.
+  useEffect(() => {
+    if (searched || !onOpen) return;
+    const started = start();
+    return () => {
+      if (!started || pending.current !== started) return;
+      pending.current = null;
+      started.abort();
+      setLoading(false);
+    };
+  }, [location.key, searched, onOpen]);
+  async function lookup(controller = new AbortController()) {
     if (pending.current) return;
-    const controller = new AbortController();
     pending.current = controller;
     setLoading(true);
     setError('');
@@ -464,11 +519,17 @@ function Lookup({ selection, library }: { selection: HubSelection; library: Libr
           {selection.path && <code>{selection.path}</code>}
           {selection.file && <code>SHA-256 · {selection.file}</code>}
           {error && <p role='alert'>{error}</p>}
-          <button type='button' disabled={loading} className='button button-primary' onClick={() => void lookup()}>
-            {loading ? 'Checking…' : 'Load files from Hugging Face'}
-          </button>
-          <p>Shows the sizes, what fits your machine and the command to run it. No weights are downloaded yet.</p>
-          {selection.file && <FileRuns sha256={selection.file} />}
+          {automatic && !error ? (
+            <p role='status'>Loading the file list from Hugging Face…</p>
+          ) : (
+            <>
+              <button type='button' disabled={loading} className='button button-primary' onClick={() => void lookup()}>
+                {loading ? 'Checking…' : 'Load files from Hugging Face'}
+              </button>
+              <p>Shows the sizes, what fits your machine and the command to run it. No weights are downloaded yet.</p>
+            </>
+          )}
+          {selection.file ? <FileRuns sha256={selection.file} /> : <LiveNotice />}
           {offline && available && (
             <a href={publish ? offline + '#publish' : shared ? settingsPage(offline, shared, sampleFromLink(params)) + '#setup' : offline}>
               Browse {available.count} bundled files offline at revision {available.revision.slice(0, 10)}

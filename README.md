@@ -29,7 +29,7 @@
 
 [![Qwen running locally in Chrome answers “A large group of bees flying together is called a swarm.”](docs/readme/qwen.png)](https://modelswarm.org/#/release#try)
 
-**Choose a file in this build.** In **Find a fit**, enter your memory budget and context length to see one pick per model. For a different model, paste a public Hugging Face model or GGUF URL into search. Opening a live listing asks before contacting Hugging Face. Check the file size, license and runtime support before downloading.
+**Choose a file in this build.** In **Find a fit**, enter your memory budget and context length to see one pick per model. For a different model, paste a public Hugging Face model or GGUF URL into search. Opening a model asks Hugging Face for its file list. With **You → Live posts** off, a link to a model waits until you press **Load files from Hugging Face**. An address you enter in search still loads. Check the file size, license and runtime support before downloading.
 
 **Compare run reports.** Pick a machine and a sample under **Run reports**. Select **Use settings** to repeat a run. In our [96 project trials](docs/run-evaluation.md), every tested file answered a short planet question. Only four of ten files on the Mac returned the expected text for the longer inventory lookup. The fastest file missed it. Try the model on your own task too.
 

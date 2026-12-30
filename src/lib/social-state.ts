@@ -6,8 +6,8 @@ export type SocialState = {
   hubs: string[];
   /** Check hubs for new posts when a page that shows them opens. */
   live: boolean;
-  /** The reader has closed the note that says what checking reveals. */
-  noted: boolean;
+  /** The version of the notice about live posts that the reader answered, or 0. */
+  noted: number;
   /** The reader has closed the introduction on the home page. */
   introduced: boolean;
   /** Time of the newest reply shown on the reader's own page, in seconds. */
@@ -24,6 +24,9 @@ export const defaultHub = '12D3KooWGWxwdnwk8vagkyqg1Kz7cC2Cddci1Gu8txDhautYaHaJ'
 /** The key that owns the default hub. It starts the hub's threads. */
 export const defaultHubOwner = '12D3KooWAnQ5KXPm4KsJznawGTHHSoB2p8rUb1wGR8N3uQa8jyHG';
 export const maxHubs = 8;
+
+/** Raise this when the notice names someone new who can see a reader's IP address, so it shows once more. 2 added Hugging Face. */
+export const noticeVersion = 2;
 
 export type Network = { routers: string[]; gateways: string[] };
 // The first router covers the public IPFS network. The others are where Seedit, 5chan and other Bitsocial apps look for
@@ -87,7 +90,7 @@ function readServices(value: unknown): Partial<Network> | undefined {
 }
 const maxPeople = 256;
 const maxUpvoted = 512;
-const initial: SocialState = { people: [], hubs: [defaultHub], live: true, noted: false, introduced: false, seen: 0 };
+const initial: SocialState = { people: [], hubs: [defaultHub], live: true, noted: 0, introduced: false, seen: 0 };
 
 export const isKey = (value: unknown): value is string => typeof value === 'string' && /^12D3KooW[1-9A-HJ-NP-Za-km-z]{44}$/.test(value);
 const keys = (value: unknown, limit: number) => (Array.isArray(value) ? [...new Set(value.filter(isKey))].slice(0, limit) : undefined);
@@ -124,7 +127,8 @@ export function readSocialState(text: string | null): SocialState {
     people: keys(value.people, maxPeople) ?? [],
     hubs: keys(value.hubs, maxHubs) ?? initial.hubs,
     live: live !== false,
-    noted: noted === true,
+    // The first version of the notice was saved as true.
+    noted: noted === true ? 1 : typeof noted === 'number' && Number.isSafeInteger(noted) && noted > 0 ? noted : 0,
     introduced: introduced === true,
     seen: typeof seen === 'number' && Number.isSafeInteger(seen) && seen > 0 ? seen : 0,
     ...(typeof machine === 'string' && Object.hasOwn(machines, machine) ? { machine: machine as Machine } : {}),

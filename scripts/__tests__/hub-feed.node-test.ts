@@ -3,7 +3,21 @@ import assert from 'node:assert/strict';
 import { curatedThreads } from '../../src/data/curated-threads.ts';
 import { savedHubs } from '../../src/data/hubs.ts';
 import { projectCopy, reportedFile } from '../../src/lib/bundled-hub.ts';
-import { accepts, allReplies, feedItems, ranOn, repliesTo, tally, unlisted, upvotesAfter, withReplies, withSaved, type HubSnapshot } from '../../src/lib/hub-feed.ts';
+import {
+  accepts,
+  allReplies,
+  feedItems,
+  ranOn,
+  repliesTo,
+  runsOf,
+  tally,
+  threadHub,
+  unlisted,
+  upvotesAfter,
+  withReplies,
+  withSaved,
+  type HubSnapshot,
+} from '../../src/lib/hub-feed.ts';
 
 const author = '12D3KooWAnQ5KXPm4KsJznawGTHHSoB2p8rUb1wGR8N3uQa8jyHG';
 const you = '12D3KooWPScxBcVT3CadVmLrbCKnWg3Ciputo9MYWAz2dU9BEvmJ';
@@ -21,6 +35,21 @@ test('the saved hub fills the feed with its release and both signed runs, newest
   // The release belongs to the key that signed it, not to the moderator who listed it.
   assert.equal(items[2].author, saved.threads[0].release?.publisher);
   assert.notEqual(items[2].author, saved.threads[0].author);
+});
+
+test('runs of one file come from every read, once each and newest first', () => {
+  const { cid, replies } = saved.threads[0];
+  const [run] = feedItems([saved]).filter((item) => item.kind === 'run');
+  const older = { ...reply('older', run.thread.replies[0].text), timestamp: 1 };
+  const other = reply('other', run.thread.replies[0].text.replaceAll(run.file.sha256, 'a'.repeat(64)));
+  const thread = threadHub(saved.address, cid, [other, older, ...replies]);
+  const runs = runsOf([saved, thread], new Set([run.file.sha256]));
+  assert.deepEqual(
+    runs.map(({ id }) => id),
+    [...replies.toSorted((x, y) => y.timestamp - x.timestamp).map((item) => item.cid), 'older'],
+  );
+  assert.equal(runsOf([thread], new Set(['a'.repeat(64)]))[0].id, 'other');
+  assert.deepEqual(runsOf([saved, thread], new Set()), []);
 });
 
 test('only the project’s own key marks a release as its copy of a catalogue model', () => {
