@@ -28,7 +28,7 @@ For a [portable release](../../cli/RELEASES.md#share-a-portable-release), open t
 
 ### Any other GGUF
 
-A hub accepts new threads only from its moderators, so most files have none. The hub can offer one open thread for them. Its moderator posts a text thread, and a copy of the site names it in `src/data/open-thread.json` as `{"community": "...", "postCid": "..."}`. Every file without a thread of its own then shows the signed runs in that thread that match its hash, and readers can add theirs. Without that file, those pages save runs on this device only. The site reads up to 32 replies per thread, so open another before a thread grows past that.
+A hub accepts new threads only from its moderators, so most files have none. The hub can offer one open thread for them. Its moderator posts a text thread, and a copy of the site names it in `src/data/open-thread.json` as `{"community": "...", "postCid": "..."}`. Every file without a thread of its own then shows the signed runs in that thread that match its hash, and readers can add theirs. Without that file, those pages save runs on this device only. The site reads the whole thread, up to 5,000 replies, and keeps the ones that name the model’s files. A page about one model also shows runs of its other files. In a private test, 600 runs took about 1 MB. When the communities a reader follows do not bring the thread, the page reads it directly.
 
 In development, `src/data/open-thread.local.json` replaces the setting and Git ignores it. Use it with a private hub to test publishing.
 
@@ -52,7 +52,7 @@ A path such as `gateway.example/ipfs/CID/` or `gateway.example/ipns/name/` can s
 
 The hub hosts a crosspost of the publisher's signed release. The [client](../../src/lib/discussion-client.ts) checks that it contains the selected release CID and publisher. It verifies the bytes, CID, Ed25519 signature, author and parent of each live reply. A run report must also match the file’s SHA-256, BitTorrent v2 pieces root and quantization. Unrecognized text stays a regular reply. A signature identifies the author’s key. Measurements and hardware claims remain self-reported.
 
-The client scans up to 32 direct replies. A partial scan is labelled. **Refresh** checks again. A hub can moderate posts and a node can return an incomplete view. A saved copy reflects the last export. If a publication times out after sending, refresh before retrying to avoid a duplicate.
+The client reads every page of a thread, up to 200 direct replies, or 5,000 when it looks for runs of given files. A thread’s pages carry the signed records, so checking them takes no request per reply. A partial scan is labelled. **Refresh** checks again. A hub can moderate posts and a node can return an incomplete view. A saved copy reflects the last export. If a publication times out after sending, refresh before retrying to avoid a duplicate.
 
 ## Mirror or host a thread
 
