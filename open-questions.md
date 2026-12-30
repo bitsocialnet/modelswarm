@@ -9,7 +9,7 @@ Outreach and advertising [wait until ModelSwarm is ready](docs/pmf-plan.md#launc
 The CLI and the desktop app launch together, with the app on Mac, Windows and Linux (decided 30 December 2026). There is no deadline. The work is in the [roadmap](roadmap.md#1-make-a-first-run-dependable).
 
 - Does the desktop app support Intel Macs? The llama.cpp b13171 release that the app bundles has an Intel Mac build. The b13837 release does not.
-- Which GPU builds of llama.cpp do the Windows and Linux apps include? The Vulkan builds are about 30 MB. The CUDA builds are over 200 MB.
+- Do the Windows and Linux apps also need the CUDA builds of llama.cpp? They include the Vulkan builds, which are about 30 MB and work with most graphics cards. The CUDA builds are over 200 MB and only for NVIDIA.
 - What is the simplest way to share a run without saving a file and opening it on the site?
 - What is the simplest way to run a model without installing the CLI and llama.cpp separately?
 
