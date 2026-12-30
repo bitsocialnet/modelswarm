@@ -49,7 +49,7 @@ export function useOpenThread(files: readonly string[]) {
   const listed = hubs.find(({ address }) => address === openThread?.community)?.threads.find(({ cid }) => cid === openThread?.postCid);
   const whole = follows && fresh(openThread.community) && listed !== undefined && !listed.partial;
   // A followed community brings the thread along, so its check ends before this asks for more.
-  const waiting = follows && !whole && (check === 'checking' || (check === 'saved' && live));
+  const waiting = canReadHubs && follows && !whole && (check === 'checking' || (check === 'saved' && live));
   const missing = canReadHubs && openThreadPublic && !whole && !waiting;
   const start = missing && (live || asked?.key === key);
 
