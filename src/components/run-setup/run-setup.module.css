@@ -315,6 +315,11 @@
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     column-gap: clamp(2rem, 6cqi, 5rem);
   }
+  /* Side by side, both headings start on the same line, so the rule that separates them when stacked goes. */
+  .compare {
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 @container (max-width:27rem) {
   .compare th,

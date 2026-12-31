@@ -155,6 +155,11 @@
   margin-top: 1.5rem;
 }
 
+/* The first section starts level with the column beside it. */
+.layout .section:first-child {
+  margin-top: 0;
+}
+
 .add > p,
 .section > p {
   max-width: var(--measure);

@@ -27,6 +27,7 @@
 .copy > .links {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.6rem 1.75rem;
   margin-top: 1.75rem;
   color: var(--text);

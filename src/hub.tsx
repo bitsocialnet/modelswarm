@@ -237,7 +237,7 @@ function FileRuns({ sha256, page, others }: { sha256: string; page?: string; oth
         </p>
       )}
       {runs.length > 0 && <SignedPosts items={runs} first={10} label='Runs of this file' />}
-      {!runs.length && !checking && <p>{thread.complete ? 'Nobody has posted a run of this exact file yet.' : 'No run of this exact file has loaded so far.'}</p>}
+      {!runs.length && !checking && <p className={styles.answer}>{thread.complete ? 'Nobody has posted a run of this exact file yet.' : 'No run of this exact file has loaded so far.'}</p>}
       {more.length > 0 && (
         <>
           <h3>Runs of this model’s other files</h3>
@@ -358,7 +358,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
                 target={{ repo, revision, path: file.path, bytes: file.bytes }}
               />
             ) : (
-              <div>
+              <div className={styles.download}>
                 {file.parts ? (
                   <>
                     <p>

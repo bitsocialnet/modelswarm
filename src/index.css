@@ -355,6 +355,11 @@ code {
     transition: none !important;
   }
 }
+/* An empty status waits for its text. Out of the flow, it adds no gap beside the button it reports on. */
+[role='status']:empty {
+  position: absolute;
+}
+
 main:focus,
 [tabindex='-1']:focus {
   outline: none;
