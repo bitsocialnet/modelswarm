@@ -15,9 +15,14 @@ on:
       - 'src/components/run-setup/**'
       - 'src/data/*.json'
       - 'public/**'
-      - 'index.html'
+      # What the site build reads besides its source.
+      - '*.html'
       - 'package.json'
+      - 'scripts/site-archive.ts'
+      - 'tsconfig*.json'
+      - 'vercel.json'
       - 'vite.config.ts'
+      - '.yarnrc.yml'
       - 'yarn.lock'
       - '.github/workflows/desktop.yml'
   push:
