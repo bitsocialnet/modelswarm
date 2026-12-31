@@ -4,9 +4,9 @@ import type { RunSettings } from '../../../desktop/api';
 import { formatBytes } from '../../data/catalogue';
 import { isDesktop, useDesktopBusy } from '../../lib/desktop';
 import { bundledSnapshot } from '../../lib/bundled-hub';
-import { type HubFile, type RuntimeName, hubPage, mtpName, runCommand } from '../../lib/hub';
+import { type HubFile, type RuntimeName, hubPage, runCommand } from '../../lib/hub';
 import { contexts, defaults, deliveryFor, estimate, recommend, sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
-import { cliSample, samples } from '../../lib/samples';
+import { samples } from '../../lib/samples';
 import prompts from '../../../cli/src/modelswarm/test-prompts.json';
 import { cliInstall, doc } from '../../data/content';
 import { MemoryControls, useDeviceMemory } from './memory-controls';
@@ -46,17 +46,14 @@ export function Copy({ text, children }: { text: string; children: ReactNode }) 
 
 function TerminalCommand({ command, peers, reports }: { command: string; peers: boolean; reports: boolean }) {
   const [swarm, setSwarm] = useState(false);
-  const [report, setReport] = useState(false);
-  const text =
-    command + (peers && swarm ? ' --swarm' : '') + (reports && report ? (command.includes(' --sample ') ? '' : ` --sample ${cliSample}`) + ' --report run.json' : '');
+  const [share, setShare] = useState(false);
+  const text = command + (peers && swarm ? ' --swarm' : '') + (reports && share ? ' --share' : '');
   return (
     <>
       {reports && (
         <label className={styles.swarm}>
-          <input type='checkbox' checked={report} onChange={(event) => setReport(event.target.checked)} />
-          <span>
-            Ask it a test question and save speed and memory to run.json. You can <a href='#/share'>share that file</a> afterwards.
-          </span>
+          <input type='checkbox' checked={share} onChange={(event) => setShare(event.target.checked)} />
+          <span>Share how it ran. It asks a test question, then opens this site with the speed and memory filled in. Nothing is posted until you publish it.</span>
         </label>
       )}
       {peers && (
@@ -80,33 +77,32 @@ const runtimes = {
   lmstudio: { name: 'LM Studio', page: 'https://lmstudio.ai/download' },
 } satisfies Record<RuntimeName, { name: string; page: string }>;
 
-function Install({ runtime, newer }: { runtime: RuntimeName; newer: boolean }) {
+function Install({ runtime }: { runtime: RuntimeName }) {
   const { name, page } = runtimes[runtime];
   return (
-    <>
-      {newer && <p>This file needs ModelSwarm CLI 0.3.0 or newer. Version 0.2.0 refuses it.</p>}
-      <details>
-        <summary>First time? Install two things</summary>
-        <p>
-          The command itself, with <a href='https://docs.astral.sh/uv/getting-started/installation/'>uv</a>. The <code>modelswarm</code> package on PyPI is a different
-          project.
-        </p>
-        <code>{cliInstall}</code>
-        <Copy text={cliInstall}>Copy install command</Copy>
-        <p>
-          And <a href={page}>{name}</a>, which runs the model{runtime === 'llama.cpp' && '. On a Mac you can use Homebrew'}.
-        </p>
-        {runtime === 'llama.cpp' && (
+    <details>
+      <summary>First time? Install it once</summary>
+      <p>
+        Install <a href='https://docs.astral.sh/uv/getting-started/installation/'>uv</a>, then paste this. It also updates an older version. “modelswarm” on PyPI is a
+        different project.
+      </p>
+      <code>{cliInstall}</code>
+      <Copy text={cliInstall}>Copy install command</Copy>
+      <p>
+        {runtime === 'llama.cpp' ? (
           <>
-            <code>brew install llama.cpp</code>
-            <Copy text='brew install llama.cpp'>Copy Homebrew command</Copy>
+            <a href={page}>{name}</a> runs the model. If you don’t have it, the command offers to download the official build (13–39 MB).
+          </>
+        ) : (
+          <>
+            You also need <a href={page}>{name}</a>, which runs the model.
           </>
         )}
-        <p>
-          <a href={doc('cli/README.md')}>Read the CLI guide</a>
-        </p>
-      </details>
-    </>
+      </p>
+      <p>
+        <a href={doc('cli/README.md')}>Read the CLI guide</a>
+      </p>
+    </details>
   );
 }
 
@@ -188,7 +184,7 @@ export function RunSetup({ repo, revision, files, file, page, curated, choose, a
         />
       )}
       {app !== 'llama.cpp' && <p>{runtimes[app].name} manages its own GPU and cache settings.</p>}
-      <Install runtime={app} newer={!!file.parts || mtpName.test(file.path)} />
+      <Install runtime={app} />
     </>
   );
   return (

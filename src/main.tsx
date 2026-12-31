@@ -8,10 +8,12 @@ import './index.css';
 import { App } from './app';
 import { MemoryProvider } from './components/run-setup/memory-controls';
 import { legacyRoute } from './lib/routes';
+import { takeRunLink } from './lib/run-link';
 
 if (import.meta.env.DEV) void import('./lib/dev-tools');
 
 function normalizeRoute() {
+  takeRunLink(window);
   const redirect = legacyRoute(window.location);
   if (redirect) window.history.replaceState(window.history.state, '', redirect);
 }

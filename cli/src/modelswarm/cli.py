@@ -484,7 +484,7 @@ def parser():
     command.add_argument("--cache-type", choices=KV_RATIOS, default="f16", help="KV cache precision (default: f16)")
     command.add_argument("--timeout", type=float, default=30, help="metadata deadline in seconds (default: 30)")
     command.set_defaults(function=fit, list=False, gpu_layers=None)
-    command = commands.add_parser("run", help="verify a GGUF and launch it in an installed local runtime")
+    command = commands.add_parser("run", help="verify a GGUF and run it with llama.cpp, Ollama or LM Studio")
     command.add_argument("manifest", metavar="model", help="owner/model, Hugging Face URL, local signed bundle or pkc:// release")
     hub_options(command)
     publisher_options(command)
@@ -497,6 +497,9 @@ def parser():
     command.add_argument("--context", type=int, help="fixed context length (8192 for inventory-v1, otherwise 4096 or up to 2048 with --fit)")
     command.add_argument("--prompt", help="send a single prompt instead of chatting; use - to read stdin")
     command.add_argument("--report", type=Path, help="write hardware and llama-completion measurements to a new local JSON file")
+    command.add_argument("--share", action="store_true",
+                         help="ask a test question, then open modelswarm.org with the result filled in. You review and publish it there")
+    command.add_argument("--yes", "-y", action="store_true", help="download llama.cpp without asking if it is not installed")
     command.add_argument("--sample", choices=("planet-v2", "inventory-v1", "planet-v1"),
                          help="run a bundled test prompt (planet-v1 repeats the older wording)")
     command.add_argument("--gpu-layers", type=int, help="number of layers to offload to the GPU in llama.cpp")

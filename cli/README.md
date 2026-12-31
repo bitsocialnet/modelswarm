@@ -1,13 +1,13 @@
 # ModelSwarm CLI
 
-Download open-weight models from public Hugging Face repositories or verified ModelSwarm releases. Run a GGUF in an installed runtime. Use [signed releases](RELEASES.md) to share a manifest and [the local endpoint](ENDPOINT.md) to use verified weights with the Hugging Face SDK.
+Download open-weight models from public Hugging Face repositories or verified ModelSwarm releases. Run a GGUF with llama.cpp, Ollama or LM Studio. Use [signed releases](RELEASES.md) to share a manifest and [the local endpoint](ENDPOINT.md) to use verified weights with the Hugging Face SDK.
 
 ## Install
 
 Install the latest release with [uv](https://docs.astral.sh/uv/guides/tools/) and Python 3.11. No checkout is needed.
 
 ```sh
-uv tool install --python 3.11 "https://github.com/bitsocialnet/modelswarm/archive/refs/tags/v0.3.0.zip#subdirectory=cli"
+uv tool install --python 3.11 "https://github.com/bitsocialnet/modelswarm/archive/refs/tags/v0.4.0.zip#subdirectory=cli"
 ```
 
 From a checkout, use `uv tool install --python 3.11 ./cli`. A wheel built with `uv build --wheel cli` also works in place of `./cli`. Make sure uv's executable directory is on your PATH. The CLI has not been published to PyPI. The `modelswarm` package there is a different project.
@@ -35,13 +35,13 @@ modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF --fit auto --prompt "What is t
 - Detection uses Apple unified memory, the capacity of a single NVIDIA GPU when available on Linux or Windows, or system RAM for CPU inference. The capacity stays on this computer. On a Mac it also asks Metal how much of that memory the GPU may use, about 37 of 48 GiB by default. A manual `unified:N` value assumes two thirds up to 36 GiB and three quarters above. Use `--memory gpu:16`, `cpu:32` or `unified:24` for a manual estimate. Pass the same value to `run --fit` instead of `auto`.
 - The estimate reserves room for the OS or GPU, weights, context cache and runtime overhead. The [catalogue checks](../catalogue/README.md#check-pinned-download-availability) provide context limits and cache costs where available. Unknown architectures use an approximate allowance. Other apps and runtime support can change the result.
 - The recommendation keeps the context when possible and prefers the highest fitting bit depth between 4 and 8. At the same depth it favors common formats such as Q8_0 and Q4_K_M, then the larger file. `fit` may suggest a shorter context. `run --fit` starts at 2,048 tokens, or 8,192 for `inventory-v1`. Automatic selection stops before downloading if that longer sample would have less than 4,096 tokens. Explicit context, file and digest pins always take precedence. CPU fitting requires llama.cpp and sets zero GPU layers. For signed bundles choose the file explicitly.
-- Split models need CLI 0.3.0 or newer. They count as one choice with the size of all parts. `run` takes part `00001`, downloads and verifies every part, then opens the first in llama.cpp. Ollama, LM Studio, `--report` and `--swarm` still need a single-file GGUF.
+- Split models need CLI 0.3.0 or newer. They count as one choice with the size of all parts. `run` takes part `00001`, downloads and verifies every part, then opens the first in llama.cpp. Ollama, LM Studio, `--report`, `--share` and `--swarm` still need a single-file GGUF.
 - In a terminal `fit` prints the pick and the command to run it. Redirect the output for JSON.
 - `fit --offline` can use saved public metadata. An unpinned `run --fit auto --offline` looks for a local variant and verifies it before running.
 
 ## Download and run a public model
 
-The example below uses a 271 MB SmolLM2 file. `--list` reads public metadata only. `run` downloads the selected file over HTTPS, verifies it and passes it to [llama.cpp](https://github.com/ggml-org/llama.cpp). Install `llama-completion` or `llama-cli` on PATH before using `run`.
+The example below uses a 271 MB SmolLM2 file. `--list` reads public metadata only. `run` downloads the selected file over HTTPS, verifies it and passes it to [llama.cpp](https://github.com/ggml-org/llama.cpp). If llama.cpp is missing, `run` [offers to download it](#llamacpp).
 
 ```sh
 modelswarm pull unsloth/SmolLM2-360M-Instruct-GGUF --list
@@ -50,7 +50,7 @@ modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF \
   --revision 391ed11137586e383b1be0fab9acf01d282c2e11 \
   --file SmolLM2-360M-Instruct-Q4_K_M.gguf \
   --sha256 16c7f1667fea34bacad196a57b548effcb37614db4ab5677a20c8c7b823b9e63 \
-  --runtime llama.cpp --context 2048 --cache-type f16 \
+  --context 2048 \
   --prompt "Name the largest planet in our Solar System."
 
 modelswarm run https://huggingface.co/unsloth/SmolLM2-360M-Instruct-GGUF/blob/391ed11137586e383b1be0fab9acf01d282c2e11/SmolLM2-360M-Instruct-Q4_K_M.gguf --offline
@@ -73,7 +73,7 @@ Use `--swarm` on `pull` or `run` to opt in for one standalone GGUF with a [packa
 modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF \
   --revision 391ed11137586e383b1be0fab9acf01d282c2e11 \
   --file SmolLM2-360M-Instruct-Q4_K_M.gguf \
-  --swarm --sample planet-v1 --context 2048
+  --swarm --sample planet-v2 --context 2048
 ```
 
 The CLI checks local copies first. On a cache miss it checks the public Hub, retrieves matching OpenFace or Pirate Face metadata by HTTPS if needed, and validates both infohashes. It discards trackers and web seeds. BitTorrent and HTTPS fill missing pieces together. If a swarm stalls, the CLI tries another match or resumes HTTPS from the verified prefix. The whole file must pass SHA-256 before use.
@@ -98,11 +98,37 @@ Both forms verify the publisher and manifest, then check the selected file's SHA
 
 ## Runtime options
 
-Omit `--prompt` to chat. Use `--prompt -` to read a single prompt from stdin without putting the text in the shell history. `run` sends the runtime output to stdout and progress and errors to stderr. It never posts prompts, results or hardware information to ModelSwarm. The selected runtime may keep its own history. Offline mode controls ModelSwarm transfers. Check your runtime’s own network and update settings separately.
+Omit `--prompt` to chat. Use `--prompt -` to read a single prompt from stdin without putting the text in the shell history. `run` sends the runtime output to stdout and progress and errors to stderr. It never posts prompts, results or hardware information to ModelSwarm. With [`--share`](#share-a-run) you review the result in your browser and publish it yourself. The selected runtime may keep its own history. Offline mode controls ModelSwarm transfers. Check your runtime’s own network and update settings separately.
 
 - `--runtime llama.cpp` passes `--context` (default 4,096), optional `--gpu-layers` and `--cache-type f16|q8_0|q4_0`. Quantized caches enable flash attention. A single prompt disables reasoning, sets temperature zero and allows up to 128 new tokens by default. Use `--max-tokens` with `--prompt` to change that limit. Interactive use prefers `llama-cli`, which may need loopback sockets. For offline and single-prompt runs, `llama-completion` takes priority.
 - `--runtime ollama` uses [Ollama's GGUF import](https://docs.ollama.com/import) and the local server on port 11434. This creates a reusable model tagged with the file digest prefix and context size in the Ollama library, which may consume additional disk space.
 - `--runtime lmstudio` uses [lms import](https://lmstudio.ai/docs/cli/local-models/import) to hard-link the verified file into a digest-specific folder. Keep the LM Studio library on the same volume as the cache. A recent `lms` with `load --local --exact` must be installed. This worked with llmster 0.1.6-1 on Apple Silicon. ModelSwarm loads the exact file with the chosen context, opens chat and unloads its instance after the session.
+
+### llama.cpp
+
+`run` uses `llama-completion` or `llama-cli` from PATH. If neither is there, it asks before downloading the [official b13171 build](https://github.com/ggml-org/llama.cpp/releases/tag/b13171) from GitHub, the release that the desktop app bundles. A script has to add `--yes`. With `--offline` nothing is downloaded.
+
+| System                            | Download        | Uses                        |
+| --------------------------------- | --------------- | --------------------------- |
+| macOS on Apple Silicon            | 17 MB           | Metal                       |
+| macOS on Intel (not tested by us) | 13 MB           | CPU                         |
+| Linux x64 and arm64               | 37 MB and 30 MB | Vulkan graphics card or CPU |
+| Windows x64                       | 39 MB           | Vulkan graphics card or CPU |
+
+The CLI pins the SHA-256 of each archive and starts the program once before it downloads a model. If a system library is missing, it says which one to install. The build stays in `~/.cache/modelswarm/llama.cpp`. Delete that folder to remove it. For another build, such as one with CUDA, put its programs on PATH.
+
+## Share a run
+
+```sh
+modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF --fit auto --share
+```
+
+`--share` asks the model a public test question, measures the answer and opens [Share a run](https://modelswarm.org/#/share) with the result filled in. You check it there and choose **Publish run report**. Until then nothing is posted. It works for any single-file GGUF, also when the run failed.
+
+- The link holds the same fields as a [saved report](#compare-a-local-measurement). They come after the `#`, which browsers do not send to a website, and the page removes them from the address as it opens. The link stays in your terminal's output.
+- `--sample` picks another test question. `--prompt` measures your own text and leaves it out of the report.
+- Over SSH, or on Linux without a desktop, the command prints the link so you can open it on another device.
+- Add `--report run.json` to keep a copy.
 
 ## Compare a local measurement
 
@@ -114,7 +140,7 @@ To compare the result later, choose a new filename for the report.
 modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF \
   --file SmolLM2-360M-Instruct-Q4_K_M.gguf \
   --revision 391ed11137586e383b1be0fab9acf01d282c2e11 \
-  --context 2048 --sample planet-v1 --report ./planet.json
+  --context 2048 --sample planet-v2 --report ./planet.json
 ```
 
 Use `--sample inventory-v1 --context 8192` for a longer lookup, or `--prompt -` for private text from stdin. Reports use temperature zero, reasoning off and 128 output tokens. Use a build that prints its build number with `llama-completion --version`. This flow was tested with b13171.

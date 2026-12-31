@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { splitPaths } from '../../desktop/target.mts';
 import { hubFile, hubPage, hubQuery, hubSnapshot, readHubSelection, runCommand, runnablePath, inspectHub, signCommand } from '../../src/lib/hub.ts';
-import { cliSample } from '../../src/lib/samples.ts';
 import { readPins, pinPage } from '../../src/lib/saved-models.ts';
 
 const repo = 'example/Model-GGUF';
@@ -132,27 +131,19 @@ test('a listing must agree on model, revision, file size and digest before expos
   assert.equal(file.https, 'https://huggingface.co/' + repo + '/resolve/' + revision + '/' + path);
   assert.equal(
     runCommand(repo, revision, file, { context: 8192, cacheType: 'q4_0', gpuLayers: 0 }, 'llama.cpp'),
-    'modelswarm run https://huggingface.co/' +
-      repo +
-      ' --revision ' +
-      revision +
-      ' --file ' +
-      path +
-      ' --sha256 ' +
-      sha256 +
-      ' --runtime llama.cpp --context 8192 --cache-type q4_0 --gpu-layers 0',
+    `modelswarm run https://huggingface.co/${repo}/blob/${revision}/${path} --context 8192 --cache-type q4_0 --gpu-layers 0`,
+  );
+  // The CLI's own defaults stay out of the command.
+  assert.equal(
+    runCommand(repo, revision, file, { context: 4096, cacheType: 'f16', gpuLayers: 'auto' }, 'llama.cpp'),
+    `modelswarm run https://huggingface.co/${repo}/blob/${revision}/${path}`,
   );
   assert.doesNotMatch(runCommand(repo, revision, file, { context: 8192, cacheType: 'f16', gpuLayers: 4 }, 'lmstudio')!, /--gpu-layers|--cache-type/);
   const command = runCommand('example/demo.json', revision, file, { context: 8192, cacheType: 'f16', gpuLayers: 0 }, 'llama.cpp', 'inventory-v1')!;
-  assert.ok(command.startsWith('modelswarm run https://huggingface.co/example/demo.json '));
-  assert.ok(command.endsWith('--sample inventory-v1'));
-  // The app asks planet-v2. The command names the wording the released CLI knows.
-  for (const sample of ['planet-v1', 'planet-v2'] as const)
-    assert.ok(
-      runCommand(repo, revision, file, { context: 8192, cacheType: 'f16', gpuLayers: 0 }, 'llama.cpp', sample)!.endsWith(
-        ` --sample ${sample === 'planet-v2' ? cliSample : sample}`,
-      ),
-    );
+  assert.ok(command.startsWith('modelswarm run https://huggingface.co/example/demo.json/blob/'));
+  // The CLI gives this sample 8,192 tokens unless told otherwise, so any other choice must be in the command.
+  assert.ok(command.endsWith('demo.json/blob/' + revision + '/' + path + ' --gpu-layers 0 --sample inventory-v1'));
+  assert.match(runCommand(repo, revision, file, { context: 4096, cacheType: 'f16', gpuLayers: 'auto' }, 'llama.cpp', 'inventory-v1')!, / --context 4096 --sample inventory-v1$/);
   assert.doesNotMatch(runCommand(repo, revision, file, { context: 8192, cacheType: 'f16', gpuLayers: 0 }, 'ollama', 'private' as 'planet-v1')!, /private|--sample/);
   assert.throws(() => hubSnapshot({ ...metadata, id: 'other/name' }, selected, observed));
   assert.throws(() => hubSnapshot({ ...metadata, sha: '2'.repeat(40) }, selected, observed));
@@ -182,7 +173,7 @@ test('a complete split model is one file with the size of all its parts', () => 
     [3000, 1000],
   );
   const settings = { context: 2048, cacheType: 'f16', gpuLayers: 'auto' } as const;
-  assert.match(runCommand(repo, revision, split, settings, 'llama.cpp')!, /--file Q8_0\/big-UD-Q8_0-00001-of-00002\.gguf --sha256 1{64} /);
+  assert.match(runCommand(repo, revision, split, settings, 'llama.cpp')!, /\/blob\/1{40}\/Q8_0\/big-UD-Q8_0-00001-of-00002\.gguf --context 2048$/);
   assert.equal(runCommand(repo, revision, split, settings, 'ollama'), undefined);
   assert.equal(signCommand(repo, revision, split, 'mit', false), undefined);
   assert.deepEqual(list([part(1, 3000)]), []);

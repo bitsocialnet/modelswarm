@@ -161,6 +161,10 @@
   color: var(--dim);
 }
 
+.section > p[role='alert'] {
+  color: var(--fault);
+}
+
 .opened {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

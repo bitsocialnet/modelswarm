@@ -34,8 +34,7 @@ In development, `src/data/open-thread.local.json` replaces the setting and Git i
 
 ## Share a result
 
-To share a run from the terminal, add `--sample planet-v1 --report run.json` to `modelswarm run`, then choose **Open a report** on **Share a run**. The form fills in from the file. In the app:
-
+To share a run from the terminal, [add `--share`](../../cli/README.md#share-a-run) to `modelswarm run`. **Share a run** opens with the form filled in. To use a report saved with `--report`, choose **Open report file** there. In the app:
 
 1. Run Qwen in the browser or a supported GGUF in the desktop app and choose to review the result. You can also choose **Add your run** and enter observations from another runtime.
 2. Check the hardware, runtime and outcome. Add any context length, speeds, peak memory or notes you want to share. Leave unknown values blank. A failure report needs no benchmark numbers.

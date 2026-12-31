@@ -216,7 +216,7 @@ Clients accept `modelswarm.run-report.v0` and `modelswarm.run-report.v1` comment
 - **v0** records hardware, runtime and a verdict. Context, prompt speed, generation speed and peak memory are optional. A failure can be useful without timings.
 - **v1** supports a validated run profile and additional failure reasons, including a context limit, a timeout, missing output or a runtime error. The profile separates the requested context and GPU layers from the allocation and offload the runtime actually reported. It can carry cache type, generation limits, backend, threads, token counts and a public sample ID. A completed run can miss the expected text. [Sample matches](docs/run-evaluation.md#what-the-answers-mean) and runtime outcomes are separate.
 - **Repeat a run.** Use **Run reports** to compare the same sample on the same device. **Use settings** carries the file, compatible settings and an optional public sample. It never supplies a custom prompt or starts a download by itself. Check runtime version and hardware before comparing the numbers.
-- **Contribute a result.** The [Mac app](desktop/README.md) and [CLI](cli/README.md#compare-a-local-measurement) can measure a local run. With llama-completion, `modelswarm run … --sample planet-v1 --report result.json` writes a private report. Compare the JSON on another device. The export omits prompt and answer. Check the hardware label and any notes before posting.
+- **Contribute a result.** The [Mac app](desktop/README.md) and [CLI](cli/README.md#compare-a-local-measurement) can measure a local run. `modelswarm run … --share` opens the site with the result filled in, and `--report result.json` writes a private report. Compare the JSON on another device. The export omits prompt and answer. Check the hardware label and any notes before posting.
 - **Ask a question.** **Ask author** prepares a public reply. The client checks the original author, report and thread against the live discussion before sending. Each message requires confirmation and can face a community challenge.
 
 The web app uses memory you enter. The Mac app and CLI can detect hardware on request. Model and file choices use local estimates with [GGUF header data](catalogue/README.md#check-pinned-download-availability) when available. [Cross-device measurement and trust](open-questions.md#run-reports) remain open questions.
@@ -282,7 +282,7 @@ The [Python CLI](cli/README.md) supports local manifests and [signed publisher r
 ```text
 modelswarm fit OWNER/MODEL
 modelswarm pull OWNER/MODEL --file FILE
-modelswarm run OWNER/MODEL --fit auto --sample planet-v1 --report result.json
+modelswarm run OWNER/MODEL --fit auto --share
 modelswarm make DIR -o MANIFEST --name OWNER/MODEL --version VERSION --license LICENSE
 modelswarm verify MANIFEST DIR
 modelswarm setup-bridge

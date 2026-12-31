@@ -72,7 +72,7 @@ Verified NostrFace listings point to the same 20 swarms and one additional Qwen 
 The experimental CLI downloads Qwen2.5-0.5B-Instruct in Q4_K_M GGUF format (491 MB, Apache-2.0) from Hugging Face and verifies it against the [pinned manifest](public/demo/qwen-q4-k-m.json). Install it with [uv](https://docs.astral.sh/uv/getting-started/installation/), then run the pull from a checkout of this repository with at least 2 GB of free disk space. No account or RPC connection is required. The `modelswarm` package on PyPI is a different project.
 
 ```sh
-uv tool install --python 3.11 "https://github.com/bitsocialnet/modelswarm/archive/refs/tags/v0.3.0.zip#subdirectory=cli"
+uv tool install --python 3.11 "https://github.com/bitsocialnet/modelswarm/archive/refs/tags/v0.4.0.zip#subdirectory=cli"
 
 modelswarm pull public/demo/qwen-q4-k-m.json \
   --manifest-sha256 3f68e711527da88dd2fac91b32b5bb22218f69590c46d3dfef41b17bd3ee8ac1 \
@@ -81,7 +81,7 @@ modelswarm pull public/demo/qwen-q4-k-m.json \
 
 The CLI draws each piece as it verifies it, then prints the `snapshot` directory containing the GGUF and its license. Redirecting stdout gives you a JSON result with a `snapshot` field. Rerun the same pull to resume an interrupted download.
 
-To verify a publisher's signature, [pull a signed release](cli/RELEASES.md#read-a-publisher-release) using its `pkc://` address. For a public model, try `modelswarm fit unsloth/SmolLM2-360M-Instruct-GGUF`. With `llama-completion` installed, `modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF --fit auto --sample planet-v1` chooses a file, verifies it and checks the answer. We tested the local wheel on Apple Silicon macOS and an ARM64 Linux guest. See the [CLI guide](cli/README.md) for cache controls and the [upstream Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) for model details.
+To verify a publisher's signature, [pull a signed release](cli/RELEASES.md#read-a-publisher-release) using its `pkc://` address. For a public model, try `modelswarm fit unsloth/SmolLM2-360M-Instruct-GGUF`. `modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF --fit auto --sample planet-v2` chooses a file, verifies it and checks the answer. If llama.cpp is missing, the command offers to download it. Add `--share` to review the result on modelswarm.org and publish it. See the [CLI guide](cli/README.md) for cache controls and the [upstream Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) for model details.
 
 ## Run Your Own Catalogue
 

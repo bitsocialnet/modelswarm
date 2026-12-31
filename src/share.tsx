@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { openThread } from './data/catalogue';
 import { curatedThread } from './data/curated-threads';
@@ -6,8 +7,8 @@ import release from './data/demo-release.json';
 import { formatBytes } from './data/catalogue';
 import { bundledModels } from './lib/bundled-hub';
 import { savedRuns } from './lib/private-runs';
+import { readRunLink } from './lib/run-link';
 import { parseRunReport } from './lib/run-report';
-import { cliSample } from './lib/samples';
 import { defaultHub } from './lib/social-state';
 import { Footer } from './sections/footer';
 import styles from './hubs.module.css';
@@ -31,9 +32,22 @@ export default function Share() {
     .split(/[\s/]+/)
     .filter(Boolean);
   const picker = useRef<HTMLInputElement>(null);
-  const [run, setRun] = useState<NonNullable<ReturnType<typeof parseRunReport>> & { opened: number }>();
+  const [run, setRun] = useState<NonNullable<ReturnType<typeof parseRunReport>> & { opened: number | string }>();
   const [problem, setProblem] = useState('');
+  const { state, key: visit } = useLocation();
+  const [link, setLink] = useState('');
+  const linked = readRunLink(state);
+  // Opening another link in the same tab replaces the report. Moving within the page keeps it.
+  if (linked !== undefined && visit !== link) {
+    setLink(visit);
+    setRun(linked ? { ...linked, opened: visit } : undefined);
+    setProblem(linked ? '' : 'This link is not complete. Copy the whole link from the terminal, or run the command again with --share.');
+  }
   const latest = useRef(0);
+  // A link opened while a file is still being read is the newer choice.
+  useLayoutEffect(() => {
+    latest.current++;
+  }, [link]);
   async function open(file: File) {
     const opened = ++latest.current;
     const text = file.size <= 4096 ? await file.text().catch(() => undefined) : '';
@@ -51,6 +65,12 @@ export default function Share() {
   }
   // Qwen has its own release thread. Any other file finds its thread by hash.
   const thread = run?.file.sha256 === release.weights.sha256 ? { publisher: release.publisher, releaseCid: release.release_cid } : {};
+  const review = run && (
+    <div className={styles.opened}>
+      <ReleaseDiscussion key={run.opened} {...thread} page='#/share' reportPage={null} reportFile={run.file} draft={run.report} />
+    </div>
+  );
+  const fromLink = run?.opened === link;
   const matches = files.filter(({ repo, file }) => words.every((word) => `${repo} ${file.path} ${file.quantization}`.toLowerCase().includes(word)));
   return (
     <>
@@ -64,14 +84,19 @@ export default function Share() {
               : 'No account needed: your first post creates a key on this device.'}
           </p>
         </header>
+        {fromLink && review}
         <section className={styles.section} aria-labelledby='open-report'>
-          <h2 id='open-report'>Open a report from the terminal</h2>
+          <h2 id='open-report'>{fromLink ? 'Share another run' : 'Share from the terminal'}</h2>
+          {problem && <p role='alert'>{problem}</p>}
           <p>
-            Add <code>--sample {cliSample} --report run.json</code> to <code>modelswarm run</code>. The file holds the exact hashes and what was measured, so there is
-            nothing to retype. It works for any GGUF, listed here or not. Opening it uploads nothing.
+            Add <code>--share</code> to <code>modelswarm run</code>. It asks the model a test question, then opens this page with the speed and memory filled in. It works
+            for any single-file GGUF, listed here or not. Nothing is posted until you press Publish.
           </p>
-          <button type='button' className='button button-primary' onClick={() => picker.current?.click()}>
-            {run ? 'Open another report' : 'Open report file'}
+          <p>
+            To keep the result and share it later, use <code>--report run.json</code> as well and open that file here.
+          </p>
+          <button type='button' className={fromLink ? 'button' : 'button button-primary'} onClick={() => picker.current?.click()}>
+            {run && !fromLink ? 'Open another report' : 'Open report file'}
           </button>
           <input
             ref={picker}
@@ -85,13 +110,8 @@ export default function Share() {
               if (file) void open(file);
             }}
           />
-          {problem && <p role='alert'>{problem}</p>}
         </section>
-        {run && (
-          <div className={styles.opened}>
-            <ReleaseDiscussion key={run.opened} {...thread} page='#/share' reportPage={null} reportFile={run.file} draft={run.report} />
-          </div>
-        )}
+        {!fromLink && review}
         {saved.length > 0 && (
           <section className={styles.section} aria-labelledby='saved-runs'>
             <h2 id='saved-runs'>Saved on this device</h2>

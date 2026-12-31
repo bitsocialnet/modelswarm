@@ -310,7 +310,7 @@ function YourRuns() {
         </>
       ) : (
         <p className={styles.empty}>
-          No matching runs yet. <a href='#/runs'>Try a measured sample</a> and save your result, or use <code>--report run.json</code> with <code>modelswarm run</code>.
+          No matching runs yet. <a href='#/runs'>Try a measured sample</a> and save your result, or add <code>--share</code> to <code>modelswarm run</code>.
         </p>
       )}
     </>

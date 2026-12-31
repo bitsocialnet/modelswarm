@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 from .cache import _open_regular
-from . import reports
+from . import llama, reports
 from .completion import completion_options, needs_jinja
 
 
@@ -36,12 +36,16 @@ def executable(args):
         choices = ["llama-completion", "llama-cli"] if args.prompt or args.offline else ["llama-cli", "llama-completion"]
     else:
         choices = ["ollama" if args.runtime == "ollama" else "lms"]
-    if args.report:
+    if reports.wanted(args):
         choices = ["llama-completion"]
-    for name in choices:
-        command = shutil.which(name)
-        if command:
+    for find in (shutil.which, *([llama.installed] if args.runtime == "llama.cpp" else [])):
+        for name in choices:
+            if command := find(name):
+                return command
+    if args.runtime == "llama.cpp" and not args.offline and llama.build():
+        if command := llama.fetch(choices[0], yes=args.yes):
             return command
+        raise ValueError("llama.cpp is needed to run a model. " + _install_hint(args.runtime))
     raise ValueError(f"{' or '.join(choices)} was not found on PATH. " + _install_hint(args.runtime))
 
 
@@ -140,8 +144,9 @@ def launch(args, command, result):
     # llama.cpp opens the first part of a split model and finds the rest by name.
     file, *parts = result["verified"]
     path = Path(result["snapshot"]) / file["path"]
-    if args.report or (not parts and args.sample and args.runtime == "llama.cpp" and Path(command).stem == "llama-completion"
-                       and args.max_tokens in (None, 128)):
+    measured = (not parts and args.sample and args.runtime == "llama.cpp" and Path(command).stem == "llama-completion"
+                and args.max_tokens in (None, 128))
+    if reports.wanted(args) or measured:
         reports.measure(args, command, path, file)
     elif args.runtime == "llama.cpp":
         _llama(args, command, path)

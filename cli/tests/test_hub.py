@@ -173,7 +173,8 @@ class HubTests(unittest.TestCase):
             self.state.files[path] = GGUF + bytes([number])
             self.state.lfs_paths.add(path)
         with patch("modelswarm.runtime.shutil.which", return_value="llama-cli"), patch("modelswarm.runtime.launch") as launch:
-            self.command("run", self.state.repo, "--file", parts[0], "--prompt", "hi")
+            # The address that the site puts in its command: one file at one commit.
+            self.command("run", f"https://huggingface.co/{self.state.repo}/blob/{self.state.commit}/{parts[0]}", "--prompt", "hi")
             result = launch.call_args.args[2]
             self.assertEqual(result["files"], parts)
             self.assertTrue(all((Path(result["snapshot"]) / path).is_file() for path in parts))
@@ -182,7 +183,7 @@ class HubTests(unittest.TestCase):
             self.command("run", self.state.repo, "--file", parts[1], expected=1)
             self.command("run", self.state.repo, "--file", parts[0], "--runtime", "ollama", expected=1)
             refused = self.command("run", self.state.repo, "--file", parts[0], "--report", str(self.root / "r.json"), "--sample", "planet-v1", expected=1)
-            self.assertIn("--report covers single-file models", refused)
+            self.assertIn("--report and --share cover single-file models", refused)
             self.assertFalse(launch.called)
         with patch("modelswarm.runtime.subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as process:
             with patch("modelswarm.runtime.shutil.which", return_value="/bin/llama-completion"):
