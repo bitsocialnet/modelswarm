@@ -1,7 +1,7 @@
 import type { AccountProblem } from '../../lib/account-session';
 
-/** What went wrong and what to do about it. `host` is the account service. */
-export function problemText(problem: AccountProblem, host: string): string {
+/** What went wrong and what to do about it. `host` is the account service, and `retryAt` when it said to try again. */
+export function problemText(problem: AccountProblem, host: string, retryAt?: number): string {
   switch (problem) {
     case 'invalid_email':
       return 'Enter a complete email address.';
@@ -31,6 +31,15 @@ export function problemText(problem: AccountProblem, host: string): string {
       return 'The check against bots did not pass. Try again, or sign up on modelswarm.org and log in here afterwards.';
     case 'unsupported_antispam':
       return `${host} asks for a sign-up check that ModelSwarm does not support.`;
+    case 'connection_restricted':
+      return 'New accounts cannot be created over a VPN, proxy, iCloud Private Relay or datacenter connection. Turn it off and try again; after that you can log in from any connection.';
+    case 'connection_check_unavailable':
+      return 'The connection check is not available right now. Try again in a few minutes.';
+    case 'address_limit': {
+      // A midnight in UTC, so the local day after the word "after" is never too early.
+      const when = retryAt ? `after ${new Date(retryAt * 1000).toLocaleDateString(undefined, { dateStyle: 'long' })}` : 'later';
+      return `This connection has reached its limit of new accounts. Log in to an account you have, or try again ${when}.`;
+    }
     case 'rate_limited':
       return 'Too many attempts. Wait a few minutes, then try again.';
     case 'unlock_failed':
