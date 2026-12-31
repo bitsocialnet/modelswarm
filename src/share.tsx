@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { openThread } from './data/catalogue';
@@ -44,6 +44,10 @@ export default function Share() {
     setProblem(linked ? '' : 'This link is not complete. Copy the whole link from the terminal, or run the command again with --share.');
   }
   const latest = useRef(0);
+  // A link opened while a file is still being read is the newer choice.
+  useLayoutEffect(() => {
+    latest.current++;
+  }, [link]);
   async function open(file: File) {
     const opened = ++latest.current;
     const text = file.size <= 4096 ? await file.text().catch(() => undefined) : '';

@@ -162,7 +162,7 @@
 }
 
 .section > p[role='alert'] {
-  color: var(--text);
+  color: var(--fault);
 }
 
 .opened {
