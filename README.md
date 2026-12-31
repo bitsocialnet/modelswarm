@@ -72,7 +72,7 @@ Verified NostrFace listings point to the same 20 swarms and one additional Qwen 
 The experimental CLI downloads Qwen2.5-0.5B-Instruct in Q4_K_M GGUF format (491 MB, Apache-2.0) from Hugging Face and verifies it against the [pinned manifest](public/demo/qwen-q4-k-m.json). Install it with [uv](https://docs.astral.sh/uv/getting-started/installation/), then run the pull from a checkout of this repository with at least 2 GB of free disk space. No account or RPC connection is required. The `modelswarm` package on PyPI is a different project.
 
 ```sh
-uv tool install --python 3.11 "https://github.com/bitsocialnet/modelswarm/archive/refs/tags/v0.3.0.zip#subdirectory=cli"
+uv tool install --python 3.11 "https://github.com/bitsocialnet/modelswarm/archive/refs/tags/v0.4.0.zip#subdirectory=cli"
 
 modelswarm pull public/demo/qwen-q4-k-m.json \
   --manifest-sha256 3f68e711527da88dd2fac91b32b5bb22218f69590c46d3dfef41b17bd3ee8ac1 \
