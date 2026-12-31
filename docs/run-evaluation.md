@@ -13,7 +13,7 @@ We verified each file against its SHA-256 and BitTorrent v2 pieces root. Each me
 | Planet question (`planet-v1`) | 2,048 | 23–27 | Jupiter | 30/30 | 18/18 |
 | Inventory lookup (`inventory-v1`) | 8,192 | 2,039–2,204 | 34 copper rings | 12/30 | 3/18 |
 
-The app now asks `planet-v2` first: "What is the largest planet in our solar system? Answer in one sentence." With the older wording, Qwen2.5 0.5B is nearly tied between a right and a wrong start, so its answer depended on the processor and cache type. On one Mac it was right with three of six settings, against five of six with the new wording. SmolLM2 360M was right every time with both. Compare results only within one ID.
+The app now asks `planet-v2` first: "What is the largest planet in our solar system? Answer in one sentence." With the older wording, Qwen2.5 0.5B is nearly tied between a right and a wrong start, so its answer depended on the processor and cache type. On two Linux and two Windows machines, with each processor library llama.cpp b13171 includes that runs there, it was right in 10 of 61 runs, against 61 of 61 with the new wording. On one Mac it was right with three of six settings, against five of six. SmolLM2 360M was right every time with both. Compare results only within one ID.
 
 Each cell counts final answers containing the expected words, case-insensitively. A model can mention them and still be wrong. A different phrasing can miss the check. Qwen3-VL 2B, for example, returned 32 copper rings on a repeat of the lookup. The process completed successfully. Keep runtime failures, text matches and judgments about answer quality separate.
 
