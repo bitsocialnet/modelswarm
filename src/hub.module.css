@@ -117,8 +117,11 @@
 .signed input::file-selector-button {
   background: var(--console);
   border: 1px solid var(--rule-strong);
+  border-radius: 4px;
   color: var(--text);
-  padding: 0.65rem 1rem;
+  font: inherit;
+  font-size: 0.8125rem;
+  padding: 0.5rem 0.9rem;
   margin-right: 0.75rem;
   cursor: pointer;
 }
@@ -136,6 +139,7 @@
   color: var(--text);
   background: var(--console);
   border: 1px solid var(--rule-strong);
+  border-radius: 4px;
   padding: 0.75rem;
   font: inherit;
   font-size: 1rem;
@@ -161,7 +165,8 @@
   margin-block: 0.75rem;
 }
 .publish .command {
-  padding: 0.875rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius);
   color: var(--text);
   background: var(--console);
   line-height: 1.6;

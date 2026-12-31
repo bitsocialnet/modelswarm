@@ -162,6 +162,15 @@ code {
   left: 0.5rem;
 }
 
+/* One size of checkbox and radio button, big enough to hit and level with the first line of its label. */
+:where(input[type='checkbox'], input[type='radio']) {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--text);
+}
+
 .button {
   background-color: transparent;
   color: var(--text);

@@ -246,11 +246,7 @@
 }
 
 .choice input {
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-  margin: 0.15rem 0 0;
-  accent-color: var(--text);
+  margin-top: 0.15rem;
 }
 
 /* The Account section on You. */

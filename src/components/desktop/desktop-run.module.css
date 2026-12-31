@@ -23,7 +23,7 @@
   color: var(--text);
   background: var(--console);
   border: 1px solid var(--rule-strong);
-  border-radius: 3px;
+  border-radius: 4px;
 }
 .runner progress {
   display: block;
@@ -54,8 +54,7 @@
   cursor: pointer;
 }
 .check input {
-  margin: 0;
-  accent-color: var(--accent);
+  align-self: center;
 }
 .verified {
   color: var(--accent);

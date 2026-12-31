@@ -107,22 +107,22 @@
 }
 .tools .swarm {
   grid-template-columns: auto 1fr;
-  align-items: baseline;
-  gap: 0.5rem;
+  align-items: start;
+  gap: 0.625rem;
   max-width: var(--measure);
   cursor: pointer;
 }
-.swarm input {
-  accent-color: var(--accent);
+.setup .swarm input {
+  margin-top: 0.15rem;
 }
 .tools code {
   display: block;
   color: var(--text);
   font-size: 0.8125rem;
-  padding: 0.75rem 1rem;
+  padding: 1rem 1.25rem;
   background: var(--console);
   margin-block: 0.5rem;
-  border: 1px solid var(--rule);
+  border-radius: var(--radius);
   user-select: all;
 }
 .setup .terminal > code > span {
@@ -149,8 +149,8 @@
 }
 .terminal .swarm {
   grid-template-columns: auto 1fr;
-  align-items: baseline;
-  gap: 0.5rem;
+  align-items: start;
+  gap: 0.625rem;
   max-width: var(--measure);
   cursor: pointer;
 }
@@ -159,9 +159,10 @@
   display: block;
   color: var(--text);
   font-size: 0.8125rem;
-  padding: 0.75rem 1rem;
+  padding: 1rem 1.25rem;
   background: var(--console);
-  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  line-height: 1.7;
   user-select: all;
 }
 .terminal > code,
@@ -188,8 +189,11 @@
 .fileCheck input::file-selector-button {
   background: var(--console);
   border: 1px solid var(--rule-strong);
+  border-radius: 4px;
   color: var(--text);
-  padding: 0.65rem 1rem;
+  font: inherit;
+  font-size: 0.8125rem;
+  padding: 0.5rem 0.9rem;
   margin-right: 0.75rem;
   cursor: pointer;
 }
