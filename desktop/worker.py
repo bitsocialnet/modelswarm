@@ -265,24 +265,36 @@ def llama():
     return ROOT / "llama" / ("llama-completion.exe" if sys.platform == "win32" else "llama-completion")
 
 
-def graphics_cards(listing):
-    """Read `llama-completion --list-devices` as (name, GiB) pairs."""
-    found = re.findall(r"^ {2}\w+: (.+) \((\d+) MiB, \d+ MiB free\)$", listing, re.MULTILINE)
-    return [(" ".join(re.sub(r"\((?:R|TM)\)", " ", name).split())[:80], int(mib) / 1024) for name, mib in found if int(mib)]
+def graphics_cards(listing, log=""):
+    """Read `llama-completion -lv 5 --list-devices` as (name, GiB, shares the computer's memory)."""
+    shared = {f"Vulkan{n}" for n in re.findall(r"ggml_vulkan: (\d+) = .* \| uma: 1 \|", log)}
+    found = re.findall(r"^ {2}(\w+): (.+) \((\d+) MiB, \d+ MiB free\)$", listing, re.MULTILINE)
+    return [(" ".join(re.sub(r"\((?:R|TM)\)", " ", name).split())[:80], int(mib) / 1024, device in shared)
+            for device, name, mib in found if int(mib)]
+
+
+def list_cards():
+    # Only the debug log says whether a card shares the computer's memory.
+    done = subprocess.run([llama(), "-lv", "5", "--list-devices"], stdin=subprocess.DEVNULL, capture_output=True, timeout=10, check=True)
+    return graphics_cards(*(text.decode("utf-8", "replace").replace("\r\n", "\n") for text in (done.stdout, done.stderr)))
 
 
 def detect_hardware():
     """The memory that limits a run. llama.cpp knows the cards it can use, whoever made them."""
     try:
-        listing = subprocess.run([llama(), "--list-devices"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                 stderr=subprocess.DEVNULL, timeout=10, check=True)
-        cards = graphics_cards(listing.stdout.decode("utf-8", "replace").replace("\r\n", "\n"))
+        cards = list_cards()
     except (OSError, subprocess.SubprocessError):
         cards = []
-    if cards:
-        name, gib = max(cards, key=lambda card: card[1])
-        return {"kind": "gpu", "chip": name, "gib": max(1, round(gib))}
-    return {"kind": "cpu", "gib": round(fit._ram() / 2**30)}
+    ram = fit._ram() / 2**30
+    if not cards:
+        return {"kind": "cpu", "gib": round(ram)}
+    # llama.cpp uses built-in graphics only when there is no other card.
+    name, gib, shared = max(cards, key=lambda card: (not card[2], card[1]))
+    if shared:
+        # Built-in graphics and the processor use the same memory. The system may
+        # hide the part reserved for graphics, so take the larger number.
+        return {"kind": "unified", "chip": name, "gib": round(max(ram, gib))}
+    return {"kind": "gpu", "chip": name, "gib": max(1, round(gib))}
 
 
 def infer(path, prompt, settings, private):

@@ -150,26 +150,41 @@ class HardwareLabelTests(unittest.TestCase):
 
 
 class DetectionTests(unittest.TestCase):
-    LISTING = ("Available devices:\n"
-               "  Vulkan0: Intel(R) UHD Graphics 770 (ADL-S GT1) (15890 MiB, 15000 MiB free)\n"
-               "  Vulkan1: AMD Radeon RX 7900 XTX (RADV NAVI31) (24560 MiB, 24000 MiB free)\n"
-               "  BLAS: OpenBLAS (0 MiB, 0 MiB free)\n")
+    INTEL = "  Vulkan0: Intel(R) UHD Graphics 770 (ADL-S GT1) (40890 MiB, 40000 MiB free)\n"
+    AMD = "  Vulkan1: AMD Radeon RX 7900 XTX (RADV NAVI31) (24560 MiB, 24000 MiB free)\n"
+    LISTING = "Available devices:\n" + INTEL + AMD + "  BLAS: OpenBLAS (0 MiB, 0 MiB free)\n"
+    LOG = ("0.00.051.101 D ggml_vulkan: 0 = Intel(R) UHD Graphics 770 (ADL-S GT1) (Intel open-source Mesa driver) | uma: 1 | rebar: 0 | fp16: 1\n"
+           "0.00.051.102 D ggml_vulkan: 1 = AMD Radeon RX 7900 XTX (RADV NAVI31) (radv) | uma: 0 | rebar: 1 | fp16: 1\n")
+
+    def detect(self, listing, log, ram):
+        with patch.object(worker.fit, "_ram", return_value=ram * 2**30), patch.object(worker.subprocess, "run") as run:
+            run.return_value.stdout, run.return_value.stderr = listing.encode(), log.encode()
+            return worker.detect_hardware()
 
     def test_every_card_is_read_by_name_and_memory(self):
-        self.assertEqual(worker.graphics_cards(self.LISTING),
-                         [("Intel UHD Graphics 770 (ADL-S GT1)", 15890 / 1024), ("AMD Radeon RX 7900 XTX (RADV NAVI31)", 24560 / 1024)])
+        self.assertEqual(worker.graphics_cards(self.LISTING, self.LOG),
+                         [("Intel UHD Graphics 770 (ADL-S GT1)", 40890 / 1024, True), ("AMD Radeon RX 7900 XTX (RADV NAVI31)", 24560 / 1024, False)])
 
-    def test_the_largest_card_sets_the_budget(self):
-        for listing in (self.LISTING, self.LISTING.replace("\n", "\r\n")):
-            with patch.object(worker.subprocess, "run") as run:
-                run.return_value.stdout = listing.encode()
-                self.assertEqual(worker.detect_hardware(), {"kind": "gpu", "chip": "AMD Radeon RX 7900 XTX (RADV NAVI31)", "gib": 24})
+    def test_a_separate_card_wins_over_built_in_graphics_with_more_memory(self):
+        for end in ("\n", "\r\n"):
+            self.assertEqual(self.detect(self.LISTING.replace("\n", end), self.LOG.replace("\n", end), 64),
+                             {"kind": "gpu", "chip": "AMD Radeon RX 7900 XTX (RADV NAVI31)", "gib": 24})
+
+    def test_the_largest_separate_card_sets_the_budget(self):
+        second = "  Vulkan2: NVIDIA GeForce RTX 3060 (12288 MiB, 12000 MiB free)\n"
+        self.assertEqual(self.detect(self.LISTING + second, self.LOG, 64)["gib"], 24)
+
+    def test_built_in_graphics_alone_use_the_memory_of_the_computer(self):
+        # Reported: the reserved part only, about half the memory, and more than the system shows.
+        for mib, ram, expected in ((512, 16, 16), (8192, 16, 16), (114688, 32, 112)):
+            listing = "Available devices:\n" + self.INTEL.replace("40890", str(mib))
+            self.assertEqual(self.detect(listing, self.LOG, ram),
+                             {"kind": "unified", "chip": "Intel UHD Graphics 770 (ADL-S GT1)", "gib": expected})
 
     def test_no_card_or_no_driver_uses_the_memory_of_the_computer(self):
-        with patch.object(worker.fit, "_ram", return_value=32 * 2**30), patch.object(worker.subprocess, "run") as run:
-            run.return_value.stdout = b"Available devices:\n"
-            self.assertEqual(worker.detect_hardware(), {"kind": "cpu", "gib": 32})
-            run.side_effect = subprocess.TimeoutExpired("llama", 10)
+        self.assertEqual(self.detect("Available devices:\n  (none)\n", "", 32), {"kind": "cpu", "gib": 32})
+        with patch.object(worker.fit, "_ram", return_value=32 * 2**30), \
+                patch.object(worker.subprocess, "run", side_effect=subprocess.TimeoutExpired("llama", 10)):
             self.assertEqual(worker.detect_hardware(), {"kind": "cpu", "gib": 32})
 
 
