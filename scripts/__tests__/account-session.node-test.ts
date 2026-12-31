@@ -114,6 +114,8 @@ test('a service that takes no new account from this connection says why, and whe
     [503, { error: 'connection_check_unavailable' }, 'The connection check is not available right now. Try again in a few minutes.'],
     [429, { error: 'address_limit', retryAt }, `${limit}after ${day}.`],
     [429, { error: 'address_limit' }, `${limit}later.`],
+    // One second more than a date can hold.
+    [429, { error: 'address_limit', retryAt: 8_640_000_000_001 }, `${limit}later.`],
   ];
   let refusal = refusals[0];
   service(t, { signup: () => ({ status: refusal[0], body: { ...refusal[1], message: 'private' } }) });

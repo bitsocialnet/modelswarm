@@ -9,7 +9,7 @@ import {
   normalizePassword,
   type ForgeAccountErrorCode,
 } from '@bitsocial/account-client';
-import type { Pending, Session } from './account-state.ts';
+import { isTimestamp, type Pending, type Session } from './account-state.ts';
 import { accountState, updateAccountState } from './account-store.ts';
 import { addressForKey } from './discussion-client-protocol.ts';
 import { isSharedGatewayPath } from './discussion-origin.ts';
@@ -37,7 +37,7 @@ const problem = (code: AccountProblem) => new LocalError(code);
 export const accountProblem = (error: unknown): AccountProblem => (error instanceof LocalError ? error.code : getForgeAccountErrorCode(error));
 
 /** With `address_limit`: when the service takes new accounts from this connection again, in Unix seconds, if it said so. */
-export const problemRetryAt = (error: unknown) => (error instanceof Error && 'retryAt' in error && typeof error.retryAt === 'number' ? error.retryAt : undefined);
+export const problemRetryAt = (error: unknown) => (error instanceof Error && 'retryAt' in error && isTimestamp(error.retryAt) ? error.retryAt : undefined);
 
 // The form this app stores keys in: base64 without padding.
 const bare = (key: string) => normalizeBareKey(key).replace(/=+$/, '');

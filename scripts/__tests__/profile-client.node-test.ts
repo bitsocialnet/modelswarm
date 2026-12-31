@@ -142,8 +142,10 @@ test('a node that gave out its free profiles for the day says when to try again'
   refuse({ reason: token, limit: 'newFreeCommunitiesPerDay', retryAt });
   const time = new Date(retryAt * 1000).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' });
   await assert.rejects(host('new-key'), { message: `The daily limit of new free profiles has been reached. Try again after ${time}.` });
-  refuse({ reason: token, limit: 'maxHostedCommunities' });
-  await assert.rejects(host('new-key'), { message: 'The service did not set up your profile.' });
+  for (const data of [{ limit: 'maxHostedCommunities' }, { limit: 'newFreeCommunitiesPerDay', retryAt: 8_640_000_000_001 }]) {
+    refuse({ reason: token, ...data });
+    await assert.rejects(host('new-key'), { message: 'The service did not set up your profile.' });
+  }
 });
 
 test('a profile shows only what its owner signed, in the hub they posted it to', async (t) => {
