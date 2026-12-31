@@ -1,6 +1,9 @@
 import type { AccountService } from '@bitsocial/account-client';
 import { isKey } from './social-state.ts';
 
+/** Whether these seconds make a date. A service can send any number, and one that is too high is "Invalid Date". */
+export const isTimestamp = (seconds: unknown): seconds is number => typeof seconds === 'number' && seconds > 0 && !Number.isNaN(new Date(seconds * 1000).getTime());
+
 // What this browser knows about accounts. The signing key itself stays where it always was, in identity.ts, and
 // the password is never stored. A session counts only while the saved key is the one it was opened for.
 export type Session = {

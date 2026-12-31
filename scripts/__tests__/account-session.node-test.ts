@@ -3,7 +3,9 @@ import { test, type TestContext } from 'node:test';
 import { addressForKey } from '../../src/lib/discussion-client-protocol.ts';
 import { browserModule, browserStorage } from './discussion-client-fixture.ts';
 
-const { accountProblem, bringKey, deleteEarlier, logIn, logOut, markOwnKey, postWithoutAccount, signUp, verifySignUp } = await browserModule('account-session.ts');
+const { accountProblem, bringKey, deleteEarlier, logIn, logOut, markOwnKey, postWithoutAccount, problemRetryAt, signUp, verifySignUp } =
+  await browserModule('account-session.ts');
+const { problemText } = await browserModule('../components/account/account-text.ts');
 const { accountStart, mayPostAs, readAccountState, withCopied } = await browserModule('account-state.ts');
 const { accountState, updateAccountState } = await browserModule('account-store.ts');
 const { deriveAccountSecrets, encryptAccountKey } = await import('@bitsocial/account-client');
@@ -96,6 +98,32 @@ test('a refused or unanswered sign-up never loses a key that may be in use', asy
   storage.removeItem(identityStorageKey);
   await assert.rejects(signUp(form), is('request_failed'));
   assert.notEqual(savedKey(), null, 'The service may have opened the account before its answer was lost');
+});
+
+test('a service that takes no new account from this connection says why, and when it will', async (t) => {
+  browserStorage(t);
+  const retryAt = Date.UTC(2027, 0, 15, 12) / 1000;
+  const day = new Date(retryAt * 1000).toLocaleDateString(undefined, { dateStyle: 'long' });
+  const limit = 'This connection has reached its limit of new accounts. Log in to an account you have, or try again ';
+  const refusals: [number, object, string][] = [
+    [
+      403,
+      { error: 'connection_restricted', connectionType: 'vpn' },
+      'New accounts cannot be created over a VPN, proxy, iCloud Private Relay or datacenter connection. Turn it off and try again; after that you can log in from any connection.',
+    ],
+    [503, { error: 'connection_check_unavailable' }, 'The connection check is not available right now. Try again in a few minutes.'],
+    [429, { error: 'address_limit', retryAt }, `${limit}after ${day}.`],
+    [429, { error: 'address_limit' }, `${limit}later.`],
+    // One second more than a date can hold.
+    [429, { error: 'address_limit', retryAt: 8_640_000_000_001 }, `${limit}later.`],
+  ];
+  let refusal = refusals[0];
+  service(t, { signup: () => ({ status: refusal[0], body: { ...refusal[1], message: 'private' } }) });
+  for (refusal of refusals) {
+    const error: unknown = await signUp(form).catch((cause: unknown) => cause);
+    assert.equal(problemText(accountProblem(error), host, problemRetryAt(error)), refusal[2]);
+    assert.equal(savedKey(), null);
+  }
 });
 
 test('a service that emails a code gives no session until the code is entered with the same key', async (t) => {

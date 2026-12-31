@@ -1,7 +1,7 @@
 import { createAnchorIpnsRecord } from '@pkcprotocol/pkc-js';
 import { CID } from 'multiformats/cid';
 import { bounded, closing, firstUpdate, gatewayNetwork, noError, peerNetwork, publishTimeout, startPkc } from './discussion-client.ts';
-import { maxCopied } from './account-state.ts';
+import { isTimestamp, maxCopied } from './account-state.ts';
 import { addressForKey, DiscussionError, validateIdentity, verifyOwnPost, verifyProfileEntry, type ProfilePost } from './discussion-client-protocol.ts';
 
 // A person's profile is a community at their own key (BSIP-14). An account service can run it, but only the key can
@@ -47,6 +47,14 @@ function neverPublished(error: unknown) {
     data?.nodeError === 'ERR_UNABLE_TO_DETERMINE_ANCHOR_SEQUENCE' ||
     data?.reason === 'No anchor record has been published for this community; sign sequence 0'
   );
+}
+
+// A service may give out a limited number of free communities a day, and a profile is one.
+function dailyLimit(error: unknown) {
+  const { limit, retryAt } = (error as { data?: { limit?: unknown; retryAt?: unknown } } | undefined)?.data ?? {};
+  if (limit !== 'newFreeCommunitiesPerDay' || !isTimestamp(retryAt)) return;
+  const time = new Date(retryAt * 1000).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' });
+  return new DiscussionError(`The daily limit of new free profiles has been reached. Try again after ${time}.`);
 }
 
 async function connected(pkc: PKC, signal: AbortSignal) {
@@ -115,7 +123,7 @@ export async function hostProfile({ node, token, key, signal, create }: HostProf
   } catch (error) {
     // Never pass on an SDK error: it can hold the address with the session token in it.
     if (error instanceof DiscussionError) throw error;
-    throw new DiscussionError('The service did not set up your profile.');
+    throw dailyLimit(error) ?? new DiscussionError('The service did not set up your profile.');
   } finally {
     // This closes the connection. The profile keeps running.
     if (pkc) await closing(pkc.destroy(), 1500);

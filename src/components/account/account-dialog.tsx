@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { accountProblem, bringKey, logIn, postWithoutAccount, signUp, verifySignUp, type Login } from '../../lib/account-session';
+import { accountProblem, bringKey, logIn, postWithoutAccount, problemRetryAt, signUp, verifySignUp, type Login } from '../../lib/account-session';
 import { accountState, updateAccountState } from '../../lib/account-store';
 import type { AccountDialogProps } from '../../lib/accounts';
 import { addressForKey } from '../../lib/discussion-client-protocol';
@@ -83,7 +83,7 @@ export function AccountDialog({ start, waiting, onReady, onClose }: AccountDialo
       const reason = accountProblem(cause);
       if (reason === 'email_unverified' && waitsForCode()) go('code');
       else if (reason === 'mfa_required' && view === 'login') go('mfa');
-      else setProblem(problemText(reason, service));
+      else setProblem(problemText(reason, service, problemRetryAt(cause)));
     } finally {
       setBusy(false);
     }
