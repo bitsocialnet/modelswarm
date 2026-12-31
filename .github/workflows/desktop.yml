@@ -7,8 +7,18 @@ on:
     paths:
       - 'desktop/**'
       - 'cli/src/**'
+      # The app shows the site, and its tests use these pages.
+      - 'src/*.tsx'
       - 'src/lib/desktop*.ts'
+      - 'src/components/cache-sharing/**'
       - 'src/components/desktop/**'
+      - 'src/components/run-setup/**'
+      - 'src/data/*.json'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'vite.config.ts'
+      - 'yarn.lock'
       - '.github/workflows/desktop.yml'
   push:
     tags: ['v*']
