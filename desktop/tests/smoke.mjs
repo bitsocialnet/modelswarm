@@ -84,7 +84,8 @@ try {
   await page.waitForFunction(() => Number(document.querySelector('#setup input[type=number]')?.value) > 0);
   assert.equal(Number(await capacity.inputValue()), detected);
   const kind = await page.getByRole('combobox', { name: 'Memory', exact: true }).inputValue();
-  assert.ok(mac ? kind === 'unified' : ['gpu', 'cpu'].includes(kind), kind);
+  // Built-in graphics share the computer's memory on any system.
+  assert.ok(mac ? kind === 'unified' : ['unified', 'gpu', 'cpu'].includes(kind), kind);
   await page.getByRole('button', { name: 'Run on this computer' }).click();
   const answer = await page.getByRole('link', { name: 'Review run report before sharing' }).locator('..').innerText();
   // The first answer a new user sees. The question has to work for a small model on every processor.
