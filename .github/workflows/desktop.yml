@@ -179,6 +179,12 @@ jobs:
             import { native, python } from './tests/app.mjs';
             import { spawnSync } from 'node:child_process';
             console.log(spawnSync(python, ['-IBS', native + '/worker.py', 'hardware', '', ''], { encoding: 'utf8' }));"
+      - name: Read a real graphics device list
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq mesa-vulkan-drivers
+          native="$MODELSWARM_APP/resources/native"
+          GGML_VK_VISIBLE_DEVICES=0 "$native/python/bin/python3.11" -IBS tests/graphics.py "$native"
       - name: Download, run and reopen a model from Hugging Face
         if: ${{ !cancelled() }}
         run: $SCREEN node tests/hub.mjs
