@@ -104,6 +104,7 @@
   font-size: 0.9375rem;
   font-weight: 600;
   letter-spacing: 0;
+  text-wrap: wrap;
 }
 
 /* Eight files of one model differ only in this part. */
@@ -305,6 +306,10 @@
 
   .list > li {
     column-gap: 1rem;
+  }
+
+  .list.picks h3 {
+    font-size: 0.875rem;
   }
 
   .add form > div {

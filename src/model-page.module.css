@@ -429,6 +429,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A command to run now, then the choice of another file. */
+.section > :global(#setup) {
+  margin-top: 1.5rem;
+}
+
 .section > :global(.link-arrow) {
   justify-self: start;
 }
