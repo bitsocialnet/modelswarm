@@ -13,6 +13,7 @@ import { personFor } from './lib/people';
 import { Footer } from './sections/footer';
 import { bundledModels, bundledSnapshot } from './lib/bundled-hub';
 import { formatBytes, openThread } from './data/catalogue';
+import { formatDay } from './lib/day';
 import { doc } from './data/content';
 import { isDesktop, useDesktopSnapshot, useDesktopActivity } from './lib/desktop';
 import { isSharedGatewayPath } from './lib/discussion-origin';
@@ -311,7 +312,7 @@ function HubResult({ snapshot, selection, bundle, library }: { snapshot: HubSnap
       <div className={styles.lookup}>
         <p>
           {files.length} {files.length === 1 ? 'GGUF' : 'GGUFs'} · Revision <a href={'https://huggingface.co/' + repo + '/tree/' + revision}>{revision.slice(0, 10)}</a>
-          {!bundle && (snapshot.bundled ? ' · Bundled snapshot from ' : ' · Listed ') + snapshot.observedAt.slice(0, 10)}
+          {!bundle && (snapshot.bundled ? ' · Bundled snapshot from ' : ' · Listed ') + formatDay(snapshot.observedAt)}
         </p>
         {cataloguePage && (
           <a href={settings ? settingsPage(cataloguePage, settings, sampleFromLink(params)) : cataloguePage}>View catalogue reports and torrent sources for this file</a>

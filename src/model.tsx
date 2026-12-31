@@ -14,6 +14,7 @@ import { findWeight, importedModelPage } from './data/catalogue-links';
 import { curatedThread } from './data/curated-threads';
 import { personFor } from './lib/people';
 import { settingsPage } from './lib/model-fit';
+import { formatDay } from './lib/day';
 import { RunSetup } from './components/run-setup/run-setup';
 import { DesktopRun } from './components/desktop/desktop-run';
 import { openFaceListing, type WeightDownload } from './lib/model-sources';
@@ -89,7 +90,7 @@ function Imported({ model, file, observedAt }: { model: Model; file?: WeightDown
   const slash = model.name.indexOf('/');
   const owner = slash > 0 ? model.name.slice(0, slash) : null;
   const repo = model.name.slice(slash + 1);
-  const observed = observedAt?.slice(0, 10);
+  const observed = observedAt && formatDay(observedAt);
   const listing = model.file ? openFaceListing(model.name) : `https://pirateface.co/${model.name.split('/').map(encodeURIComponent).join('/')}`;
   const upstream = model.upstream?.startsWith('https://') ? model.upstream : undefined;
   // Someone else can sign a copy so that runs have a thread. The page keeps that apart from the people behind the model.

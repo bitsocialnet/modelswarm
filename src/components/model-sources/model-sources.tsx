@@ -2,6 +2,7 @@ import { formatBytes, formatSeeders, type Model } from '../../data/catalogue';
 import { demoModel } from '../../data/demo-model';
 import release from '../../data/demo-release.json';
 import { nostrFaceListings, type WeightDownload } from '../../lib/model-sources';
+import { formatDay } from '../../lib/day';
 import { DownloadIcon } from '../icons/icons';
 import styles from './model-sources.module.css';
 
@@ -29,7 +30,7 @@ function NostrFaceSources({ file, openFace, pirateFace }: { file: typeof demoFil
         )}
       </p>
       <details>
-        <summary>Signed by the indexer · checked on {source.observedAt}</summary>
+        <summary>Signed by the indexer · checked on {formatDay(source.observedAt)}</summary>
         <p>The NostrFace indexer signed this listing. Check the original model card for authorship.</p>
         <ul className={styles.files}>
           <li>

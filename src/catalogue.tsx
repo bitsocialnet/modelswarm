@@ -2,6 +2,7 @@ import { CacheSharingPanel } from './components/cache-sharing/cache-sharing';
 import { hubQuery } from './lib/hub';
 import { isDesktop, isMacApp } from './lib/desktop';
 import { isEndangered } from './lib/preservation';
+import { formatDay } from './lib/day';
 import { Suspense, use, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Footer } from './sections/footer';
 
@@ -254,7 +255,7 @@ function ModelDirectory({
           </p>
         )}
         <p>
-          Seeder counts are snapshots{observedAt ? ' · Pirate Face ' + observedAt.slice(0, 10) : ''}
+          Seeder counts are snapshots{observedAt ? ' · Pirate Face ' + formatDay(observedAt) : ''}
           {models.find((m) => m.file)?.sourceObservedAt ? ' · OpenFace ' + models.find((m) => m.file)?.sourceObservedAt : ''}. An endangered swarm had fewer than three
           seeders at the last check. Other sources may still have the file.
         </p>
