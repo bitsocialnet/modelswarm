@@ -9,6 +9,7 @@ import { isDesktop, useDesktopBusy } from './lib/desktop';
 import { contexts, memoryBudget } from './lib/model-fit';
 import { groupRuns, importRuns, savedRuns, type PrivateRun } from './lib/private-runs';
 import { verdictLabels } from './lib/run-report';
+import { samples } from './lib/samples';
 import controls from './components/run-setup/run-setup.module.css';
 import styles from './runs.module.css';
 
@@ -181,7 +182,7 @@ function Measured() {
 function groupTitle({ report }: PrivateRun) {
   const { profile, context_tokens: context } = report;
   return [
-    profile?.workload ? tests[profile.workload].name : 'Other prompts',
+    profile?.workload ? samples[profile.workload].name : 'Other prompts',
     context ? context.toLocaleString('en') + ' tokens' : 'Unknown context',
     report.hardware,
     report.runtime,
@@ -286,7 +287,7 @@ function YourRuns() {
           <div className={styles.summary}>
             {workload ? (
               <strong>
-                {group.filter(({ report }) => report.profile?.sample_match).length} of {group.length} reported “{tests[workload].answer}”.
+                {group.filter(({ report }) => report.profile?.sample_match).length} of {group.length} reported “{samples[workload].answer}”.
               </strong>
             ) : (
               <strong>Prompts may differ.</strong>

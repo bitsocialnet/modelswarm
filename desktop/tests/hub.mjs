@@ -133,7 +133,7 @@ async function exercise(cold) {
     assert.equal(reported.path, file);
     assert.match(reported.pieces_root, /^[a-f0-9]{64}$/);
     assert.equal(report.verdict, 'works');
-    assert.equal(report.profile.workload, 'planet-v1');
+    assert.equal(report.profile.workload, 'planet-v2');
     assert.ok(report.generation_tokens_per_second > 0);
     await page.locator('#run-report-hardware').waitFor();
     assert.deepEqual(await requests(), cold ? ['listing'] : []);

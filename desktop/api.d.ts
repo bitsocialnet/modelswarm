@@ -1,5 +1,6 @@
 export type RunSettings = { context: number; gpuLayers: 'auto' | number; cacheType: 'f16' | 'q8_0' | 'q4_0' };
 export type HubTarget = { repo: string; revision: string; path: string; bytes: number };
+export type Sample = 'planet-v2' | 'planet-v1' | 'inventory-v1';
 export type RunVerdict = 'works' | 'crashes' | 'out-of-memory' | 'context-limit' | 'timed-out' | 'no-output' | 'runtime-error';
 export type RunMetrics = {
   hardware: string;
@@ -11,7 +12,7 @@ export type RunMetrics = {
     offloaded_layers?: number;
     effective_context?: number;
     sample_match?: boolean;
-    workload?: 'planet-v1' | 'inventory-v1';
+    workload?: Sample;
     gpu_layers: number | 'auto';
     cache_type: RunSettings['cacheType'];
     prompt_tokens?: number;

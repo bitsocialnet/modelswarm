@@ -7,6 +7,7 @@ import { isBusyPhase, isMacApp, useDesktopState, followRun, useDesktopActivity, 
 import { demoModel } from '../../data/demo-model';
 import type { WeightDownload } from '../../lib/model-sources';
 import { reportFileFor } from '../../lib/run-report';
+import { samples } from '../../lib/samples';
 import { formatBytes } from '../../data/catalogue';
 import release from '../../data/demo-release.json';
 import styles from './desktop-run.module.css';
@@ -50,7 +51,7 @@ export function DesktopRun({
   const incoming = settingsFromLink(params);
   const reportPage = incoming ? settingsPage(page, incoming, sample) : page;
   const [draft, setDraft] = useState<{ sample?: string; prompt: string }>();
-  const prompt = draft && draft.sample === sample ? draft.prompt : promptsForTests[sample ?? 'planet-v1'];
+  const prompt = draft && draft.sample === sample ? draft.prompt : promptsForTests[sample ?? 'planet-v2'];
   const workload = (Object.keys(promptsForTests) as (keyof typeof promptsForTests)[]).find((key) => promptsForTests[key] === prompt);
   function setPrompt(value: string) {
     onSample((Object.keys(promptsForTests) as (keyof typeof promptsForTests)[]).find((key) => promptsForTests[key] === value));
@@ -126,7 +127,8 @@ export function DesktopRun({
                 onChange={(event) => setPrompt(promptsForTests[event.target.value as keyof typeof promptsForTests] ?? '')}
               >
                 <option value=''>Your own</option>
-                <option value='planet-v1'>Short question</option>
+                <option value='planet-v2'>Short question</option>
+                {workload === 'planet-v1' && <option value='planet-v1'>Short question (older wording)</option>}
                 <option value='inventory-v1'>Inventory lookup · try 8K context</option>
               </select>
             </label>
@@ -192,12 +194,7 @@ export function DesktopRun({
         >
           {returned?.result && (
             <strong>
-              Last run ·{' '}
-              {result.metrics.profile.workload === 'inventory-v1'
-                ? 'Inventory lookup'
-                : result.metrics.profile.workload === 'planet-v1'
-                  ? 'Short question'
-                  : 'Custom prompt'}
+              Last run · {result.metrics.profile.workload === 'inventory-v1' ? 'Inventory lookup' : result.metrics.profile.workload ? 'Short question' : 'Custom prompt'}
             </strong>
           )}
           {result.answer ? (
@@ -217,10 +214,9 @@ export function DesktopRun({
                         : 'No answer. Check runtime support and try another file or different settings.'}
             </p>
           )}
-          {result.metrics.profile?.sample_match !== undefined && (
+          {result.metrics.profile?.workload && result.metrics.profile.sample_match !== undefined && (
             <p>
-              {result.metrics.profile.sample_match ? 'Answer contains' : 'Answer is missing'} the expected text “
-              {result.metrics.profile.workload === 'inventory-v1' ? '34 copper rings' : 'Jupiter'}”.
+              {result.metrics.profile.sample_match ? 'Answer contains' : 'Answer is missing'} the expected text “{samples[result.metrics.profile.workload].answer}”.
             </p>
           )}
           {source && <p>{source} · File verified</p>}

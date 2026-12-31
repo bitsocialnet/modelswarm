@@ -3,6 +3,7 @@ import { ReportExchange } from './report-exchange';
 import type { ReportReference } from '../../lib/discussion-links';
 import { useDesktopBusy } from '../../lib/desktop';
 import { settingsPage } from '../../lib/model-fit';
+import { samples } from '../../lib/samples';
 import { personFor, type Person } from '../../lib/people';
 import { KeyAvatar } from '../key-avatar/key-avatar';
 import { PersonName } from '../person/person';
@@ -147,8 +148,11 @@ export function RunReportTable({ rows: sourceRows, file, page, unread, addLabel,
             {rows.some((r) => r.report.profile?.workload) && (
               <select aria-label='Test prompt filter' value={sample} onChange={(event) => setSample(event.target.value)}>
                 <option value=''>Any prompt</option>
-                <option value='planet-v1'>Planet question</option>
-                <option value='inventory-v1'>Inventory lookup</option>
+                {Object.entries(samples).map(([id, { name }]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
               </select>
             )}
             <div className={styles.segments} role='group' aria-label='Show reports'>

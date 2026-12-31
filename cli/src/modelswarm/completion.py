@@ -10,7 +10,7 @@ import tempfile
 from time import monotonic
 
 
-EXPECTED_TEXT = {"planet-v1": "Jupiter", "inventory-v1": "34 copper rings"}
+EXPECTED_TEXT = {"planet-v2": "Jupiter", "planet-v1": "Jupiter", "inventory-v1": "34 copper rings"}
 
 
 # b13171's built-in ChatML fallback ignores --reasoning off on Qwen3.5.

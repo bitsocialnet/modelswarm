@@ -87,11 +87,10 @@ try {
   assert.ok(mac ? kind === 'unified' : ['gpu', 'cpu'].includes(kind), kind);
   await page.getByRole('button', { name: 'Run on this computer' }).click();
   const answer = await page.getByRole('link', { name: 'Review run report before sharing' }).locator('..').innerText();
-  // This small model answers wrongly on some processors. Then the app has to say so, and the report too.
+  // The first answer a new user sees. The question has to work for a small model on every processor.
   const [said, outcome] = answer.split(/Answer (contains|is missing) the expected text “Jupiter”/);
-  const right = /Jupiter/i.test(said);
-  if (mac) assert.ok(right, answer);
-  assert.equal(outcome, right ? 'contains' : 'is missing', answer);
+  assert.match(said, /Jupiter/i, answer);
+  assert.equal(outcome, 'contains', answer);
   assert.match(answer, /tokens\/s/);
   if (!windows) assert.match(answer, /GiB peak memory/);
   assert.equal(await page.getByRole('checkbox', { name: /Seed Qwen/ }).isChecked(), false);
@@ -114,8 +113,8 @@ try {
   assert.equal(report.file.sha256, weights.sha256);
   assert.ok(report.report.generation_tokens_per_second > 0);
   assert.equal(report.report.verdict, 'works');
-  assert.equal(report.report.profile.workload, 'planet-v1');
-  assert.equal(report.report.profile.sample_match, right);
+  assert.equal(report.report.profile.workload, 'planet-v2');
+  assert.equal(report.report.profile.sample_match, true);
   assert.ok(report.report.profile.prompt_tokens > 0);
   assert.equal(report.report.profile.temperature, 0);
   assert.ok(!JSON.stringify(report).includes('Jupiter'));
@@ -139,7 +138,7 @@ try {
   assert.ok(!(await page.evaluate(() => JSON.stringify([sessionStorage, localStorage, history.state, location.href]).includes('Which is the largest planet?'))));
   await viewResult.click();
   await page.getByText('Last run · Custom prompt').waitFor();
-  assert.match(await page.locator('#last-run').innerText(), right ? /Jupiter/i : /planet/i);
+  assert.match(await page.locator('#last-run').innerText(), /Jupiter/i);
   await page.getByRole('link', { name: 'Review run report before sharing' }).waitFor();
   await page.getByRole('button', { name: 'Hide', exact: true }).click();
   assert.equal(await viewResult.count(), 0);
@@ -184,7 +183,7 @@ try {
     await page.locator('#desktop-prompt').fill('What is the capital of France? Give the city only.');
     // Older speed-only observations have no replayable settings.
     const sampleFilter = page.getByRole('combobox', { name: 'Test prompt filter' });
-    await sampleFilter.selectOption('planet-v1');
+    await sampleFilter.selectOption('planet-v2');
     const firstDetails = page.getByRole('button', { name: /^Show details for/ }).first();
     await firstDetails.click();
     const preset = page.getByRole('link', { name: 'Use these settings' }).first();
