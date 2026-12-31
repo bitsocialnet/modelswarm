@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { defaults, estimate, memoryBudget, recommend, sampleFromLink, settingsPage, settingsFromLink } from '../../src/lib/model-fit.ts';
 import { hubFile } from '../../src/lib/hub.ts';
 import catalogue from '../../src/data/openface.json' with { type: 'json' };
+import prompts from '../../cli/src/modelswarm/test-prompts.json' with { type: 'json' };
+import { samples } from '../../src/lib/samples.ts';
 
 const repo = catalogue.entries.find((entry) => entry.name === 'Qwen/Qwen3-14B-GGUF')!;
 const files = repo.files.map((f) => hubFile(repo.name, repo.revision, f.path, f.sha256, f.bytes));
@@ -72,13 +74,15 @@ test('a small model defaults to a fitting quantization over a larger full precis
   }
 });
 
-test('settings links accept only bounded structured values and the two sample prompts', () => {
+test('settings links accept only bounded structured values and known sample prompts', () => {
   const config = { ...defaults, gpuLayers: 0, context: 8192 };
   const page = settingsPage('#/model?file=hash#run-reports', config, 'inventory-v1');
   const params = new URLSearchParams(page.split('?')[1]);
   assert.equal(params.get('file'), 'hash');
   assert.deepEqual(settingsFromLink(params), config);
   assert.equal(sampleFromLink(params), 'inventory-v1');
+  for (const id of Object.keys(prompts)) assert.equal(sampleFromLink(new URLSearchParams({ sample: id })), id);
+  assert.deepEqual(Object.keys(samples).sort(), Object.keys(prompts).sort());
   for (const [key, value] of [
     ['ctx', '2e3'],
     ['gpu', '$(id)'],

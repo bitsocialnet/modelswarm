@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from modelswarm.cli import main
+from modelswarm.completion import EXPECTED_TEXT
 from modelswarm.engine import create_file_torrent
 from modelswarm.reports import samples
 
@@ -127,6 +128,16 @@ class ReportTests(unittest.TestCase):
         command, = invoke.call_args.args
         self.assertEqual(command[command.index("-n") + 1], "27")
         self.assertFalse(self.output.exists())
+
+    def test_both_wordings_of_the_planet_question_keep_their_own_id(self):
+        self.assertEqual(set(samples()), set(EXPECTED_TEXT))
+        for name in ("planet-v2", "planet-v1"):
+            self.enterContext(patch("modelswarm.completion._peak", return_value=None))
+            self.execute("--sample", name)
+            self.assertEqual(self.prompt, samples()[name])
+            profile = json.loads(self.output.read_text())["profile"]
+            self.assertEqual((profile["workload"], profile["sample_match"]), (name, True))
+            self.output.unlink()
 
     def test_measured_sample_has_exact_identity_settings_and_no_response_text(self):
         self.assertEqual(self.execute("--sample", "planet-v1", "--gpu-layers", "0", "--cache-type", "q8_0"), "Jupiter\n")

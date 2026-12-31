@@ -3,10 +3,11 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import promptsForTests from '../../../cli/src/modelswarm/test-prompts.json';
 import { deliveryFor, sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
 import { useRef, useState } from 'react';
-import { isBusyPhase, useDesktopState, followRun, useDesktopActivity, type RunOrigin } from '../../lib/desktop';
+import { isBusyPhase, isMacApp, useDesktopState, followRun, useDesktopActivity, type RunOrigin } from '../../lib/desktop';
 import { demoModel } from '../../data/demo-model';
 import type { WeightDownload } from '../../lib/model-sources';
 import { reportFileFor } from '../../lib/run-report';
+import { samples } from '../../lib/samples';
 import { formatBytes } from '../../data/catalogue';
 import release from '../../data/demo-release.json';
 import styles from './desktop-run.module.css';
@@ -18,7 +19,7 @@ const prompts = {
   downloading: 'Downloading…',
   pausing: 'Saving progress…',
   paused: 'Resume & run',
-  ready: 'Run on this Mac',
+  ready: 'Run on this computer',
   running: 'Generating…',
 };
 
@@ -50,7 +51,7 @@ export function DesktopRun({
   const incoming = settingsFromLink(params);
   const reportPage = incoming ? settingsPage(page, incoming, sample) : page;
   const [draft, setDraft] = useState<{ sample?: string; prompt: string }>();
-  const prompt = draft && draft.sample === sample ? draft.prompt : promptsForTests[sample ?? 'planet-v1'];
+  const prompt = draft && draft.sample === sample ? draft.prompt : promptsForTests[sample ?? 'planet-v2'];
   const workload = (Object.keys(promptsForTests) as (keyof typeof promptsForTests)[]).find((key) => promptsForTests[key] === prompt);
   function setPrompt(value: string) {
     onSample((Object.keys(promptsForTests) as (keyof typeof promptsForTests)[]).find((key) => promptsForTests[key] === value));
@@ -114,7 +115,7 @@ export function DesktopRun({
             });
           }}
         >
-          <label htmlFor='desktop-prompt'>{selected ? 'Try a text prompt on this Mac' : 'Ask Qwen on this Mac'}</label>
+          <label htmlFor='desktop-prompt'>{selected ? 'Try a text prompt on this computer' : 'Ask Qwen on this computer'}</label>
           <textarea id='desktop-prompt' value={prompt} disabled={busy} onChange={(event) => setPrompt(event.target.value)} rows={2} maxLength={16384} required />
           <div className={styles.actions}>
             <label>
@@ -126,7 +127,8 @@ export function DesktopRun({
                 onChange={(event) => setPrompt(promptsForTests[event.target.value as keyof typeof promptsForTests] ?? '')}
               >
                 <option value=''>Your own</option>
-                <option value='planet-v1'>Short question</option>
+                <option value='planet-v2'>Short question</option>
+                {workload === 'planet-v1' && <option value='planet-v1'>Short question (older wording)</option>}
                 <option value='inventory-v1'>Inventory lookup · try 8K context</option>
               </select>
             </label>
@@ -139,14 +141,14 @@ export function DesktopRun({
             {pause}
             {phase === 'ready' && (
               <button type='button' className='button' onClick={() => send?.({ action: 'reveal', id })}>
-                Show in Finder
+                Show in folder
               </button>
             )}
             {cached && <span className={styles.verified}>✓ {size} verified</span>}
           </div>
         </form>
       )}
-      {!cached && phase !== 'checking' && phase !== 'unavailable' && (
+      {isMacApp() && !cached && phase !== 'checking' && phase !== 'unavailable' && (
         <label className={styles.check}>
           <input type='checkbox' checked={reuse} disabled={busy} onChange={(e) => setReuse(e.target.checked)} />
           <span>Check local ModelSwarm CLI, Hugging Face, OpenFace, Ollama, LM Studio and OpenAgents caches first. Matching files are reused without uploading.</span>
@@ -170,7 +172,7 @@ export function DesktopRun({
         ) : phase === 'running' ? (
           'Running locally with llama.cpp…'
         ) : (
-          'Your prompt stays on this Mac.'
+          'Your prompt stays on this computer.'
         )}
       </div>
       {(error || returned?.error) && (
@@ -192,12 +194,7 @@ export function DesktopRun({
         >
           {returned?.result && (
             <strong>
-              Last run ·{' '}
-              {result.metrics.profile.workload === 'inventory-v1'
-                ? 'Inventory lookup'
-                : result.metrics.profile.workload === 'planet-v1'
-                  ? 'Short question'
-                  : 'Custom prompt'}
+              Last run · {result.metrics.profile.workload === 'inventory-v1' ? 'Inventory lookup' : result.metrics.profile.workload ? 'Short question' : 'Custom prompt'}
             </strong>
           )}
           {result.answer ? (
@@ -217,10 +214,9 @@ export function DesktopRun({
                         : 'No answer. Check runtime support and try another file or different settings.'}
             </p>
           )}
-          {result.metrics.profile?.sample_match !== undefined && (
+          {result.metrics.profile?.workload && result.metrics.profile.sample_match !== undefined && (
             <p>
-              {result.metrics.profile.sample_match ? 'Answer contains' : 'Answer is missing'} the expected text “
-              {result.metrics.profile.workload === 'inventory-v1' ? '34 copper rings' : 'Jupiter'}”.
+              {result.metrics.profile.sample_match ? 'Answer contains' : 'Answer is missing'} the expected text “{samples[result.metrics.profile.workload].answer}”.
             </p>
           )}
           {source && <p>{source} · File verified</p>}
@@ -242,9 +238,9 @@ export function DesktopRun({
           </a>
         </div>
       )}
-      {selected && !target && phase === 'ready' && (
+      {isMacApp() && selected && !target && phase === 'ready' && (
         <p>
-          <a href='#/models#cache'>Share this file from your Mac</a> by scanning for verified downloads and selecting it.
+          <a href='#/models#cache'>Share this file from your computer</a> by scanning for verified downloads and selecting it.
         </p>
       )}
       {((!selected && cached) || seed !== 'off') && (

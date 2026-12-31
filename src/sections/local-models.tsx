@@ -44,7 +44,7 @@ export default function LocalModels() {
   return (
     <section aria-labelledby='local-title' className={styles.library}>
       <div className={styles.header}>
-        <h2 id='local-title'>On this Mac</h2>
+        <h2 id='local-title'>On this computer</h2>
         {files.size > 0 && <p>File sizes match. ModelSwarm verifies each file before running it.</p>}
         {pins.length > 0 && <a href='#/hub'>Saved links ({pins.length})</a>}
       </div>

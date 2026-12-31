@@ -7,7 +7,8 @@ import tempfile
 import threading
 from unittest.mock import patch
 
-NATIVE = Path(__file__).resolve().parents[1] / "build/ModelSwarm-darwin-arm64/ModelSwarm.app/Contents/Resources/native"
+# Run this with the interpreter inside the app: native/python/bin/python3.11 or native/python/python.exe.
+NATIVE = next(folder for folder in Path(sys.executable).resolve().parents if folder.name == "native")
 sys.path.insert(0, str(NATIVE))
 import worker
 from modelswarm.engine import MIB, describe_file, download_file, session_settings

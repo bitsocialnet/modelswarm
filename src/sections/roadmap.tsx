@@ -10,7 +10,7 @@ export function Roadmap() {
         <SectionHead
           source='roadmap.md'
           id='roadmap-title'
-          lede='The Mac app and CLI are local builds. The next tests cover first runs, real downloads and independent feedback.'
+          lede='The desktop app and CLI are local builds. The next tests cover first runs, real downloads and independent feedback.'
         >
           What gets built, in order
         </SectionHead>

@@ -252,7 +252,7 @@ export function CacheSharingPanel() {
             <p>{sharing.phase === 'scanning' ? 'Scanning stays offline.' : 'Stop here or quit the app to end this session. Sharing won’t restart automatically.'}</p>
           ) : (
             <p>
-              Check ModelSwarm downloads and the default ModelSwarm CLI, Hugging Face, OpenFace, LM Studio, Ollama and OpenAgents folders on this Mac. The scan stays
+              Check ModelSwarm downloads and the default ModelSwarm CLI, Hugging Face, OpenFace, LM Studio, Ollama and OpenAgents folders on this computer. The scan stays
               offline.
             </p>
           )}

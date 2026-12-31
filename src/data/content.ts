@@ -2,7 +2,7 @@ export const REPO = 'https://github.com/bitsocialnet/modelswarm';
 export const NEW_ISSUE = `${REPO}/issues/new`;
 export const doc = (path: string) => `${REPO}/blob/master/${path}`;
 // The released CLI. PyPI's `modelswarm` is somebody else's project, so this installs our tag from GitHub.
-// Change the tag here and in both READMEs once a new release is out.
+// Change the tag here and in both READMEs once a new release is out, and cliSample in ../lib/samples.ts.
 export const cliInstall = `uv tool install --python 3.11 "${REPO}/archive/refs/tags/v0.3.0.zip#subdirectory=cli"`;
 export const BSIP = (number: number) => `https://bsips.bitsocial.net/bsip-${number}`;
 
@@ -27,7 +27,7 @@ export const FAQ: Question[] = [
   },
   {
     q: 'Do I need a torrent client?',
-    a: 'You can download directly in your browser. The Mac app and CLI have built-in peer support for selected files. To open a magnet or .torrent yourself, use a compatible client. The signed Qwen torrent needs BitTorrent v2 support.',
+    a: 'You can download directly in your browser. The desktop app and CLI have built-in peer support for selected files. To open a magnet or .torrent yourself, use a compatible client. The signed Qwen torrent needs BitTorrent v2 support.',
   },
   {
     q: 'Why are some torrents so large?',

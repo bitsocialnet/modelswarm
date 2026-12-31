@@ -10,8 +10,10 @@ We verified each file against its SHA-256 and BitTorrent v2 pieces root. Each me
 
 | [Public prompt](../cli/src/modelswarm/test-prompts.json) | Configured context | Actual prompt tokens | Expected text | Mac | Linux guest |
 | --- | ---: | ---: | --- | ---: | ---: |
-| Planet question | 2,048 | 23–27 | Jupiter | 30/30 | 18/18 |
-| Inventory lookup | 8,192 | 2,039–2,204 | 34 copper rings | 12/30 | 3/18 |
+| Planet question (`planet-v1`) | 2,048 | 23–27 | Jupiter | 30/30 | 18/18 |
+| Inventory lookup (`inventory-v1`) | 8,192 | 2,039–2,204 | 34 copper rings | 12/30 | 3/18 |
+
+The app now asks `planet-v2` first: "What is the largest planet in our solar system? Answer in one sentence." With the older wording, Qwen2.5 0.5B is nearly tied between a right and a wrong start, so its answer depended on the processor and cache type. On two Linux and two Windows machines, with each processor library llama.cpp b13171 includes that runs there, it was right in 10 of 61 runs, against 61 of 61 with the new wording. On one Mac it was right with three of six settings, against five of six. SmolLM2 360M was right every time with both. Compare results only within one ID.
 
 Each cell counts final answers containing the expected words, case-insensitively. A model can mention them and still be wrong. A different phrasing can miss the check. Qwen3-VL 2B, for example, returned 32 copper rings on a repeat of the lookup. The process completed successfully. Keep runtime failures, text matches and judgments about answer quality separate.
 
@@ -120,7 +122,7 @@ done
 - In the earlier single-stream build a local HTTP fixture broke the 270,590,560-byte SmolLM2 Q4_K_M transfer after 201,326,592 bytes. In four attempts the client requested only the remaining 69,263,968 bytes and verified the SHA-256. Median listing and download time was 0.510 s with interruption, including a 250 ms retry delay, and 0.192 s in four uninterrupted attempts. Those are loopback timings.
 - With the Hub returning a simulated 404, one private peer in each of the actual OpenFace and Pirate Face archives supplied the same Q4_K_M file in separate trials on Mac and Linux. The CLI verified it and the local runtime answered Jupiter. These initial trials used cached torrent metadata.
 - With the [new recovery path](../cli/src/modelswarm/peer_delivery.py) in `41aa8a7`, we also simulated 404s for the torrent sites and started with an empty client cache. The CLI retrieved the metadata from the peer, checked both archive identities, then downloaded and verified the file. All four trials (two archives × two environments) returned Jupiter. The seed sent zero model bytes during the metadata step. Both sets of trials used a direct loopback peer, no DHT and no public seeding. They test recovery with an available peer. Public peer discovery and current availability remain unmeasured.
-- The [Mac integration check](../desktop/README.md) recovered SmolLM2 Q5_K_M from a loopback peer with only the packaged metadata. After restarting, **On this Mac** opened the 289,944,160-byte download, verified it again and answered with no saved link. A separate live 105,454,432-byte Hub download outside the bundled set worked after a restart via a saved link.
+- The [Mac integration check](../desktop/README.md) recovered SmolLM2 Q5_K_M from a loopback peer with only the packaged metadata. After restarting, **On this computer** opened the 289,944,160-byte download, verified it again and answered with no saved link. A separate live 105,454,432-byte Hub download outside the bundled set worked after a restart via a saved link.
 - On 21 December the first 16 KiB were retrieved over HTTPS for each of the 214 pinned files. The [check](../catalogue/README.md#check-pinned-download-availability) pairs identity and size with 235 archive matches. It does not establish that 214 complete transfers will succeed.
 
 The automated coverage includes [HTTP interruption](../cli/tests/test_upstream.py), [corrupt pieces, origin loss and cache reuse](../cli/tests/test_hub_swarm.py) and the [Mac worker](../desktop/tests/delivery_test.py). Keep these results separate from independent first-run success and return use in the [adoption scorecard](pmf-plan.md#scorecard).

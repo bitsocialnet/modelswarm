@@ -1,4 +1,5 @@
-const { test } = require('node:test');
+// The fake worker is a script with a shebang, which Windows cannot start. stop_test.py covers the real worker there.
+const test = process.platform === 'win32' ? require('node:test').test.skip : require('node:test').test;
 const assert = require('node:assert/strict');
 const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -13,15 +14,17 @@ async function withSeed(check) {
   writeFileSync(
     join(bin, 'python3.11'),
     `#!${process.execPath}
-const op=process.argv[4];
+const op=process.argv[5];
 const log=msg=>require('node:fs').appendFileSync('operations',msg+'\\n');
 log(op);
-const {existsSync, readFileSync}=require('node:fs');
-if(op==='status'||op==='pull'||op==='swarm') require('node:fs').writeFileSync(op+'.json',readFileSync(0));
+const {existsSync, readSync, writeFileSync}=require('node:fs');
+// The app sends one line and keeps the input open.
+const line=()=>{ let text=''; const byte=Buffer.alloc(1); while(readSync(0,byte)&&byte[0]!==10) text+=byte.toString('latin1'); return Buffer.from(text,'latin1').toString(); };
+if(op==='status'||op==='pull'||op==='swarm') writeFileSync(op+'.json',line());
 const match={id:'a'.repeat(64),name:'test.gguf',bytes:2**31,source:'Ollama',license:'mit',seeders:0,observedAt:'2026-12-12'};
 if(op==='status') console.log(JSON.stringify({event:'status',phase:existsSync('idle')?'idle':'ready'}));
 if(op==='run') {
-  readFileSync(0);
+  line();
   console.log(JSON.stringify({event:'running'}));
   process.exitCode=1;
 }
@@ -31,7 +34,7 @@ if(op==='scan-cache') {
   console.log(JSON.stringify({event:'matches',matches:existsSync('empty-cache')?[]:[match]}));
 }
 if(op==='share-cache') {
-  const req=JSON.parse(readFileSync(0,'utf8'));
+  const req=JSON.parse(line());
   if(req.uploadMiB!==2||req.storageGiB!==4) process.exit(1);
   if(req.auto ? req.ids.length||typeof req.preserve!=='boolean' : req.ids[0]!==match.id||req.preserve) process.exit(1);
   process.once('SIGTERM',()=>{log('sharing-stopped');process.exit(0)});

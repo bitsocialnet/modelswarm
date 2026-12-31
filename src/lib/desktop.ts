@@ -15,6 +15,9 @@ export function isDesktop() {
   return typeof window !== 'undefined' && window.modelSwarmDesktop !== undefined;
 }
 
+// Only macOS shares memory with its graphics chip and makes copy-on-write clones of another app's model files.
+export const isMacApp = () => isDesktop() && window.modelSwarmDesktop!.platform === 'darwin';
+
 let state: DesktopState = { attempt: 0, id: '', phase: 'checking', completed: 0, total: 0, seed: 'off', uploaded: 0 };
 const snapshot = () => state;
 let activity: Activity | undefined;

@@ -1,36 +1,11 @@
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
 import { readFileSync, readdirSync, readlinkSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, relative } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import { componentSources, inputsFor } from './inputs.mjs';
 
-const require = createRequire(import.meta.url);
-export const electronVersion = require('electron/package.json').version as string;
-export const electronArchive = `electron-v${electronVersion}-darwin-arm64.zip`;
-export const electronHash = require('electron/checksums.json')[electronArchive] as string;
-export const llamaName = 'llama-b13171-bin-macos-arm64.tar.gz';
-export const llamaHash = '2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b';
-export const pythonArchive = 'cpython-3.11.15+20260510-aarch64-apple-darwin-install_only.tar.gz';
-export const pythonNotices = 'cpython-3.11.15+20260510-aarch64-apple-darwin-pgo+lto-full.tar.zst';
-export const torrentWheel = 'libtorrent-2.1.1-cp311-cp311-macosx_15_0_arm64.whl';
-export const runtimeArchives = {
-  [pythonArchive]: '03bcedae9b19a48888d7dc8ba064f73f6efaaf2b13f6a8e1a1bcc062df13e855',
-  [pythonNotices]: '0fdbc1a816bb04d0c8244c51ef623372f92870c6e8f7e6c603575976cbb0d1ea',
-  [torrentWheel]: '068a693e4aa744b41c0fcb7bac80befff8182981462f5e9b33c73dfe1c13704b',
-};
-
-// Archives correspond to the npm gitHead for each installed version. Keep
-// these optional for development and require the reviewed set for signing.
-export const componentSources: Record<string, string> = {
-  'pkc-js-0.0.194-source.tar.gz': '7ac32bc2b7dc1af8d8ca322b68ce0c2387b77eab04d1596e92c5e03c2be7517e',
-  'pkc-logger-0.3.1-source.tar.gz': '6c4c70ffb8acc6c66e6f4eca386c64fcdbbc592a6741e437ca6c60ee047d8e82',
-  'rpc-websockets-9.3.8-source.tar.gz': '772b6876a699e65c106243857a4469b776dc6ba10f723d00447c26e4692964d9',
-};
-export const pinnedInputs = { [electronArchive]: electronHash, [llamaName]: llamaHash, ...runtimeArchives, ...componentSources };
-
-export function digest(path: string) {
-  return createHash('sha256').update(readFileSync(path)).digest('hex');
-}
+const { target: _, ...inputs } = inputsFor('darwin-arm64');
+export const pinnedInputs = Object.fromEntries([...Object.values(inputs), ...componentSources].map(({ name, sha256 }) => [name, sha256]));
 
 export function installerOptions(args: string[], env: NodeJS.ProcessEnv) {
   const { values } = parseArgs({ args, options: { sign: { type: 'boolean' }, 'sign-local': { type: 'boolean' }, notarize: { type: 'boolean' } } });
@@ -46,23 +21,24 @@ export function installerOptions(args: string[], env: NodeJS.ProcessEnv) {
 
 // Walk children before their enclosing bundles. Recursive readdir follows
 // framework aliases on some Node versions, so check links without descending.
-export function inspectBundle(bundle: string) {
+export function inspectBundle(bundle: string, provenance = 'Contents/Resources/Notices/provenance.json') {
   const targets: string[] = [];
   const inventory: string[] = [];
   const root = realpathSync(bundle);
   function visit(dir: string) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
-      const name = relative(root, path);
+      // One spelling for every system, so the same files give the same inventory.
+      const name = relative(root, path).split(sep).join('/');
       if (entry.isSymbolicLink()) {
         const link = readlinkSync(path);
-        if (isAbsolute(link) || !realpathSync(path).startsWith(root + '/')) throw new Error('Link outside app bundle: ' + name);
+        if (isAbsolute(link) || !realpathSync(path).startsWith(root + sep)) throw new Error('Link outside app bundle: ' + name);
         inventory.push(JSON.stringify([name, 'link', link]));
       } else if (entry.isDirectory()) {
         visit(path);
         if (/\.(app|framework)$/.test(name)) targets.push(path);
       } else if (entry.isFile()) {
-        if (name === 'Contents/Resources/Notices/provenance.json') continue;
+        if (name === provenance) continue;
         const bytes = readFileSync(path);
         inventory.push(JSON.stringify([name, 'file', createHash('sha256').update(bytes).digest('hex')]));
         // A 64-bit Mach-O or a universal binary. The bundle signature covers

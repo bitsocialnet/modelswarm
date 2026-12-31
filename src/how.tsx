@@ -46,7 +46,8 @@ export default function How() {
                 <article>
                   <h2>Choose a source</h2>
                   <p>
-                    Download one file directly or open a torrent. On supported files, the Mac app and CLI can use peers alongside HTTPS. Peers can see your IP address.
+                    Download one file directly or open a torrent. On supported files, the desktop app and CLI can use peers alongside HTTPS. Peers can see your IP
+                    address.
                   </p>
                 </article>
               </div>

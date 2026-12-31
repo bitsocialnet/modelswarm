@@ -10,7 +10,7 @@ import tempfile
 from time import monotonic
 
 
-EXPECTED_TEXT = {"planet-v1": "Jupiter", "inventory-v1": "34 copper rings"}
+EXPECTED_TEXT = {"planet-v2": "Jupiter", "planet-v1": "Jupiter", "inventory-v1": "34 copper rings"}
 
 
 # b13171's built-in ChatML fallback ignores --reasoning off on Qwen3.5.
@@ -118,7 +118,14 @@ def _peak():
     return resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / (2**30 if sys.platform == "darwin" else 2**20)
 
 
-def measured_turn(executable, path, prompt, settings, samples):
+def _gpu_names(log):
+    """The graphics cards that ran the model, by the name their driver reports."""
+    names = re.findall(r"llama_prepare_model_devices: using device \w+ \((.+?)\) \((?:[^()]*)\) - ", log)
+    unique = dict.fromkeys(" ".join(re.sub(r"\((?:R|TM)\)", " ", name).split()) for name in names)
+    return ", ".join(name for name in unique if name.isprintable())[:120]
+
+
+def measured_turn(executable, path, prompt, settings, samples, *, name_gpu=False, folder=None):
     """One private, deterministic llama-completion turn for desktop or CLI."""
     cache = settings["cacheType"]
     options = ["--cache-type-k", cache, "--cache-type-v", cache, *completion_options(path)]
@@ -128,7 +135,7 @@ def measured_turn(executable, path, prompt, settings, samples):
         options += ["--gpu-layers", str(settings["gpuLayers"])]
     env = {key: value for key, value in os.environ.items() if not key.startswith("LLAMA_ARG_")}
     # Close the prompt file before the runtime opens it, also on Windows.
-    with tempfile.TemporaryDirectory(prefix="modelswarm-prompt-") as private:
+    with tempfile.TemporaryDirectory(prefix="modelswarm-prompt-", dir=folder) as private:
         source = Path(private) / "prompt.txt"
         source.write_text(prompt, encoding="utf-8", newline="")
         args = [
@@ -162,9 +169,13 @@ def measured_turn(executable, path, prompt, settings, samples):
                 else:
                     verdict = "no-output"
                     if result.returncode:
-                        verdict = "crashes" if result.returncode < 0 else "runtime-error"
+                        # A signal is negative. Windows ends a crashed process with an NTSTATUS error code.
+                        crashed = result.returncode < 0 or result.returncode >= 0xC0000000
+                        verdict = "crashes" if crashed else "runtime-error"
         peak = _peak()
     metrics = _timings(log, settings, prompt, samples, answer)
     if peak is not None and peak > before:
         metrics["peak_memory_gib"] = round(peak, 3)
+    if name_gpu and "offloaded_layers" in metrics["profile"]:
+        metrics["gpu"] = _gpu_names(log)
     return answer, verdict, metrics

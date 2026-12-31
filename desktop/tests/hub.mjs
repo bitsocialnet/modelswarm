@@ -7,11 +7,11 @@ import { createReadStream, mkdtempSync, realpathSync, rmSync, statSync } from 'n
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
+import { executable, mac, native, python } from './app.mjs';
 
-const app = resolve(process.env.MODELSWARM_APP ?? 'build/ModelSwarm-darwin-arm64/ModelSwarm.app');
 const loopback = process.argv[2] === '--loopback';
 assert.ok(process.argv.length === 2 || (loopback && process.argv.length === 4), 'Use --loopback <path to SmolLM2 Q5_K_M>');
-const profile = realpathSync(mkdtempSync(join(tmpdir(), 'modelswarm-public-hub-')));
+const profile = realpathSync.native(mkdtempSync(join(tmpdir(), 'modelswarm-public-hub-')));
 const repo = loopback ? 'unsloth/SmolLM2-360M-Instruct-GGUF' : 'bartowski/SmolLM2-135M-Instruct-GGUF';
 const revision = loopback ? '391ed11137586e383b1be0fab9acf01d282c2e11' : '09816acd5d99df7be770d85ea30822623dab342c';
 const file = loopback ? 'SmolLM2-360M-Instruct-Q5_K_M.gguf' : 'SmolLM2-135M-Instruct-Q4_K_M.gguf';
@@ -22,8 +22,7 @@ const target = join(profile, 'models', sha256, 'payload', 'weights.gguf');
 const bytes = loopback ? 289944160 : 105454432;
 
 function recover() {
-  const native = join(app, 'Contents/Resources/native');
-  const log = execFileSync(join(native, 'python/bin/python3.11'), ['-IBS', 'tests/hub_loopback.py', native, profile, resolve(process.argv[3])], {
+  const log = execFileSync(python, ['-IBS', 'tests/hub_loopback.py', native, profile, resolve(process.argv[3])], {
     env: { ...process.env, HOME: profile },
     input: JSON.stringify({ target: { repo, revision, path: file, bytes }, sha256 }),
     encoding: 'utf8',
@@ -43,7 +42,7 @@ function recover() {
 async function exercise(cold) {
   const client = await electron.launch({
     env: { ...process.env, HOME: profile },
-    executablePath: join(app, 'Contents/MacOS/ModelSwarm'),
+    executablePath: executable,
     args: [
       `--user-data-dir=${profile}`,
       ...(cold && !loopback ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND', '--proxy-server=http://127.0.0.1:1', '--proxy-bypass-list=<-loopback>']),
@@ -66,11 +65,18 @@ async function exercise(cold) {
     );
     const page = await client.firstWindow({ timeout: 15_000 });
     page.setDefaultTimeout(25_000);
+    // A small screen gives a narrower window, where the search box is only on the Models page.
+    await page.setViewportSize({ width: 1190, height: 800 });
     const requests = () => client.evaluate(() => globalThis.remote);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
       if (m.type() === 'error' && m.text().includes('Content Security Policy')) errors.push(m.text().slice(0, 150));
+    });
+    // Live posts contact Bitsocial routers from every page. Turn them off to see what a file asks for by itself.
+    await page.evaluate(() => localStorage.setItem('modelswarm.social.v1', JSON.stringify({ live: false })));
+    await client.evaluate(() => {
+      globalThis.remote = [];
     });
     await page.reload({ waitUntil: 'networkidle' });
     if (cold) {
@@ -94,17 +100,20 @@ async function exercise(cold) {
       await page.getByRole('button', { name: 'Save file link for offline use' }).click();
       await page.getByRole('button', { name: 'Remove saved link' }).waitFor();
       assert.deepEqual(await requests(), ['listing']);
-      assert.equal(await page.getByRole('checkbox', { name: /Check local ModelSwarm/ }).isChecked(), false);
+      // Only the Mac app can reuse another app's files.
+      const reuse = page.getByRole('checkbox', { name: /Check local ModelSwarm/ });
+      if (mac) assert.equal(await reuse.isChecked(), false);
+      else assert.equal(await reuse.count(), 0);
       console.log('Confirmed one listing request for', file);
     } else {
-      const library = page.getByRole('region', { name: 'On this Mac' });
+      const library = page.getByRole('region', { name: 'On this computer' });
       await library.getByText(file, { exact: true }).click();
       assert.equal(await page.getByRole('button', { name: 'Load files from Hugging Face' }).count(), 0);
       assert.ok(page.url().includes(sha256));
     }
     await page.locator('#setup').getByText(file, { exact: true }).first().waitFor();
     const start = Date.now();
-    await page.getByRole('button', { name: cold ? /^Download & run/ : 'Run on this Mac' }).click();
+    await page.getByRole('button', { name: cold ? /^Download & run/ : 'Run on this computer' }).click();
     const review = page.getByRole('link', { name: 'Review run report', exact: true });
     await review.or(page.locator('#setup [role=alert]')).first().waitFor({ timeout: 180_000 });
     if (!(await review.isVisible())) throw new Error(await page.locator('#setup [role=alert]').first().innerText());
@@ -124,7 +133,7 @@ async function exercise(cold) {
     assert.equal(reported.path, file);
     assert.match(reported.pieces_root, /^[a-f0-9]{64}$/);
     assert.equal(report.verdict, 'works');
-    assert.equal(report.profile.workload, 'planet-v1');
+    assert.equal(report.profile.workload, 'planet-v2');
     assert.ok(report.generation_tokens_per_second > 0);
     await page.locator('#run-report-hardware').waitFor();
     assert.deepEqual(await requests(), cold ? ['listing'] : []);

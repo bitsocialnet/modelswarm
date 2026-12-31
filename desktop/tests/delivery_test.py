@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -20,6 +21,9 @@ import worker
 from modelswarm.cache import release_lock, ReleaseBusyError
 from modelswarm.engine import describe_file, session_settings, InterruptedDownload
 from modelswarm.upstream import OriginUnavailable, PublicHub, UpstreamError, UpstreamModel
+
+
+clones = unittest.skipUnless(sys.platform == "darwin", "Reusing other apps' files needs clonefile")
 
 
 class Delivery(unittest.TestCase):
@@ -263,6 +267,7 @@ class Delivery(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             self.fetch(self.server())
 
+    @clones
     def test_cache_uses_copy_on_write_and_checks_identity(self):
         home = self.root / "home"
         src = home / ".ollama/models/blobs/fixture"
@@ -275,6 +280,7 @@ class Delivery(unittest.TestCase):
         src.write_bytes(b"changed")
         self.assertEqual(self.target.read_bytes(), self.data)
 
+    @clones
     def test_cli_and_openface_reuse_never_start_a_sharing_session(self):
         home = self.root / "home"
         digest = self.entry["sha256"]
@@ -388,6 +394,31 @@ class Delivery(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(), self.data)
         self.assertFalse(part.exists())
 
+    def test_a_paused_torrent_needs_room_for_the_pieces_it_lacks(self):
+        partial, size = self.out / "paused.gguf", 64 * delivery.MIB
+        partial.touch()
+        if os.name == "nt":
+            subprocess.run(["fsutil", "sparse", "setflag", str(partial)], check=True, capture_output=True)
+        with partial.open("r+b") as stream:
+            stream.write(os.urandom(8 * delivery.MIB))
+            # Nothing is stored for the gap before the last byte.
+            stream.seek(size - 1)
+            stream.write(b"\0")
+            stream.flush()
+            os.fsync(stream.fileno())
+        self.assertEqual(partial.stat().st_size, size)
+        self.assertGreaterEqual(delivery.allocated(partial), 8 * delivery.MIB)
+        self.assertLess(delivery.allocated(partial), size // 2)
+        for missing, enough in ((50, False), (60, True)):
+            free = type("Usage", (), {"free": (256 + missing) * delivery.MIB})
+            with self.subTest(missing=missing), patch.object(delivery.shutil, "disk_usage", return_value=free):
+                if enough:
+                    delivery.room_for(self.out, size, partial)
+                else:
+                    with self.assertRaises(SystemExit) as stopped:
+                        delivery.room_for(self.out, size, partial)
+                    self.assertEqual(stopped.exception.code, 28)
+
     def test_cancelled_parallel_download_reports_only_received_bytes_then_resumes(self):
         target = {"repo": "a/b", "revision": "a" * 40, "path": "sub/model.gguf", "bytes": len(self.data)}
         entry = delivery.target_entry(target, self.entry["sha256"])
@@ -405,7 +436,9 @@ class Delivery(unittest.TestCase):
         hub.cancel.clear()
         self.assertTrue(0 < counts[0] < len(self.data))
         self.spans.clear()
-        with patch.object(delivery, "check_file", side_effect=AssertionError("Unexpected full-file scan")):
+        # Windows can change a file's write time after it is closed, so a paused file is read again there.
+        scan = {"wraps": delivery.check_file} if os.name == "nt" else {"side_effect": AssertionError("Unexpected full-file scan")}
+        with patch.object(delivery, "check_file", **scan):
             self.assertEqual(delivery.staged_hub(target, entry, self.out, self.target, client=hub, recover=True), counts[0])
         self.assertFalse(self.target.exists())
         self.assertFalse(self.spans)
@@ -536,6 +569,7 @@ class Delivery(unittest.TestCase):
                 self.assertFalse(source.exists())
                 payload.unlink()
 
+    @clones
     def test_catalogue_cache_hit_releases_only_matching_inactive_hub_prefix(self):
         digest = self.entry["sha256"]
         hub = PublicHub(self.out / digest)

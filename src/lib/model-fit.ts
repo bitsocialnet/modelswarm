@@ -1,6 +1,7 @@
 import probes from '../../cli/src/modelswarm/delivery.json' with { type: 'json' };
-import type { RunSettings } from '../../desktop/api.d.ts';
+import type { RunSettings, Sample } from '../../desktop/api.d.ts';
 import { type HubFile, mtpName } from './hub.ts';
+import { isSample } from './samples.ts';
 
 export const contexts = [512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072];
 export const defaults: RunSettings = { context: 2048, gpuLayers: 'auto', cacheType: 'f16' };
@@ -83,10 +84,10 @@ export function settingsFromLink(params: URLSearchParams): RunSettings | undefin
 // Share only a fixed set of structured options. Prompts, reports and hardware stay local.
 export function sampleFromLink(params: URLSearchParams) {
   const sample = params.get('sample');
-  return params.getAll('sample').length === 1 && (sample === 'inventory-v1' || sample === 'planet-v1') ? sample : undefined;
+  return params.getAll('sample').length === 1 && isSample(sample) ? sample : undefined;
 }
 
-export function settingsPage(page: string, settings: RunSettings, sample?: 'inventory-v1' | 'planet-v1') {
+export function settingsPage(page: string, settings: RunSettings, sample?: Sample) {
   const [route, query] = page.slice(1).split('#')[0].split('?');
   const params = new URLSearchParams(query);
   if (sample) params.set('sample', sample);

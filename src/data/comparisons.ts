@@ -46,7 +46,7 @@ export const modelSwarm: Project = {
     ),
     downloads: strength(
       'Direct links and BitTorrent',
-      'Download a single GGUF. The Mac app and CLI can resume an interrupted transfer or use matching OpenFace and Pirate Face torrents alongside HTTPS. You choose whether to contact peers.',
+      'Download a single GGUF. The desktop app and CLI can resume an interrupted transfer or use matching OpenFace and Pirate Face torrents alongside HTTPS. You choose whether to contact peers.',
       doc('docs/reference/model-sources.md'),
     ),
     seeding: strength(
@@ -65,8 +65,8 @@ export const modelSwarm: Project = {
       doc('how-it-could-work.md#verification'),
     ),
     running: neutral(
-      'Browser, Mac and installed runtimes',
-      'Try Qwen in the browser or build the Apple Silicon app locally. The CLI can pick a GGUF by memory and context, verify the download and start llama.cpp, LM Studio or Ollama. There is no public installer yet.',
+      'Browser, desktop app and installed runtimes',
+      'Try Qwen in the browser or build the app locally for Mac, Windows or Linux. Only the Mac app has been tested on real hardware. The CLI can pick a GGUF by memory and context, verify the download and start llama.cpp, LM Studio or Ollama. There is no public installer yet.',
       doc('desktop/README.md'),
     ),
     reports: strength(

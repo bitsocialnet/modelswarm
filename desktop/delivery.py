@@ -31,9 +31,28 @@ def target_entry(target, digest):
     return {"sha256": digest, "format": "gguf", "path": "weights.gguf", "size": target["bytes"]}
 
 
+def allocated(path):
+    """The disk space a file takes. A paused torrent has its full length and holds only the pieces that arrived."""
+    info = path.stat()
+    if hasattr(info, "st_blocks"):
+        return info.st_blocks * 512
+    # Windows leaves the space out of stat() and has a call for it.
+    import ctypes
+    from ctypes import wintypes
+    size_on_disk = ctypes.WinDLL("kernel32", use_last_error=True).GetCompressedFileSizeW
+    size_on_disk.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD)]
+    size_on_disk.restype = wintypes.DWORD
+    high = wintypes.DWORD()
+    ctypes.set_last_error(0)
+    low = size_on_disk(str(path), ctypes.byref(high))
+    if low == 0xFFFFFFFF and ctypes.get_last_error():
+        raise ctypes.WinError(ctypes.get_last_error())
+    return (high.value << 32) + low
+
+
 def room_for(folder, size, partial):
-    allocated = partial.stat().st_blocks * 512 if partial.exists() else 0
-    if shutil.disk_usage(folder).free < max(0, size - allocated) + 256 * MIB:
+    held = allocated(partial) if partial.exists() else 0
+    if shutil.disk_usage(folder).free < max(0, size - held) + 256 * MIB:
         raise SystemExit(28)
 
 
@@ -65,6 +84,7 @@ def _hub_prefix(hub, file, entry, path, *, recover, restart=False):
         return 0
     # PublicHub can be interrupted after its last write, before publishing a blob.
     # Use the downloader's lock so recovery never consumes a live writer's prefix.
+    # Windows cannot move an open file. Close it first and keep the lock.
     with release_lock(ensure_directory(partial.parent), hub.blob_path(file).name):
         with _open_regular(partial, single_link=True, writable=restart) as stream:
             size = os.fstat(stream.fileno()).st_size
@@ -80,14 +100,15 @@ def _hub_prefix(hub, file, entry, path, *, recover, restart=False):
                     check_file(entry, partial, check_root=bool(entry.get("pieces_root")))
                 except ValueError:
                     return ranges.received() if ranges.restore() else 0
-                os.replace(partial, path)
-                ranges.marker.unlink(missing_ok=True)
-                return size
-            # Only reset an oversized prefix after checking the public metadata.
-            # A file of the expected length can contain useful sparse pieces.
-            if restart and size > file.size:
-                stream.truncate(0)
-            return 0
+            else:
+                # Only reset an oversized prefix after checking the public metadata.
+                # A file of the expected length can contain useful sparse pieces.
+                if restart:
+                    stream.truncate(0)
+                return 0
+        os.replace(partial, path)
+        ranges.marker.unlink(missing_ok=True)
+        return size
 
 
 def staged_hub(target, entry, folder, path, *, client=None, recover=False):
@@ -97,19 +118,20 @@ def staged_hub(target, entry, folder, path, *, client=None, recover=False):
     blob = hub.blob_path(file)
     if recover and os.path.lexists(blob):
         partial = hub.partial_path(file)
-        with release_lock(ensure_directory(partial.parent), blob.name), _open_regular(blob) as stream:
-            # PublicHub links the verified prefix to the blob before unlinking
-            # the prefix. A crash can leave exactly these two names for it.
-            info = os.fstat(stream.fileno())
-            if info.st_nlink != 1 and not (
-                    info.st_nlink == 2 and os.path.lexists(partial) and os.path.samestat(info, partial.lstat())):
-                raise ValueError("Expected a private download")
-            check_file(entry, blob, check_root=bool(entry.get("pieces_root")))
-            if not os.path.samestat(info, blob.lstat()) or os.fstat(stream.fileno()).st_nlink != info.st_nlink:
-                raise ValueError("Downloaded blob changed during verification")
-            if info.st_nlink == 2:
-                if not os.path.samestat(info, partial.lstat()):
+        with release_lock(ensure_directory(partial.parent), blob.name):
+            with _open_regular(blob) as stream:
+                # PublicHub links the verified prefix to the blob before unlinking
+                # the prefix. A crash can leave exactly these two names for it.
+                info = os.fstat(stream.fileno())
+                if info.st_nlink != 1 and not (
+                        info.st_nlink == 2 and os.path.lexists(partial) and os.path.samestat(info, partial.lstat())):
+                    raise ValueError("Expected a private download")
+                check_file(entry, blob, check_root=bool(entry.get("pieces_root")))
+                if not os.path.samestat(info, blob.lstat()) or os.fstat(stream.fileno()).st_nlink != info.st_nlink:
+                    raise ValueError("Downloaded blob changed during verification")
+                if info.st_nlink == 2 and not os.path.samestat(info, partial.lstat()):
                     raise ValueError("Download prefix changed during verification")
+            if info.st_nlink == 2:
                 partial.unlink()
             os.replace(blob, path)
         hub.discard_partial(file)

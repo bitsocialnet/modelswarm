@@ -3,14 +3,18 @@
   "private": true,
   "license": "GPL-3.0-or-later",
   "scripts": {
+    "inputs": "tsc -p tsconfig.json && node build/app/fetch-inputs.mjs",
     "build": "tsc -p tsconfig.json && node build/app/package.mjs",
     "test": "tsc -p tsconfig.json && node --test tests/*.test.cjs",
+    "setup": "node build/app/setup.mjs",
     "smoke": "node tests/smoke.mjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.0",
     "@types/node": "22.20.5",
+    "app-builder-lib": "26.18.0",
     "electron": "44.10.1",
+    "electron-builder": "26.18.0",
     "playwright-core": "1.65.0",
     "typescript": "7.0.2"
   },

@@ -48,7 +48,7 @@ with TemporaryDirectory(dir=profile) as seed:
     while not handle.status().is_finished and time.monotonic() < end:
         time.sleep(0.05)
     assert handle.status().is_finished
-    prompt = json.loads((native / "test-prompts.json").read_text())["planet-v1"]
+    prompt = json.loads((native / "test-prompts.json").read_text())["planet-v2"]
     packet = {"prompt": prompt, "target": target, "expectedRoot": pin["piecesRoot"]}
     args = ["worker", "swarm", str(profile / "models"), digest, "--request"]
     missing = OriginUnavailable(404, "origin missing", "RepoNotFound")

@@ -6,7 +6,7 @@ const { join } = require('node:path');
 const { Runner } = require('../build/app/runner.js');
 
 test('list only catalogue or saved files in this app without trusting links, reading weights or starting workers', async () => {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'modelswarm-library-')));
+  const base = realpathSync.native(mkdtempSync(join(tmpdir(), 'modelswarm-library-')));
   try {
     const cache = join(base, 'models');
     const item = (digit) => ({ sha256: digit.repeat(64), path: digit + '.gguf', bytes: 4 });

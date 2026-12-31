@@ -7,6 +7,7 @@ import { formatBytes } from './data/catalogue';
 import { bundledModels } from './lib/bundled-hub';
 import { savedRuns } from './lib/private-runs';
 import { parseRunReport } from './lib/run-report';
+import { cliSample } from './lib/samples';
 import { defaultHub } from './lib/social-state';
 import { Footer } from './sections/footer';
 import styles from './hubs.module.css';
@@ -66,7 +67,7 @@ export default function Share() {
         <section className={styles.section} aria-labelledby='open-report'>
           <h2 id='open-report'>Open a report from the terminal</h2>
           <p>
-            Add <code>--sample planet-v1 --report run.json</code> to <code>modelswarm run</code>. The file holds the exact hashes and what was measured, so there is
+            Add <code>--sample {cliSample} --report run.json</code> to <code>modelswarm run</code>. The file holds the exact hashes and what was measured, so there is
             nothing to retype. It works for any GGUF, listed here or not. Opening it uploads nothing.
           </p>
           <button type='button' className='button button-primary' onClick={() => picker.current?.click()}>

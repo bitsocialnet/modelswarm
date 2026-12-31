@@ -106,12 +106,13 @@ def package_sources(snapshot, listings, output, cache):
             raise ValueError("Invalid alternate torrent identity")
         try:
             archive = (Path(cache) / (v2 + ".torrent")).read_bytes() if cache else read_torrent(url)
-        except OSError as error:
+            # A mirror can replace its torrent. The pinned hash rejects the new
+            # one, and an extra swarm is not worth failing the build for.
+            _, selected = package_swarm(repo, archive, output)
+        except (OSError, ValueError) as error:
             selected = complete_selection(repo)
             action = "Rebuild from verified files for" if selected else "Skipping unavailable"
             print(f"{action} alternate swarm {v2}: {error}", file=sys.stderr)
-        else:
-            _, selected = package_swarm(repo, archive, output)
         remember(repo, selected)
         for file in selected:
             additional.setdefault(file["sha256"], []).append(v2)

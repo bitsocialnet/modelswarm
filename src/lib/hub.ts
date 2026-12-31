@@ -1,4 +1,5 @@
 import { portablePath, runnablePath, splitPaths, validRepo } from '../../desktop/target.mts';
+import { cliSample, isSample } from './samples.ts';
 export { runnablePath, validRepo };
 
 // A shared link is a description. It names a public repository and can never choose which site is contacted.
@@ -226,7 +227,7 @@ export function runCommand(
   file: HubFile,
   settings: import('../../desktop/api.d.ts').RunSettings,
   runtime: RuntimeName,
-  sample?: 'inventory-v1' | 'planet-v1',
+  sample?: import('../../desktop/api.d.ts').Sample,
 ) {
   if (
     !safePin(repo, revision, file) ||
@@ -257,6 +258,6 @@ export function runCommand(
     args.push('--cache-type', settings.cacheType);
     if (settings.gpuLayers !== 'auto') args.push('--gpu-layers', String(settings.gpuLayers));
   }
-  if (sample === 'inventory-v1' || sample === 'planet-v1') args.push('--sample', sample);
+  if (isSample(sample)) args.push('--sample', sample === 'planet-v2' ? cliSample : sample);
   return args.join(' ');
 }

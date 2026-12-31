@@ -6,6 +6,7 @@ import { isDesktop, useDesktopBusy } from '../../lib/desktop';
 import { bundledSnapshot } from '../../lib/bundled-hub';
 import { type HubFile, type RuntimeName, hubPage, mtpName, runCommand } from '../../lib/hub';
 import { contexts, defaults, deliveryFor, estimate, recommend, sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
+import { cliSample, samples } from '../../lib/samples';
 import prompts from '../../../cli/src/modelswarm/test-prompts.json';
 import { cliInstall, doc } from '../../data/content';
 import { MemoryControls, useDeviceMemory } from './memory-controls';
@@ -47,7 +48,7 @@ function TerminalCommand({ command, peers, reports }: { command: string; peers: 
   const [swarm, setSwarm] = useState(false);
   const [report, setReport] = useState(false);
   const text =
-    command + (peers && swarm ? ' --swarm' : '') + (reports && report ? (command.includes(' --sample ') ? '' : ' --sample planet-v1') + ' --report run.json' : '');
+    command + (peers && swarm ? ' --swarm' : '') + (reports && report ? (command.includes(' --sample ') ? '' : ` --sample ${cliSample}`) + ' --report run.json' : '');
   return (
     <>
       {reports && (
@@ -329,7 +330,7 @@ export function RunSetup({ repo, revision, files, file, page, curated, choose, a
           {incoming && key !== override?.key && <p>Settings loaded from this link. Review before running.</p>}
           {sample && !isDesktop() && (
             <p>
-              {sample === 'inventory-v1' ? 'Inventory lookup' : 'Planet question'} · <Copy text={prompts[sample]}>Copy test prompt</Copy>
+              {samples[sample].name} · <Copy text={prompts[sample]}>Copy test prompt</Copy>
             </p>
           )}
           <Fragment key={application}>{children(settings, (name) => setPreset({ key, name }))}</Fragment>

@@ -1,6 +1,6 @@
 import { CacheSharingPanel } from './components/cache-sharing/cache-sharing';
 import { hubQuery } from './lib/hub';
-import { isDesktop } from './lib/desktop';
+import { isDesktop, isMacApp } from './lib/desktop';
 import { isEndangered } from './lib/preservation';
 import { Suspense, use, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Footer } from './sections/footer';
@@ -24,7 +24,7 @@ export default function Catalogue() {
     <>
       <main id='main'>
         <section id='browse' className={`wrap ${styles.browse}`} aria-labelledby='browse-title'>
-          {isDesktop() && <CacheSharingPanel />}
+          {isMacApp() && <CacheSharingPanel />}
           <Suspense fallback={<ModelDirectory models={[demoEntry]} loading />}>
             <LoadedDirectory />
           </Suspense>

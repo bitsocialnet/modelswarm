@@ -1,11 +1,13 @@
 import { sameTarget } from './target.mjs';
-import { spawn } from 'node:child_process';
+import { pythonIn, workerEnv } from './platform';
+import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { lstat, readFile, realpath } from 'node:fs/promises';
+import { cpus, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { CacheActivity, CacheMatch, CacheSelection, DesktopAction, DesktopState, RunMetrics, RunSettings, RunVerdict } from './api';
+import type { CacheActivity, CacheMatch, CacheSelection, DesktopAction, DesktopState, Hardware, RunMetrics, RunSettings, RunVerdict } from './api';
 
 type Operation = 'status' | 'run' | 'pull' | 'swarm' | 'seed' | 'download' | 'scan-cache' | 'share-cache';
 type RunInput = { prompt: string; settings?: RunSettings; reuse: boolean; expectedRoot?: string };
@@ -20,6 +22,13 @@ type Update =
   | { event: 'seed'; uploaded: number }
   | ({ event: 'shared'; uploaded: number } & CacheActivity)
   | { event: 'matches'; matches: CacheMatch[] };
+
+// Closing its input asks a worker to save its progress and exit. Windows has no
+// signal for that: kill() there ends the process at once.
+function stop(worker: ChildProcess) {
+  if (process.platform === 'win32') worker.stdin?.end();
+  else worker.kill();
+}
 
 export class Runner {
   private state: DesktopState = { attempt: 0, id: '', phase: 'checking', completed: 0, total: 0, seed: 'off', uploaded: 0 };
@@ -44,6 +53,35 @@ export class Runner {
     this.native = native;
     this.cache = cache;
     this.update = update;
+    this.discardPrompt();
+  }
+
+  // The prompt is in a file while llama.cpp runs. Windows ends a worker without
+  // letting it clean up, and any system can kill one.
+  private discardPrompt() {
+    try {
+      rmSync(join(this.cache, 'prompt'), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    } catch {
+      /* Removed after the next run or at the next start. */
+    }
+  }
+
+  // macOS shares its memory with the graphics chip. Elsewhere the worker asks
+  // llama.cpp for graphics cards and falls back to the computer's memory.
+  async hardware(): Promise<Hardware> {
+    const chip = cpus()[0]?.model.trim();
+    const ram = Math.round(totalmem() / 2 ** 30);
+    if (process.platform === 'darwin') return { kind: 'unified', chip: chip || 'Apple Silicon', gib: ram, ram };
+    const line = await new Promise<string>((resolve, reject) => {
+      execFile(
+        pythonIn(this.native),
+        ['-IBS', '-Xutf8', join(this.native, 'worker.py'), 'hardware', '', ''],
+        { cwd: this.native, env: workerEnv(process.platform, process.env), timeout: 15_000, windowsHide: true },
+        (error, stdout) => (error ? reject(error) : resolve(stdout)),
+      );
+    });
+    const found: Omit<Hardware, 'chip'> & { chip?: string } = JSON.parse(line);
+    return { kind: found.kind, gib: found.gib, ram: found.ram, chip: found.chip || chip || 'This processor' };
   }
 
   // Only check named payloads inside this app. The renderer cannot supply a
@@ -168,7 +206,7 @@ export class Runner {
       case 'pause':
         if (this.task && this.state.phase === 'downloading') {
           this.change({ phase: 'pausing' });
-          this.task.kill();
+          stop(this.task);
         }
         break;
       case 'scan-cache':
@@ -198,13 +236,13 @@ export class Runner {
       case 'stop-cache':
         if (this.cacheWorker && this.state.sharing && this.state.sharing.phase !== 'stopping') {
           this.change({ sharing: { ...this.state.sharing, phase: 'stopping' } });
-          this.cacheWorker.kill();
+          stop(this.cacheWorker);
         }
         break;
       case 'seed':
         if (!request.enabled && this.seeder) {
           this.change({ seed: 'stopping' });
-          this.seeder.kill();
+          stop(this.seeder);
         } else if (request.enabled && !this.seeder && this.state.id === 'demo' && this.state.phase === 'ready') {
           if (this.cacheWorker && this.state.sharing?.selection) {
             this.change({ error: 'Stop sharing cached files on the Models page before seeding Qwen here.' });
@@ -235,10 +273,11 @@ export class Runner {
                 clearTimeout(deadline);
                 resolve();
               });
-              if (!worker.killed) worker.kill();
+              if (!worker.killed) stop(worker);
             }),
         ),
       );
+      this.discardPrompt();
     });
     return this.closing;
   }
@@ -257,12 +296,13 @@ export class Runner {
   private start(operation: Operation, request?: CacheSelection | RunInput) {
     const input = operation !== 'share-cache' && operation !== 'scan-cache' && operation !== 'seed';
     const child = spawn(
-      join(this.native, 'python/bin/python3.11'),
-      ['-IBS', join(this.native, 'worker.py'), operation, this.cache, this.state.id, ...(input ? ['--request'] : [])],
+      pythonIn(this.native),
+      ['-IBS', '-Xutf8', join(this.native, 'worker.py'), operation, this.cache, this.state.id, ...(input ? ['--request'] : []), '--supervised'],
       {
         cwd: this.native,
-        env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8' },
+        env: workerEnv(process.platform, process.env, cpus()[0]?.model),
         stdio: ['pipe', 'pipe', 'ignore'],
+        windowsHide: true,
       },
     );
     if (operation === 'seed') this.seeder = child;
@@ -276,7 +316,8 @@ export class Runner {
     child.stdin.on('error', () => {
       /* The close handler reports workers that exit before consuming stdin. */
     });
-    child.stdin.end(JSON.stringify(input ? { target: this.state.target, ...request } : request));
+    // Keep the input open. The worker stops when it closes.
+    child.stdin.write((JSON.stringify(input ? { target: this.state.target, ...request } : request) ?? '') + '\n');
     child.on('error', () => {
       /* spawn errors are followed by close. */
     });
@@ -372,6 +413,7 @@ export class Runner {
         return;
       }
       this.task = undefined;
+      this.discardPrompt();
       this.peerTransfer = false;
       if (this.state.phase === 'pausing') {
         // Pause can race the worker's final flushed line, even if SIGTERM
@@ -401,7 +443,7 @@ export class Runner {
       } else if (this.state.phase === 'checking') {
         this.invalidate();
       } else if (code === 28) {
-        this.change({ phase: 'paused', error: 'Not enough disk space. Free up some space on this Mac and resume.' });
+        this.change({ phase: 'paused', error: 'Not enough disk space. Free up some space on this computer and resume.' });
       } else if (this.state.phase === 'running') {
         this.change({ phase: 'ready', error: 'The model couldn’t run. Check available memory or try another file. Some models require a newer runtime.' });
       } else {

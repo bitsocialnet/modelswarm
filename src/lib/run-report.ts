@@ -1,4 +1,5 @@
 import type { RunMetrics, RunVerdict } from '../../desktop/api.d.ts';
+import { isSample, samples } from './samples.ts';
 
 export type RunProfile = RunMetrics['profile'];
 export type RunReportFile = { path: string; sha256: string; pieces_root: string; quantization: string };
@@ -58,7 +59,7 @@ function readProfile(value: unknown, verdict: RunReportInput['verdict'], context
     Object.keys(value).some((name) => !profileFields.has(name)) ||
     (value.gpu_layers !== 'auto' && !bounded(value.gpu_layers, 256)) ||
     (value.cache_type !== 'f16' && value.cache_type !== 'q8_0' && value.cache_type !== 'q4_0') ||
-    (value.workload !== undefined && value.workload !== 'planet-v1' && value.workload !== 'inventory-v1') ||
+    (value.workload !== undefined && !isSample(value.workload)) ||
     (value.sample_match !== undefined && (typeof value.sample_match !== 'boolean' || !value.workload || (verdict !== 'works' && verdict !== 'slow'))) ||
     (value.backend !== undefined && (typeof value.backend !== 'string' || !['Metal', 'CPU', 'CUDA', 'Vulkan', 'ROCm', 'SYCL'].includes(value.backend))) ||
     (value.effective_context !== undefined && (!bounded(value.effective_context, 1048576) || !value.effective_context)) ||
@@ -90,7 +91,7 @@ function readProfile(value: unknown, verdict: RunReportInput['verdict'], context
 }
 
 export function describeProfile(profile: RunProfile) {
-  const workload = profile.workload === 'planet-v1' ? 'Planet sample' : profile.workload === 'inventory-v1' ? 'Inventory sample' : 'Custom prompt omitted';
+  const workload = profile.workload ? samples[profile.workload].name : 'Custom prompt omitted';
   return [
     workload,
     profile.sample_match !== undefined && (profile.sample_match ? 'expected words present' : 'expected words missing'),

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { demoModel } from '../../data/demo-model';
 import release from '../../data/demo-release.json';
+import prompts from '../../../cli/src/modelswarm/test-prompts.json';
 import { ModelFileError, verifiedWeights } from '../../lib/browser-run';
 import type { RunReportInput } from '../../lib/run-report';
 import type { loadQwen } from './runtime';
@@ -19,7 +20,7 @@ type Phase = keyof typeof status;
 type Session = { controller: AbortController; generate?: Awaited<ReturnType<typeof loadQwen>> };
 
 export function BrowserRun() {
-  const [prompt, setPrompt] = useState('Which planet is the largest in our solar system? Answer in one sentence.');
+  const [prompt, setPrompt] = useState(prompts['planet-v2']);
   const [phase, setPhase] = useState<Phase>('idle');
   const [percent, setPercent] = useState(0);
   const [error, setError] = useState('');

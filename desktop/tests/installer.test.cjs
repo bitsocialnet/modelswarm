@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
-const { installerOptions, inspectBundle, checkCandidate, pinnedInputs } = require('../installer-policy.mts');
+const { installerOptions, inspectBundle, checkCandidate, pinnedInputs } = require('../build/app/installer-policy.mjs');
 
 test('the default DMG never uses credentials or submits a build', () => {
   const env = { MODELSWARM_SIGN_IDENTITY: 'b'.repeat(40), MODELSWARM_NOTARY_PROFILE: 'modelswarm' };

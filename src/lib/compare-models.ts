@@ -2,12 +2,16 @@ import { bundledModels, type BundledFile } from './bundled-hub.ts';
 import { measuredRuns } from './measured-runs.ts';
 import { defaults, estimate, recommend, settingsPage, type Memory } from './model-fit.ts';
 import { reportFileFor } from './run-report.ts';
+import { samples } from './samples.ts';
+import type { Sample } from '../../desktop/api.d.ts';
 
+// The samples our own measurements used.
 export const tests = {
-  'inventory-v1': { name: 'Inventory lookup', context: 8192, answer: '34 copper rings' },
-  'planet-v1': { name: 'Planet question', context: 2048, answer: 'Jupiter' },
+  'inventory-v1': { ...samples['inventory-v1'], context: 8192 },
+  'planet-v1': { ...samples['planet-v1'], context: 2048 },
 };
 type Workload = keyof typeof tests;
+const measured = (sample?: Sample): sample is Workload => sample !== undefined && Object.hasOwn(tests, sample);
 
 // Keep distinct machines, runtimes and offload settings in separate comparisons.
 // A source without the same workload or file identity belongs on its file page.
@@ -16,7 +20,7 @@ const measurements = bundledModels.flatMap(({ repo: name, files }) =>
     measuredRuns(reportFileFor(file)).flatMap(({ key, report, origin }) => {
       const { hardware, runtime, profile, context_tokens: context } = report;
       const workload = profile?.workload;
-      if (origin !== 'project' || !profile || !workload || context !== tests[workload].context) return [];
+      if (origin !== 'project' || !profile || !measured(workload) || context !== tests[workload].context) return [];
       const settings = { gpuLayers: profile.gpu_layers, cacheType: profile.cache_type };
       const machine = { hardware, runtime, ...settings, temperature: profile.temperature, maxTokens: profile.max_tokens, reasoning: profile.reasoning };
       // Context is chosen by the test, not by the machine.
