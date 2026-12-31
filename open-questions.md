@@ -12,6 +12,7 @@ The CLI and the desktop app launch together, with the app on Mac, Windows and Li
 - Do the Windows and Linux apps also need the CUDA builds of llama.cpp? They include the Vulkan builds, which are about 30 MB and work with most graphics cards. The CUDA builds are over 200 MB and only for NVIDIA.
 - What is the simplest way to share a run without saving a file and opening it on the site?
 - What is the simplest way to run a model without installing the CLI and llama.cpp separately?
+- Which question should a first run ask? With the planet question, Qwen 0.5B is nearly tied between a right and a wrong start. In tests with llama.cpp b13171, it named Earth on an Intel and an Apple processor and Jupiter on Apple's graphics chip. "What is the largest planet in our solar system? Answer in one sentence." gave Jupiter both ways on the Mac. A new question needs a new sample ID, because saved reports compare the same prompt.
 
 ## Who Publishes First
 
