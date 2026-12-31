@@ -1,9 +1,11 @@
 """Portable reports from the same single-turn runner used on the Mac."""
+import base64
 from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import struct
 import subprocess
 import tempfile
@@ -13,7 +15,7 @@ from unittest.mock import patch
 from modelswarm.cli import main
 from modelswarm.completion import EXPECTED_TEXT
 from modelswarm.engine import create_file_torrent
-from modelswarm.reports import samples
+from modelswarm.reports import _has_browser, samples
 
 
 class ReportTests(unittest.TestCase):
@@ -222,10 +224,60 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn("sample_match", text)
         self.assertNotIn("private", text)
 
+    def share(self, *extra, expected=0, opens=True):
+        """The link that --share prints, read back the way the site reads it."""
+        out, err = io.StringIO(), io.StringIO()
+        with (redirect_stdout(out), redirect_stderr(err), patch("modelswarm.reports._has_browser", return_value=opens),
+              patch("modelswarm.reports.webbrowser.open", return_value=True) as browser):
+            self.assertEqual(main(["run", "some/model", "--share", *extra]), expected, err.getvalue())
+        self.messages = err.getvalue()
+        link, = re.findall(r"^https://modelswarm\.org/#/share\?run=([\w-]+)$", self.messages, re.MULTILINE)
+        self.assertEqual([call.args for call in browser.call_args_list], [("https://modelswarm.org/#/share?run=" + link,)] if opens else [])
+        text = base64.urlsafe_b64decode(link + "=" * (-len(link) % 4)).decode()
+        return out.getvalue(), text
+
+    def test_share_asks_the_test_question_and_puts_the_same_report_in_a_link(self):
+        answer, text = self.share()
+        self.assertEqual(answer, "Jupiter\n")
+        self.assertEqual(self.prompt, samples()["planet-v2"])
+        report = json.loads(text)
+        self.assertEqual((report["profile"]["workload"], report["profile"]["sample_match"]), ("planet-v2", True))
+        self.assertEqual(report["hardware"], "Test machine")
+        for private in ("Jupiter", self.prompt, str(self.root)):
+            self.assertNotIn(private, text)
+        self.assertIn("Nothing is posted until you press Publish", self.messages)
+        self.assertEqual(list(self.root.iterdir()), [self.path])
+        self.enterContext(patch("modelswarm.completion._peak", return_value=None))
+        _, text = self.share("--prompt", "my private question", "--report", str(self.output), opens=False)
+        self.assertEqual(self.output.read_text(encoding="utf-8"), text)
+        self.assertNotIn("private", text)
+
+    def test_share_includes_failed_runs_and_the_graphics_card(self):
+        self.result.stderr += ("llama_prepare_model_devices: using device Vulkan0 (NVIDIA GeForce RTX 4070) (0000:01:00.0) - 11000 MiB free\n"
+                               "load_tensors: offloaded 33/33 layers to GPU\n")
+        with patch("modelswarm.reports.sys.platform", "linux"):
+            _, text = self.share()
+        self.assertEqual(json.loads(text)["hardware"], "NVIDIA GeForce RTX 4070 · Test machine")
+        self.assertNotIn("0000:01", text)
+        self.enterContext(patch("modelswarm.completion._peak", return_value=None))
+        self.result = subprocess.CompletedProcess([], 1, "", "ggml: failed to allocate buffer")
+        answer, text = self.share(expected=1)
+        self.assertEqual((answer, json.loads(text)["verdict"]), ("", "out-of-memory"))
+
+    def test_a_remote_or_headless_session_prints_the_link_instead_of_opening_it(self):
+        with patch.dict("os.environ", {}, clear=True):
+            for platform, variables, expected in (("darwin", {}, True), ("win32", {}, True), ("linux", {}, False), ("linux", {"DISPLAY": ":0"}, True),
+                                                  ("linux", {"WAYLAND_DISPLAY": "wayland-0"}, True), ("darwin", {"SSH_CONNECTION": "x"}, False)):
+                with patch("modelswarm.reports.sys.platform", platform), patch.dict("os.environ", variables, clear=True):
+                    self.assertEqual(_has_browser(), expected, (platform, variables))
+
     def test_reject_incompatible_options_or_overwrite_before_downloading(self):
         for extra in ([], ["--sample", "planet-v1", "--prompt", "custom"],
                       ["--prompt", "x", "--max-tokens", "72"], ["--prompt", "x", "--runtime", "ollama"]):
             self.execute(*extra, expected=1)
+        for extra in (["--runtime", "ollama"], ["--max-tokens", "72"], ["--sample", "planet-v2", "--prompt", "custom"]):
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["run", "some/model", "--share", *extra]), 1)
         self.assertFalse(self.output.exists())
         self.output.write_bytes(b"keep")
         self.execute("--sample", "planet-v1", expected=1)

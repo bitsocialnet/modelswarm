@@ -36,7 +36,7 @@ def executable(args):
         choices = ["llama-completion", "llama-cli"] if args.prompt or args.offline else ["llama-cli", "llama-completion"]
     else:
         choices = ["ollama" if args.runtime == "ollama" else "lms"]
-    if args.report:
+    if reports.wanted(args):
         choices = ["llama-completion"]
     for find in (shutil.which, *([llama.installed] if args.runtime == "llama.cpp" else [])):
         for name in choices:
@@ -146,7 +146,7 @@ def launch(args, command, result):
     path = Path(result["snapshot"]) / file["path"]
     measured = (not parts and args.sample and args.runtime == "llama.cpp" and Path(command).stem == "llama-completion"
                 and args.max_tokens in (None, 128))
-    if args.report or measured:
+    if reports.wanted(args) or measured:
         reports.measure(args, command, path, file)
     elif args.runtime == "llama.cpp":
         _llama(args, command, path)

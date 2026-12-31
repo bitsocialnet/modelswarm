@@ -182,7 +182,7 @@ class HubTests(unittest.TestCase):
             self.command("run", self.state.repo, "--file", parts[1], expected=1)
             self.command("run", self.state.repo, "--file", parts[0], "--runtime", "ollama", expected=1)
             refused = self.command("run", self.state.repo, "--file", parts[0], "--report", str(self.root / "r.json"), "--sample", "planet-v1", expected=1)
-            self.assertIn("--report covers single-file models", refused)
+            self.assertIn("--report and --share cover single-file models", refused)
             self.assertFalse(launch.called)
         with patch("modelswarm.runtime.subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as process:
             with patch("modelswarm.runtime.shutil.which", return_value="/bin/llama-completion"):

@@ -8,6 +8,7 @@ import re
 import sys
 import time
 
+from . import reports
 from .cache import _open_regular, cache_root, check_windows_paths, ensure_directory
 from .formats import MTP, data_filename, detect_format, is_flagged, split_paths, standalone_path
 from .manifest import HEX256, MAX_TOTAL_BYTES, validate_relative_path
@@ -151,8 +152,8 @@ def _check_split_run(args, file, unpinned):
                          f"Add --revision {unpinned} to pin them all")
     if args.runtime != "llama.cpp":
         raise ValueError("split models run with --runtime llama.cpp. Choose a single-file GGUF for Ollama or LM Studio")
-    if args.report:
-        raise ValueError("--report covers single-file models. A report names one file hash and this model has "
+    if reports.wanted(args):
+        raise ValueError("--report and --share cover single-file models. A report names one file hash and this model has "
                          f"{len(file.parts)} files")
 
 
@@ -247,7 +248,7 @@ def pull(args, emit):
             choices = select_files(model, requested, args.sha256, run=True)
         else:
             choices = _runnable(model)
-            if args.command == "run" and (args.runtime != "llama.cpp" or args.report):
+            if args.command == "run" and (args.runtime != "llama.cpp" or reports.wanted(args)):
                 # These runs take one file, so a split model must not outrank a file that works.
                 # With nothing else to choose, _check_split_run says why the model cannot run.
                 choices = [item for item in choices if not isinstance(item, SplitFile)] or choices

@@ -497,6 +497,8 @@ def parser():
     command.add_argument("--context", type=int, help="fixed context length (8192 for inventory-v1, otherwise 4096 or up to 2048 with --fit)")
     command.add_argument("--prompt", help="send a single prompt instead of chatting; use - to read stdin")
     command.add_argument("--report", type=Path, help="write hardware and llama-completion measurements to a new local JSON file")
+    command.add_argument("--share", action="store_true",
+                         help="ask a test question, then open modelswarm.org with the result filled in. You review and publish it there")
     command.add_argument("--yes", "-y", action="store_true", help="download llama.cpp without asking if it is not installed")
     command.add_argument("--sample", choices=("planet-v2", "inventory-v1", "planet-v1"),
                          help="run a bundled test prompt (planet-v1 repeats the older wording)")
