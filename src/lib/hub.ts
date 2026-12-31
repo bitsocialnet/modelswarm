@@ -1,5 +1,5 @@
 import { portablePath, runnablePath, splitPaths, validRepo } from '../../desktop/target.mts';
-import { cliSample, isSample } from './samples.ts';
+import { isSample } from './samples.ts';
 export { runnablePath, validRepo };
 
 // A shared link is a description. It names a public repository and can never choose which site is contacted.
@@ -221,6 +221,8 @@ export function signCommand(repo: string, revision: string, file: HubFile, licen
 }
 
 export type RuntimeName = 'llama.cpp' | 'ollama' | 'lmstudio';
+// The address names one file at one commit, and the CLI checks it against the SHA-256 published there.
+// Options appear only when they differ from the CLI's own defaults.
 export function runCommand(
   repo: string,
   revision: string,
@@ -240,24 +242,13 @@ export function runCommand(
     (settings.gpuLayers !== 'auto' && (!Number.isInteger(settings.gpuLayers) || settings.gpuLayers < 0 || settings.gpuLayers > 256))
   )
     return;
-  const args = [
-    'modelswarm run',
-    'https://huggingface.co/' + repo,
-    '--revision',
-    revision,
-    '--file',
-    file.path,
-    '--sha256',
-    file.sha256,
-    '--runtime',
-    runtime,
-    '--context',
-    String(settings.context),
-  ];
+  const args = ['modelswarm run', `https://huggingface.co/${repo}/blob/${revision}/${file.path}`];
+  if (runtime !== 'llama.cpp') args.push('--runtime', runtime);
+  if (settings.context !== 4096) args.push('--context', String(settings.context));
   if (runtime === 'llama.cpp') {
-    args.push('--cache-type', settings.cacheType);
+    if (settings.cacheType !== 'f16') args.push('--cache-type', settings.cacheType);
     if (settings.gpuLayers !== 'auto') args.push('--gpu-layers', String(settings.gpuLayers));
   }
-  if (isSample(sample)) args.push('--sample', sample === 'planet-v2' ? cliSample : sample);
+  if (isSample(sample)) args.push('--sample', sample);
   return args.join(' ');
 }
