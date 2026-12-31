@@ -16,7 +16,7 @@
 }
 
 .discussion h2 {
-  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-size: var(--type-section);
   font-weight: 700;
   line-height: 1.1;
 }
@@ -70,7 +70,7 @@
 }
 
 .discussion h3 {
-  font-size: 1.125rem;
+  font-size: var(--type-minor);
   font-weight: 650;
   line-height: 1.35;
   overflow-wrap: anywhere;

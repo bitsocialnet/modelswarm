@@ -57,7 +57,7 @@
 }
 
 .card h3 {
-  font-size: 1.1875rem;
+  font-size: var(--type-item);
   font-weight: 650;
   line-height: 1.3;
   overflow-wrap: anywhere;

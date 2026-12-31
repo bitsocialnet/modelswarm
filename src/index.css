@@ -25,6 +25,15 @@
   --font-display: 'Oxanium Variable', 'Avenir Next', system-ui, sans-serif;
   --font: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Red Hat Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* One size for each kind of heading. A lead title names one thing (a release, a file); a page title names a place
+     you work in. Bands divide How it works. Items are model names in lists; minor headings sit beside or inside a section. */
+  --type-lead: clamp(2rem, 5cqi, 3.5rem);
+  --type-page: clamp(2rem, 5cqi, 3rem);
+  --type-band: clamp(1.8rem, 4cqi, 2.75rem);
+  --type-section: clamp(1.5rem, 3cqi, 2rem);
+  --type-sub: 1.5rem;
+  --type-item: 1.1875rem;
+  --type-minor: 1.125rem;
   --page: 76rem;
   --gutter: 1.5rem;
   --measure: 64ch;
@@ -357,7 +366,7 @@ main:focus,
   padding-block: 4rem;
 }
 .route-error h1 {
-  font-size: clamp(2.1rem, 5vw, 3.8rem);
+  font-size: var(--type-page);
   line-height: 1.05;
 }
 .route-error p {

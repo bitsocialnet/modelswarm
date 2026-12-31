@@ -30,7 +30,7 @@ Lime appears in two places only: the one primary action in a region, and marks f
 - **Geist** (`--font`): body text. Lede 19px, body 15px, small 13–14px.
 - **Red Hat Mono** (`--font-mono`): data. Hashes, keys, CIDs, commands, app versions, the terminal and anything the CLI prints. `code` and `pre` use it by default.
 
-Page titles are 56px at desktop, section headings 32px, subsections 28px. A section heading is its own link (`SectionLink`). Never put a small label above it.
+Each kind of heading has one size, set as `--type-*` in `src/index.css`: a title that names one thing (a release, a file) 56px at desktop, a page you work in 48px, a band on How it works 44px, a section 32px, a subsection 24px, a model name in a list 19px, a minor heading beside or inside a section 18px. Use a token, never a new size. A section heading is its own link (`SectionLink`). Never put a small label above it.
 
 ## Space and shape
 

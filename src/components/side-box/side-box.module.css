@@ -6,7 +6,7 @@
 
 .box h2 {
   margin-bottom: 0.35rem;
-  font-size: 1.1rem;
+  font-size: var(--type-minor);
   font-weight: 650;
 }
 

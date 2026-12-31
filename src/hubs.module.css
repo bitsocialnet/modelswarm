@@ -14,7 +14,7 @@
 }
 
 .head h1 {
-  font-size: clamp(2rem, 5cqi, 3rem);
+  font-size: var(--type-page);
   font-weight: 700;
   line-height: 1.05;
   overflow-wrap: anywhere;
@@ -75,7 +75,7 @@
 
 .list h2,
 .list h3 {
-  font-size: 1.1875rem;
+  font-size: var(--type-item);
   font-weight: 650;
   overflow-wrap: anywhere;
 }
@@ -111,7 +111,7 @@
 .layout > section > h2,
 .section > h2,
 .add > h2 {
-  font-size: 1.5rem;
+  font-size: var(--type-sub);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -125,7 +125,7 @@
 }
 
 .side h2 {
-  font-size: 1.125rem;
+  font-size: var(--type-minor);
   font-weight: 650;
 }
 
