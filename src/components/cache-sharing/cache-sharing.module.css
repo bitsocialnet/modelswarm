@@ -82,14 +82,6 @@
   cursor: pointer;
 }
 
-.panel input {
-  flex-shrink: 0;
-  margin: 0;
-  width: 1.125rem;
-  height: 1.125rem;
-  accent-color: var(--text);
-}
-
 .panel summary {
   padding-block: 0.625rem;
   font-weight: 600;

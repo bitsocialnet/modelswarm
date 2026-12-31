@@ -11,7 +11,7 @@
 }
 
 .directoryHeading h1 {
-  font-size: clamp(2rem, 5cqi, 3rem);
+  font-size: var(--type-page);
   font-weight: 700;
   line-height: 1.05;
 }
@@ -45,8 +45,8 @@
   min-width: 0;
   min-height: 3rem;
   border: 1px solid var(--rule-strong);
-  border-radius: 3px;
-  padding: 0.55rem 0.65rem;
+  border-radius: 4px;
+  padding: 0.55rem 0.75rem;
   font: inherit;
   color: var(--text);
   background: var(--panel);
@@ -69,9 +69,8 @@
 }
 
 .columnHeads {
-  padding: 0.6rem 0.95rem;
-  background: var(--panel);
-  border: 1px solid var(--rule);
+  padding: 0 0.95rem 0.6rem;
+  border-bottom: 1px solid var(--rule-strong);
   color: var(--dim);
   font-size: 0.75rem;
 }
@@ -114,6 +113,15 @@
   letter-spacing: 0;
   overflow-wrap: anywhere;
   text-wrap: initial;
+}
+
+.modelName a {
+  text-decoration: none;
+}
+
+.modelName a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
 }
 
 .modelName p {
@@ -236,16 +244,15 @@
   .modelName {
     width: 100%;
   }
-  .metric span {
+  /* “GGUF” and “3.1 GB” explain themselves. A bare seeder count does not, so its name shows. */
+  .seeders span {
     position: static;
     width: auto;
     height: auto;
     clip-path: none;
-    margin-right: 0.3rem;
   }
   .download {
-    width: 100%;
-    text-align: left;
+    margin-left: auto;
   }
 }
 
@@ -257,10 +264,6 @@
   .filters select {
     font-size: 1rem;
   }
-}
-
-.torrentAction {
-  min-width: min(18rem, 100%);
 }
 
 .torrentAction {
@@ -301,12 +304,6 @@
 
 .variantGroup .row:last-child {
   border-bottom: none;
-}
-
-@container page (max-width: 44rem) {
-  .download .torrentAction {
-    align-items: flex-start;
-  }
 }
 
 .reset {

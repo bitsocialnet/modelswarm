@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import type { RunSettings } from '../../../desktop/api';
 import { formatBytes } from '../../data/catalogue';
 import { isDesktop, useDesktopBusy } from '../../lib/desktop';
+import { formatDay } from '../../lib/day';
 import { bundledSnapshot } from '../../lib/bundled-hub';
 import { type HubFile, type RuntimeName, hubPage, runCommand } from '../../lib/hub';
 import { contexts, defaults, deliveryFor, estimate, recommend, sampleFromLink, settingsFromLink, settingsPage } from '../../lib/model-fit';
@@ -332,7 +333,7 @@ export function RunSetup({ repo, revision, files, file, page, curated, choose, a
           <Fragment key={application}>{children(settings, (name) => setPreset({ key, name }))}</Fragment>
           {probe && (
             <p className={styles.probe}>
-              {probe.available ? 'Hugging Face served the first 16 KiB' : 'Hugging Face could not be confirmed'} on {probe.checkedAt.slice(0, 10)}. Full downloads still
+              {probe.available ? 'Hugging Face served the first 16 KiB' : 'Hugging Face could not be confirmed'} on {formatDay(probe.checkedAt)}. Full downloads still
               need verification.
             </p>
           )}

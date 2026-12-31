@@ -138,12 +138,12 @@ export default function Share() {
             Which file did you run?
             <input type='search' value={query} placeholder='qwen q4_k_m' autoComplete='off' spellCheck={false} onChange={(event) => setQuery(event.target.value)} />
           </label>
-          <ul className={styles.list}>
+          <ul className={`${styles.list} ${styles.picks}`}>
             {matches.slice(0, 8).map(({ repo, file }) => (
               <li key={file.sha256}>
                 <div>
                   <h3>
-                    {repo.split('/').at(-1)} {file.quantization}
+                    <span className={styles.repo}>{repo.split('/').at(-1)}</span> {file.quantization}
                   </h3>
                   <p>
                     {repo.split('/')[0]} · {formatBytes(file.bytes)} · {destination(file.sha256)}

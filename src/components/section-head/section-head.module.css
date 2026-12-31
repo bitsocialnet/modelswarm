@@ -6,7 +6,7 @@
 
 .title {
   max-width: 24ch;
-  font-size: clamp(1.8rem, 3.6vw, 2.75rem);
+  font-size: var(--type-band);
   font-weight: 700;
   line-height: 1.1;
 }

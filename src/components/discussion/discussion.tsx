@@ -16,6 +16,7 @@ import { addReply, canReadHubs, refreshAddress, useHubs } from '../../lib/hub-re
 import { socialState, useSocialState, watchSocialState } from '../../lib/social-store';
 import { LiveNotice } from '../feed/live-status';
 import { prependPublishedReply, type DiscussionSnapshot } from '../../lib/discussion-snapshot';
+import { formatDay } from '../../lib/day';
 import { DiscussionReplies, splitThread } from './discussion-thread';
 import { RunReportTable } from './run-report-table';
 import { DiscussionConnection } from './discussion-connection';
@@ -769,7 +770,7 @@ function DiscussionWorkspace({ publisher, releaseCid, reportFile, page, reportPa
           <p>Each reply is signed by its author. These came through a read-only gateway.{!sharedGateway && ' Connect to peers to post.'}</p>
         ) : selected ? (
           <p>
-            You’re reading a saved copy{selected.observedAt ? ` from ${selected.observedAt.slice(0, 10)}` : ''}.{' '}
+            You’re reading a saved copy{selected.observedAt ? ` from ${formatDay(selected.observedAt)}` : ''}.{' '}
             {busy || (checksItself && !opened) ? null : allowPublic ? 'Live replies may have changed.' : 'Choose a node in discussion settings to read new replies.'}
           </p>
         ) : thread && community === thread.community && postCid === thread.post ? (

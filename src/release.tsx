@@ -13,6 +13,7 @@ import { demoEntry, formatBytes } from './data/catalogue';
 import { ReleaseDiscussion } from './components/discussion/discussion';
 import { Signer } from './components/person/person';
 import { personFor } from './lib/people';
+import { formatDay } from './lib/day';
 import release from './data/demo-release.json';
 import run from './data/qwen-llama-run.json';
 import { Bones } from './components/bones/bones';
@@ -200,15 +201,15 @@ export default function Release() {
                   Open the downloaded GGUF in a local app such as LM Studio. If you use <a href='https://github.com/ggml-org/llama.cpp'>llama.cpp</a>, open a terminal in
                   the download folder and run this command.
                 </p>
-                <RunSetup curated repo={demo.name} revision={demo.revision} file={gguf} files={[gguf]} page='#/release'>
-                  {() => null}
-                </RunSetup>
                 <CommandBlock command={run.command} label='llama.cpp command' copyLabel='Copy' />
                 {hasMeasuredRun && (
                   <p className={styles.note}>
-                    Tested on {run.date} with llama.cpp {run.build} and the network blocked.
+                    Tested on {formatDay(run.date)} with llama.cpp {run.build} and the network blocked.
                   </p>
                 )}
+                <RunSetup curated repo={demo.name} revision={demo.revision} file={gguf} files={[gguf]} page='#/release'>
+                  {() => null}
+                </RunSetup>
               </section>
             </>
           )}

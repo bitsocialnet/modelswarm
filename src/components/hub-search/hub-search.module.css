@@ -6,7 +6,7 @@
   overflow-wrap: anywhere;
 }
 .search h2 {
-  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-size: var(--type-section);
   line-height: 1.1;
 }
 .search p {
