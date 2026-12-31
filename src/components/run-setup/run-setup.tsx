@@ -83,8 +83,8 @@ function Install({ runtime }: { runtime: RuntimeName }) {
     <details>
       <summary>First time? Install it once</summary>
       <p>
-        This needs <a href='https://docs.astral.sh/uv/getting-started/installation/'>uv</a>. It also updates an older version. The <code>modelswarm</code> package on PyPI
-        is a different project.
+        Install <a href='https://docs.astral.sh/uv/getting-started/installation/'>uv</a>, then paste this. It also updates an older version. “modelswarm” on PyPI is a
+        different project.
       </p>
       <code>{cliInstall}</code>
       <Copy text={cliInstall}>Copy install command</Copy>
