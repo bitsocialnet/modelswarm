@@ -242,7 +242,7 @@ export function DesktopRun({
           </a>
         </div>
       )}
-      {selected && !target && phase === 'ready' && (
+      {isMacApp() && selected && !target && phase === 'ready' && (
         <p>
           <a href='#/models#cache'>Share this file from your computer</a> by scanning for verified downloads and selecting it.
         </p>
