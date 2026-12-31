@@ -8,12 +8,14 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 import urllib.error
 import zipfile
 
 from modelswarm import llama
+from modelswarm.cache import release_lock
 from modelswarm.cli import main
 
 ROOT = Path(__file__).parents[2]
@@ -34,7 +36,7 @@ class LlamaTests(unittest.TestCase):
         self.pull = self.enterContext(patch("modelswarm.cli.pull", return_value={}))
         self.launch = self.enterContext(patch("modelswarm.runtime.launch"))
         self.started = subprocess.CompletedProcess([], 0, "", f"version: 1.1.1-dev (build {llama.BUILD[1:]}, commit 88405c1af)")
-        self.enterContext(patch("modelswarm.llama.subprocess.run", side_effect=lambda *_, **__: self.started))
+        self.start = self.enterContext(patch("modelswarm.llama.subprocess.run", side_effect=lambda *_, **__: self.started))
         self.requests = []
         self.serve("macos-arm64.tar.gz")
 
@@ -79,7 +81,7 @@ class LlamaTests(unittest.TestCase):
                 self.run_model("--prompt", "hi")
                 self.assertEqual(self.launch.call_args.args[1], str(self.target / f"llama-completion{SUFFIX}"))
                 self.assertEqual(len(self.requests), 1)
-                self.assertEqual([path.name for path in self.target.parent.iterdir()], [llama.BUILD])
+                self.assertEqual({path.name for path in self.target.parent.iterdir()}, {llama.BUILD, llama.BUILD + ".lock"})
                 for path in self.target.iterdir():
                     path.unlink()
                 self.target.rmdir()
@@ -128,6 +130,41 @@ class LlamaTests(unittest.TestCase):
         self.run_model("--yes")
         self.assertEqual(self.launch.call_args.args[1], str(self.target / f"llama-cli{SUFFIX}"))
         self.assertFalse((self.target / "leftover").exists())
+
+    def test_two_first_runs_never_touch_the_folder_together(self):
+        self.run_model("--yes")
+        ready = threading.Event()
+        found = []
+
+        def second():
+            ready.set()
+            found.append(llama.fetch("llama-cli", yes=True))
+
+        tool = self.target / f"llama-cli{SUFFIX}"
+        with patch("sys.stderr", io.StringIO()):
+            with release_lock(self.target.parent, llama.BUILD):
+                # The first command has cleared a broken copy and has not put the new one in place yet.
+                tool.unlink()
+                (self.target / "first").touch()
+                other = threading.Thread(target=second)
+                other.start()
+                ready.wait(5)
+                other.join(0.6)
+                self.assertTrue(other.is_alive())
+                self.assertTrue((self.target / "first").exists())
+                tool.touch()
+            other.join(10)
+        self.assertFalse(other.is_alive())
+        self.assertEqual(found, [str(tool)])
+        # The second command used the finished copy instead of replacing it.
+        self.assertTrue((self.target / "first").exists())
+
+    def test_settings_for_another_install_do_not_break_the_first_start(self):
+        with patch.dict(os.environ, {"LLAMA_ARG_THREADS": "invalid", "KEEP_ME": "yes"}):
+            self.run_model("--yes")
+        env = self.start.call_args.kwargs["env"]
+        self.assertNotIn("LLAMA_ARG_THREADS", env)
+        self.assertEqual(env["KEEP_ME"], "yes")
 
     def test_a_build_that_does_not_start_is_removed_with_a_reason(self):
         self.started = subprocess.CompletedProcess([], 127, "", "error while loading shared libraries: libgomp.so.1: cannot open")
