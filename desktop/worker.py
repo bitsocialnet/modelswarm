@@ -69,13 +69,19 @@ def terminate(*_):
 
 
 stop_action = terminate
+stop_requested = False
+stop_lock = threading.Lock()
 
 
 def on_stop(action):
-    """Set what a stop request does from now on."""
+    """Set what a stop request does from now on. One that already arrived still counts."""
     global stop_action
-    stop_action = action
+    with stop_lock:
+        stop_action = action
+        requested = stop_requested
     signal.signal(signal.SIGTERM, action)
+    if requested:
+        action()
 
 
 def watch_parent():
@@ -85,16 +91,21 @@ def watch_parent():
     worker there. An orphan keeps its parent ID on Windows and can get another
     one on Linux, so getppid alone does not notice a missing app.
     """
+    global stop_requested
     while os.read(0, 4096):
         pass
+    with stop_lock:
+        stop_requested = True
+        action = stop_action
     if sys.platform != "win32":
         # The handler has to interrupt whatever the main thread is waiting for.
         signal.pthread_kill(threading.main_thread().ident, signal.SIGTERM)
-    elif stop_action is terminate:
-        # Nothing to save. The job object ends llama.cpp together with this process.
+    elif action is terminate:
+        # Nothing to save. The job object ends llama.cpp together with this
+        # process, and the app removes the prompt file.
         os._exit(130)
     else:
-        stop_action()
+        action()
 
 
 def end_children_with_worker():
@@ -408,7 +419,7 @@ def main():
             sys.exit(66)
         emit("identity", digest=entry["sha256"], root=pieces_root)
         emit("running")
-        infer(path, prompt, settings)
+        infer(path, prompt, settings, ensure_directory(Path(root) / "prompt"))
     else:
         raise ValueError("Unknown action")
 

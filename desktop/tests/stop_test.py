@@ -68,6 +68,22 @@ cache_seeding.share = transfer
         self.assertEqual(json.loads(child.stdout.readline())["event"], "saved")
         self.assertEqual(child.wait(10), 130)
 
+    def test_a_stop_during_the_last_piece_still_prevents_the_run(self):
+        child = self.start("""
+import cache_seeding
+def settle(*_):
+    worker.on_stop(lambda *_: None)
+    worker.emit("ready")
+    deadline = time.monotonic() + 5
+    while not worker.stop_requested and time.monotonic() < deadline: time.sleep(0.01)
+    worker.on_stop(worker.terminate)
+    worker.emit("running")
+cache_seeding.share = settle
+""")
+        child.stdin.close()
+        self.assertEqual(child.stdout.read(), b"")
+        self.assertEqual(child.wait(10), 130)
+
     def test_the_model_process_ends_with_the_worker(self):
         child = self.start("""
 import cache_seeding
