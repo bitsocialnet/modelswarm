@@ -81,7 +81,7 @@ modelswarm pull public/demo/qwen-q4-k-m.json \
 
 The CLI draws each piece as it verifies it, then prints the `snapshot` directory containing the GGUF and its license. Redirecting stdout gives you a JSON result with a `snapshot` field. Rerun the same pull to resume an interrupted download.
 
-To verify a publisher's signature, [pull a signed release](cli/RELEASES.md#read-a-publisher-release) using its `pkc://` address. For a public model, try `modelswarm fit unsloth/SmolLM2-360M-Instruct-GGUF`. With `llama-completion` installed, `modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF --fit auto --sample planet-v1` chooses a file, verifies it and checks the answer. We tested the local wheel on Apple Silicon macOS and an ARM64 Linux guest. See the [CLI guide](cli/README.md) for cache controls and the [upstream Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) for model details.
+To verify a publisher's signature, [pull a signed release](cli/RELEASES.md#read-a-publisher-release) using its `pkc://` address. For a public model, try `modelswarm fit unsloth/SmolLM2-360M-Instruct-GGUF`. `modelswarm run unsloth/SmolLM2-360M-Instruct-GGUF --fit auto --sample planet-v2` chooses a file, verifies it and checks the answer. If llama.cpp is missing, the command offers to download it. Add `--share` to review the result on modelswarm.org and publish it. See the [CLI guide](cli/README.md) for cache controls and the [upstream Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) for model details.
 
 ## Run Your Own Catalogue
 

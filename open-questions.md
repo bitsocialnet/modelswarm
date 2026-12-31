@@ -10,8 +10,7 @@ The CLI and the desktop app launch together, with the app on Mac, Windows and Li
 
 - Does the desktop app support Intel Macs? The llama.cpp b13171 release that the app bundles has an Intel Mac build. The b13837 release does not.
 - Do the Windows and Linux apps also need the CUDA builds of llama.cpp? They include the Vulkan builds, which are about 30 MB and work with most graphics cards. The CUDA builds are over 200 MB and only for NVIDIA.
-- What is the simplest way to share a run without saving a file and opening it on the site?
-- What is the simplest way to run a model without installing the CLI and llama.cpp separately?
+- Can people install the CLI without uv or a GitHub address? The `modelswarm` package on PyPI is a different project, so ours would need another name.
 
 ## Who Publishes First
 
