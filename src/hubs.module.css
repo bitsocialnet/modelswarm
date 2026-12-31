@@ -88,6 +88,34 @@
   text-decoration: underline;
 }
 
+/* Picking one file from many: smaller rows, so the list can be compared at a glance. */
+.picks > li {
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.75rem;
+}
+
+.picks > li > div {
+  gap: 0.125rem;
+}
+
+.list.picks h3 {
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* Eight files of one model differ only in this part. */
+.picks .repo {
+  color: var(--dim);
+  font-weight: 400;
+}
+
+.list.picks p {
+  font-size: 0.8125rem;
+}
+
 .list p,
 .empty {
   max-width: var(--measure);
@@ -273,6 +301,10 @@
 @container page (max-width: 40rem) {
   .main {
     padding-top: 1.25rem;
+  }
+
+  .list > li {
+    column-gap: 1rem;
   }
 
   .add form > div {

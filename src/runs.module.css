@@ -120,12 +120,12 @@
   background: color-mix(in srgb, var(--rule) 36%, transparent);
 }
 .table .model a {
-  text-underline-offset: 0.21em;
-  text-decoration-color: var(--faint);
+  text-decoration: none;
   font-weight: 580;
 }
 .table .model a:hover {
-  text-decoration-color: currentColor;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
 }
 .model span {
   display: block;
@@ -208,6 +208,13 @@
   }
   .action a {
     width: 100%;
+  }
+}
+/* A card this narrow still fits three numbers in a row, so more runs share the screen. */
+@container (min-width: 18rem) and (max-width: 58rem) {
+  .table tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
   }
 }
 @container (max-width: 30rem) {
