@@ -1,0 +1,82 @@
+name: Answers check (temporary)
+
+# One-off: finds which processor library answers the planet question wrongly.
+# It is removed as soon as it has reported.
+on:
+  pull_request:
+    paths: ['.github/workflows/answers.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  ask:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, copy: 1 }
+          - { os: ubuntu-24.04, copy: 2 }
+          - { os: ubuntu-24.04, copy: 3 }
+          - { os: windows-2022, copy: 1 }
+          - { os: windows-2022, copy: 2 }
+    name: Ask on ${{ matrix.os }} ${{ matrix.copy }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Ask with every processor library
+        shell: python
+        run: |
+          import glob, hashlib, json, math, os, platform, shutil, subprocess, tempfile, time, urllib.request
+          win = platform.system() == 'Windows'
+          def get(url, name, sha):
+              urllib.request.urlretrieve(url, name)
+              h = hashlib.sha256()
+              with open(name, 'rb') as f:
+                  for b in iter(lambda: f.read(1 << 20), b''): h.update(b)
+              assert h.hexdigest() == sha, name
+          base = 'https://github.com/ggml-org/llama.cpp/releases/download/b13171/'
+          pack, sha = (('llama-b13171-bin-win-vulkan-x64.zip', '71436f810fce3195ce5f90603184cc14da31f5401c60d1624ef8c723ff74a0cd') if win
+                       else ('llama-b13171-bin-ubuntu-vulkan-x64.tar.gz', '40233e459624654c2d05cc4e43df51c3072be4ac255e3d83e69380fe1a2708b0'))
+          get(base + pack, pack, sha)
+          model = 'qwen2.5-0.5b-instruct-q4_k_m.gguf'
+          get('https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/' + model, model, '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db')
+          shutil.unpack_archive(pack, 'llama')
+          exe = '.exe' if win else ''
+          app = os.path.dirname(glob.glob('llama/**/llama-completion' + exe, recursive=True)[0])
+          model = os.path.abspath(model)
+          if win: print(platform.processor(), os.cpu_count())
+          else: print(subprocess.run("lscpu | grep 'Model name'; nproc; grep -o -w -E 'avx2|avx512[a-z_0-9]*|amx[a-z_0-9]*' /proc/cpuinfo | sort -u | tr '\\n' ' '", shell=True, capture_output=True, text=True).stdout, flush=True)
+          with open('planet.txt', 'w') as f: f.write('Which is the largest planet?')
+          text = '<|im_start|>user\nWhich is the largest planet?<|im_end|>\n<|im_start|>assistant\n'
+          def ask(label, folder, *extra):
+              env = {**os.environ, 'LD_LIBRARY_PATH': os.path.abspath(folder)}
+              log = open('log.txt', 'w+', errors='replace')
+              server = subprocess.Popen([os.path.join(folder, 'llama-server' + exe), '--offline', '-m', model, '-c', '2048', '--host', '127.0.0.1', '--port', '5211', *extra], stdout=log, stderr=log, env=env)
+              try:
+                  for _ in range(80):
+                      if server.poll() is not None: break
+                      try:
+                          urllib.request.urlopen('http://127.0.0.1:5211/health', timeout=2); break
+                      except OSError: time.sleep(0.25)
+                  if server.poll() is not None:
+                      print(f'{label}: does not start here', flush=True); return
+                  body = json.dumps({'prompt': text, 'temperature': 0, 'n_predict': 16, 'n_probs': 3}).encode()
+                  r = json.load(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:5211/completion', body, {'Content-Type': 'application/json'}), timeout=60))
+                  top = [[(x['token'], round(math.exp(x['logprob']) * 100, 1)) for x in t['top_logprobs']] for t in r['completion_probabilities'][:2]]
+                  log.seek(0); used = sorted({os.path.basename(l.split(' from ')[1].strip()) for l in log if 'loaded CPU backend from' in l})
+                  print(f"{label}: {r['content']!r} {top} {used}", flush=True)
+              finally:
+                  server.kill(); server.wait(); log.close()
+          done = subprocess.run([os.path.join(app, 'llama-completion' + exe), '--offline', '-m', model, '-c', '2048', '-n', '64', '--temp', '0', '--single-turn', '--reasoning', 'off', '--no-display-prompt', '--no-escape', '--color', 'off', '-f', 'planet.txt'],
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace', env={**os.environ, 'LD_LIBRARY_PATH': os.path.abspath(app)})
+          print('as in the app:', repr(done.stdout), flush=True)
+          ask('default', app)
+          for extra in (['--no-repack'], ['--flash-attn', 'off'], ['-t', '1'], ['--no-repack', '--flash-attn', 'off'], ['--no-mmap']): ask(' '.join(extra), app, *extra)
+          libs = sorted(glob.glob(os.path.join(app, '*ggml-cpu-*')))
+          for lib in libs:
+              folder = tempfile.mkdtemp()
+              shutil.copytree(app, folder, dirs_exist_ok=True, symlinks=True)
+              for other in libs:
+                  if other != lib: os.unlink(os.path.join(folder, os.path.basename(other)))
+              ask('only ' + os.path.basename(lib), folder)
