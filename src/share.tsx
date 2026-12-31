@@ -86,7 +86,7 @@ export default function Share() {
           {problem && <p role='alert'>{problem}</p>}
           <p>
             Add <code>--share</code> to <code>modelswarm run</code>. It asks the model a test question, then opens this page with the speed and memory filled in. It works
-            for any GGUF, listed here or not. Nothing is posted until you press Publish.
+            for any single-file GGUF, listed here or not. Nothing is posted until you press Publish.
           </p>
           <p>
             To keep the result and share it later, use <code>--report run.json</code> as well and open that file here.
