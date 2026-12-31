@@ -49,6 +49,14 @@ function neverPublished(error: unknown) {
   );
 }
 
+// A service may give out a limited number of free communities a day, and a profile is one.
+function dailyLimit(error: unknown) {
+  const { limit, retryAt } = (error as { data?: { limit?: unknown; retryAt?: unknown } } | undefined)?.data ?? {};
+  if (limit !== 'newFreeCommunitiesPerDay' || typeof retryAt !== 'number') return;
+  const time = new Date(retryAt * 1000).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' });
+  return new DiscussionError(`The daily limit of new free profiles has been reached. Try again after ${time}.`);
+}
+
 async function connected(pkc: PKC, signal: AbortSignal) {
   const rpc = Object.values(pkc.clients.pkcRpcClients)[0];
   if (rpc.settings) return;
@@ -115,7 +123,7 @@ export async function hostProfile({ node, token, key, signal, create }: HostProf
   } catch (error) {
     // Never pass on an SDK error: it can hold the address with the session token in it.
     if (error instanceof DiscussionError) throw error;
-    throw new DiscussionError('The service did not set up your profile.');
+    throw dailyLimit(error) ?? new DiscussionError('The service did not set up your profile.');
   } finally {
     // This closes the connection. The profile keeps running.
     if (pkc) await closing(pkc.destroy(), 1500);

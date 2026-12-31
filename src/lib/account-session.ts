@@ -36,6 +36,9 @@ class LocalError extends Error {
 const problem = (code: AccountProblem) => new LocalError(code);
 export const accountProblem = (error: unknown): AccountProblem => (error instanceof LocalError ? error.code : getForgeAccountErrorCode(error));
 
+/** With `address_limit`: when the service takes new accounts from this connection again, in Unix seconds, if it said so. */
+export const problemRetryAt = (error: unknown) => (error instanceof Error && 'retryAt' in error && typeof error.retryAt === 'number' ? error.retryAt : undefined);
+
 // The form this app stores keys in: base64 without padding.
 const bare = (key: string) => normalizeBareKey(key).replace(/=+$/, '');
 const newKey = () => bare(base64(crypto.getRandomValues(new Uint8Array(32))));

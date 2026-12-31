@@ -127,6 +127,25 @@ test('a node that returns someone else as owner is refused, and errors never rep
   await assert.rejects(failing.host('known-key'), (error: Error) => !error.message.includes(token) && /did not set up/.test(error.message));
 });
 
+test('a node that gave out its free profiles for the day says when to try again', async (t) => {
+  browserStorage(t);
+  const retryAt = Date.UTC(2027, 0, 15, 5) / 1000;
+  const { pkc, host } = serviceNode();
+  const { createCommunity } = pkc as unknown as { createCommunity: (options: Record<string, unknown>) => Promise<object> };
+  const refuse = (data: object) =>
+    Object.assign(pkc, {
+      createCommunity: async (options: Record<string, unknown>) => {
+        if (options.anchor) throw Object.assign(new Error('Conflict'), { code: -32004, data });
+        return createCommunity(options);
+      },
+    });
+  refuse({ reason: token, limit: 'newFreeCommunitiesPerDay', retryAt });
+  const time = new Date(retryAt * 1000).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' });
+  await assert.rejects(host('new-key'), { message: `The daily limit of new free profiles has been reached. Try again after ${time}.` });
+  refuse({ reason: token, limit: 'maxHostedCommunities' });
+  await assert.rejects(host('new-key'), { message: 'The service did not set up your profile.' });
+});
+
 test('a profile shows only what its owner signed, in the hub they posted it to', async (t) => {
   browserStorage(t);
   const { thread, release, target } = await makeDiscussionFixture();
