@@ -73,7 +73,8 @@ export type DesktopAction =
   | ({ action: 'share-cache' } & CacheSelection)
   | { action: 'seed'; enabled: boolean };
 
-export type Hardware = { kind: 'unified' | 'gpu' | 'cpu'; chip: string; gib: number };
+// gib is the memory that limits a normal run, ram what a run on the processor alone can use.
+export type Hardware = { kind: 'unified' | 'gpu' | 'cpu'; chip: string; gib: number; ram: number };
 
 export type ModelSwarmDesktop = {
   available: (saved: string[]) => Promise<Record<string, number>>;

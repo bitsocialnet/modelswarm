@@ -70,7 +70,8 @@ export class Runner {
   // llama.cpp for graphics cards and falls back to the computer's memory.
   async hardware(): Promise<Hardware> {
     const chip = cpus()[0]?.model.trim();
-    if (process.platform === 'darwin') return { kind: 'unified', chip: chip || 'Apple Silicon', gib: Math.round(totalmem() / 2 ** 30) };
+    const ram = Math.round(totalmem() / 2 ** 30);
+    if (process.platform === 'darwin') return { kind: 'unified', chip: chip || 'Apple Silicon', gib: ram, ram };
     const line = await new Promise<string>((resolve, reject) => {
       execFile(
         pythonIn(this.native),
@@ -79,8 +80,8 @@ export class Runner {
         (error, stdout) => (error ? reject(error) : resolve(stdout)),
       );
     });
-    const found: { kind: Hardware['kind']; gib: number; chip?: string } = JSON.parse(line);
-    return { kind: found.kind, gib: found.gib, chip: found.chip || chip || 'This processor' };
+    const found: Omit<Hardware, 'chip'> & { chip?: string } = JSON.parse(line);
+    return { kind: found.kind, gib: found.gib, ram: found.ram, chip: found.chip || chip || 'This processor' };
   }
 
   // Only check named payloads inside this app. The renderer cannot supply a

@@ -123,7 +123,7 @@ cache_seeding.share = run
             worker.main()
         (event,), found = emit.call_args
         self.assertEqual(event, "hardware")
-        self.assertIn(found["kind"], ("cpu", "gpu"))
+        self.assertIn(found["kind"], ("cpu", "gpu", "unified"))
         self.assertGreater(found["gib"], 0)
 
 
@@ -168,7 +168,7 @@ class DetectionTests(unittest.TestCase):
     def test_a_separate_card_wins_over_built_in_graphics_with_more_memory(self):
         for end in ("\n", "\r\n"):
             self.assertEqual(self.detect(self.LISTING.replace("\n", end), self.LOG.replace("\n", end), 64),
-                             {"kind": "gpu", "chip": "AMD Radeon RX 7900 XTX (RADV NAVI31)", "gib": 24})
+                             {"kind": "gpu", "chip": "AMD Radeon RX 7900 XTX (RADV NAVI31)", "gib": 24, "ram": 64})
 
     def test_the_largest_separate_card_sets_the_budget(self):
         second = "  Vulkan2: NVIDIA GeForce RTX 3060 (12288 MiB, 12000 MiB free)\n"
@@ -179,13 +179,13 @@ class DetectionTests(unittest.TestCase):
         for mib, ram, expected in ((512, 16, 16), (8192, 16, 16), (114688, 32, 112)):
             listing = "Available devices:\n" + self.INTEL.replace("40890", str(mib))
             self.assertEqual(self.detect(listing, self.LOG, ram),
-                             {"kind": "unified", "chip": "Intel UHD Graphics 770 (ADL-S GT1)", "gib": expected})
+                             {"kind": "unified", "chip": "Intel UHD Graphics 770 (ADL-S GT1)", "gib": expected, "ram": ram})
 
     def test_no_card_or_no_driver_uses_the_memory_of_the_computer(self):
-        self.assertEqual(self.detect("Available devices:\n  (none)\n", "", 32), {"kind": "cpu", "gib": 32})
+        self.assertEqual(self.detect("Available devices:\n  (none)\n", "", 32), {"kind": "cpu", "gib": 32, "ram": 32})
         with patch.object(worker.fit, "_ram", return_value=32 * 2**30), \
                 patch.object(worker.subprocess, "run", side_effect=subprocess.TimeoutExpired("llama", 10)):
-            self.assertEqual(worker.detect_hardware(), {"kind": "cpu", "gib": 32})
+            self.assertEqual(worker.detect_hardware(), {"kind": "cpu", "gib": 32, "ram": 32})
 
 
 if __name__ == "__main__":

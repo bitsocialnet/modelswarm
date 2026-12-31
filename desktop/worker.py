@@ -287,14 +287,14 @@ def detect_hardware():
         cards = []
     ram = fit._ram() / 2**30
     if not cards:
-        return {"kind": "cpu", "gib": round(ram)}
+        return {"kind": "cpu", "gib": round(ram), "ram": round(ram)}
     # llama.cpp uses built-in graphics only when there is no other card.
     name, gib, shared = max(cards, key=lambda card: (not card[2], card[1]))
     if shared:
         # Built-in graphics and the processor use the same memory. The system may
         # hide the part reserved for graphics, so take the larger number.
-        return {"kind": "unified", "chip": name, "gib": round(max(ram, gib))}
-    return {"kind": "gpu", "chip": name, "gib": max(1, round(gib))}
+        return {"kind": "unified", "chip": name, "gib": round(max(ram, gib)), "ram": round(ram)}
+    return {"kind": "gpu", "chip": name, "gib": max(1, round(gib)), "ram": round(ram)}
 
 
 def infer(path, prompt, settings, private):

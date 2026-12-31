@@ -31,12 +31,15 @@ export function useDeviceMemory(layers?: RunSettings['gpuLayers']) {
   async function detect() {
     try {
       const hw = await window.modelSwarmDesktop!.hardware();
-      setDevice((previous) => ({ kind: hw.kind, capacities: { ...previous.capacities, [hw.kind]: String(hw.gib) }, chip: hw.chip, noCard: hw.kind === 'cpu' }));
+      // Settings that keep a run off the graphics card need the computer's memory instead.
+      const capacities = { cpu: String(hw.ram), [hw.kind]: String(hw.gib) };
+      setDevice((previous) => ({ kind: hw.kind, capacities: { ...previous.capacities, ...capacities }, chip: hw.chip, noCard: hw.kind === 'cpu' }));
     } catch {
       setDevice((previous) => ({ ...previous, error: true }));
     }
   }
-  return { kind, capacity, memory, chip, notice, select, enter, detect };
+  // A graphics card's name does not belong beside the computer's memory.
+  return { kind, capacity, memory, chip: kind === preferred ? chip : undefined, notice, select, enter, detect };
 }
 
 type Fields = { device: ReturnType<typeof useDeviceMemory>; onSelect?: (kind: Kind) => void; children?: ReactNode };
