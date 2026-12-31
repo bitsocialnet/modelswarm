@@ -27,7 +27,7 @@ export const FAQ: Question[] = [
   },
   {
     q: 'Do I need a torrent client?',
-    a: 'You can download directly in your browser. The Mac app and CLI have built-in peer support for selected files. To open a magnet or .torrent yourself, use a compatible client. The signed Qwen torrent needs BitTorrent v2 support.',
+    a: 'You can download directly in your browser. The desktop app and CLI have built-in peer support for selected files. To open a magnet or .torrent yourself, use a compatible client. The signed Qwen torrent needs BitTorrent v2 support.',
   },
   {
     q: 'Why are some torrents so large?',

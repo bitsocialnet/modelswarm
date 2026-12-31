@@ -143,7 +143,7 @@ Set `HF_ENDPOINT` to use the [local endpoint](cli/ENDPOINT.md) with the Hugging 
 
 ### Does it run models for me?
 
-Qwen runs in the browser. The Mac alpha also runs supported GGUF files locally. There is no hosted inference.
+Qwen runs in the browser. The desktop alpha also runs supported GGUF files locally. There is no hosted inference.
 
 ### Is it a blockchain?
 

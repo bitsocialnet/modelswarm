@@ -18,7 +18,7 @@ Then tell the maintainer that a release is due, with a version number and one re
 - Other CLI changes have waited for two weeks.
 - An announcement or a launch is coming, and the released version lacks what it will describe.
 
-Say nothing when only the website, docs, tests or the unpublished Mac app changed. Publishing a tag or a release needs the maintainer’s explicit request.
+Say nothing when only the website, docs, tests or the unpublished desktop app changed. Publishing a tag or a release needs the maintainer’s explicit request.
 
 ## Choosing the version
 

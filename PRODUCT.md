@@ -6,7 +6,7 @@ Reviewed 12 December 2026. See the [product plan](docs/pmf-plan.md) for the audi
 
 ## Platform
 
-web and Apple Silicon desktop alpha
+web and desktop alpha for Mac, Windows and Linux
 
 ## Users
 
@@ -29,7 +29,7 @@ People have limited disk, RAM, bandwidth and time. Start with a small working GG
 ## Capabilities and Constraints
 
 - A static React and Vite app uses strict TypeScript and hash routes. It bundles 214 pinned GGUFs, the Qwen discussion and [file-specific measurements](docs/run-evaluation.md). Readers can open a public Hub URL or a signed release locally. The home feed and the open discussion load signed posts through browser peers when a page opens, with a switch to turn that off, a read-only gateway fallback and optional compatible RPC settings. Local keys and drafts belong to the current origin.
-- The browser runs the signed Qwen GGUF through WebAssembly. The local Apple Silicon build bundles llama.cpp. The CLI supports installed runtimes. Both offer resumable HTTPS and opt-in peer recovery for matching public files. The Mac alpha can share verified files from local caches on request. General archive magnets require an external client.
+- The browser runs the signed Qwen GGUF through WebAssembly. The local desktop build bundles llama.cpp. The CLI supports installed runtimes. Both offer resumable HTTPS and opt-in peer recovery for matching public files. The Mac alpha can share verified files from local caches on request. General archive magnets require an external client.
 - Publishers can sign an existing file locally, share the bundle and link to hardware reports from their model card. A live thread also requires a verified community crosspost.
 - Separate signed releases from imports, self-reported numbers from verified file identity, and a local build from a distributable app. Never infer demand from the number of files or project tests. See the [roadmap](roadmap.md).
 - Money never affects ranking. Forge RPC is an optional default for hosted workflows. Preserve compatible provider choice and self-hosting.
