@@ -1,6 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 const { PassThrough } = require('node:stream');
 const { Runner } = require('../build/app/runner.js');
 
@@ -77,4 +80,34 @@ test('full progress and a late handoff without a result still pause the run', (t
   assert.equal(state.phase, 'paused');
   assert.equal(state.completed, target.bytes);
   assert.equal(state.result, undefined);
+});
+
+test('a prompt file left by a stopped worker is removed after the run, on quit and at the next start', async (t) => {
+  const cache = mkdtempSync(join(tmpdir(), 'modelswarm-prompt-test-'));
+  t.after(() => rmSync(cache, { recursive: true, force: true }));
+  const leave = () => {
+    mkdirSync(join(cache, 'prompt/modelswarm-prompt-x'), { recursive: true });
+    writeFileSync(join(cache, 'prompt/modelswarm-prompt-x/prompt.txt'), 'private');
+  };
+  let child;
+  t.mock.method(require('node:child_process'), 'spawn', () => {
+    child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), kill: () => end(null, 'SIGTERM') });
+    return child;
+  });
+  const end = (code, signal = null) => {
+    child.stdout.end();
+    child.emit('close', code, signal);
+  };
+  leave();
+  const runner = new Runner(__dirname, cache, () => {});
+  assert.equal(existsSync(join(cache, 'prompt')), false);
+  runner.dispatch({ action: 'select', id, target });
+  leave();
+  end(1);
+  assert.equal(existsSync(join(cache, 'prompt')), false);
+  runner.dispatch({ action: 'select', id: 'demo' });
+  leave();
+  child.stdin.on('finish', () => end(130));
+  await runner.close();
+  assert.equal(existsSync(join(cache, 'prompt')), false);
 });

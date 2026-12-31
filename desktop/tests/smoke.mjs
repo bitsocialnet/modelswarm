@@ -1,5 +1,5 @@
 import { _electron as electron } from 'playwright-core';
-import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
@@ -352,6 +352,17 @@ try {
   assert.deepEqual(await client.evaluate(() => [...globalThis.remoteOrigins]), []);
   assert.deepEqual(errors, []);
   console.log('Passed report handoff, file choice, narrow layout, CSP and offline renderer checks.');
+  // Quit during an answer. Windows gives the worker no chance to delete the prompt itself.
+  const prompt = join(profile, 'models', 'prompt');
+  assert.equal(existsSync(prompt), false);
+  await page.locator('#desktop-prompt').fill('Count from 1 to 500.');
+  await page.getByRole('button', { name: 'Run on this computer' }).click();
+  for (const deadline = Date.now() + 15_000; !existsSync(prompt); await new Promise((done) => setTimeout(done, 5)))
+    assert.ok(Date.now() < deadline, 'the run did not start');
+  await client.close();
+  client = undefined;
+  assert.equal(existsSync(prompt), false);
+  console.log('Quit during an answer and left no prompt behind.');
 } catch (error) {
   if (client) {
     const page = client.windows()[0];

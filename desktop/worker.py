@@ -285,10 +285,10 @@ def detect_hardware():
     return {"kind": "cpu", "gib": round(fit._ram() / 2**30)}
 
 
-def infer(path, prompt, settings):
+def infer(path, prompt, settings, private):
     on_stop(terminate)
     samples = json.loads((ROOT / "test-prompts.json").read_text(encoding="utf-8"))
-    answer, verdict, metrics = measured_turn(llama(), path, prompt, settings, samples, name_gpu=True)
+    answer, verdict, metrics = measured_turn(llama(), path, prompt, settings, samples, name_gpu=True, folder=private)
     metrics["hardware"] = hardware_label(metrics.pop("gpu", None))
     system = f"macOS {platform.mac_ver()[0]}" if sys.platform == "darwin" else platform.system()
     metrics["runtime"] = f"llama.cpp b13171 · {system}"

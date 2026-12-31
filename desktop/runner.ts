@@ -2,7 +2,7 @@ import { sameTarget } from './target.mjs';
 import { pythonIn, workerEnv } from './platform';
 import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { cpus, totalmem } from 'node:os';
 import { join } from 'node:path';
@@ -53,6 +53,17 @@ export class Runner {
     this.native = native;
     this.cache = cache;
     this.update = update;
+    this.discardPrompt();
+  }
+
+  // The prompt is in a file while llama.cpp runs. Windows ends a worker without
+  // letting it clean up, and any system can kill one.
+  private discardPrompt() {
+    try {
+      rmSync(join(this.cache, 'prompt'), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    } catch {
+      /* Removed after the next run or at the next start. */
+    }
   }
 
   // macOS shares its memory with the graphics chip. Elsewhere the worker asks
@@ -265,6 +276,7 @@ export class Runner {
             }),
         ),
       );
+      this.discardPrompt();
     });
     return this.closing;
   }
@@ -400,6 +412,7 @@ export class Runner {
         return;
       }
       this.task = undefined;
+      this.discardPrompt();
       this.peerTransfer = false;
       if (this.state.phase === 'pausing') {
         // Pause can race the worker's final flushed line, even if SIGTERM

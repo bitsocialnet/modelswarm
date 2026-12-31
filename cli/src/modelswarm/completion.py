@@ -125,7 +125,7 @@ def _gpu_names(log):
     return ", ".join(name for name in unique if name.isprintable())[:120]
 
 
-def measured_turn(executable, path, prompt, settings, samples, *, name_gpu=False):
+def measured_turn(executable, path, prompt, settings, samples, *, name_gpu=False, folder=None):
     """One private, deterministic llama-completion turn for desktop or CLI."""
     cache = settings["cacheType"]
     options = ["--cache-type-k", cache, "--cache-type-v", cache, *completion_options(path)]
@@ -135,7 +135,7 @@ def measured_turn(executable, path, prompt, settings, samples, *, name_gpu=False
         options += ["--gpu-layers", str(settings["gpuLayers"])]
     env = {key: value for key, value in os.environ.items() if not key.startswith("LLAMA_ARG_")}
     # Close the prompt file before the runtime opens it, also on Windows.
-    with tempfile.TemporaryDirectory(prefix="modelswarm-prompt-") as private:
+    with tempfile.TemporaryDirectory(prefix="modelswarm-prompt-", dir=folder) as private:
         source = Path(private) / "prompt.txt"
         source.write_text(prompt, encoding="utf-8", newline="")
         args = [
