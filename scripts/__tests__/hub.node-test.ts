@@ -141,7 +141,9 @@ test('a listing must agree on model, revision, file size and digest before expos
   assert.doesNotMatch(runCommand(repo, revision, file, { context: 8192, cacheType: 'f16', gpuLayers: 4 }, 'lmstudio')!, /--gpu-layers|--cache-type/);
   const command = runCommand('example/demo.json', revision, file, { context: 8192, cacheType: 'f16', gpuLayers: 0 }, 'llama.cpp', 'inventory-v1')!;
   assert.ok(command.startsWith('modelswarm run https://huggingface.co/example/demo.json/blob/'));
-  assert.ok(command.endsWith('--sample inventory-v1'));
+  // The CLI gives this sample 8,192 tokens unless told otherwise, so any other choice must be in the command.
+  assert.ok(command.endsWith('demo.json/blob/' + revision + '/' + path + ' --gpu-layers 0 --sample inventory-v1'));
+  assert.match(runCommand(repo, revision, file, { context: 4096, cacheType: 'f16', gpuLayers: 'auto' }, 'llama.cpp', 'inventory-v1')!, / --context 4096 --sample inventory-v1$/);
   assert.doesNotMatch(runCommand(repo, revision, file, { context: 8192, cacheType: 'f16', gpuLayers: 0 }, 'ollama', 'private' as 'planet-v1')!, /private|--sample/);
   assert.throws(() => hubSnapshot({ ...metadata, id: 'other/name' }, selected, observed));
   assert.throws(() => hubSnapshot({ ...metadata, sha: '2'.repeat(40) }, selected, observed));

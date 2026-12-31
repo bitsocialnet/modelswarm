@@ -12,10 +12,11 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 import zipfile
 
-from .cache import ensure_directory
+from .cache import ReleaseBusyError, ensure_directory, release_lock
 
 BUILD = "b13171"
 _RELEASE = f"https://github.com/ggml-org/llama.cpp/releases/download/{BUILD}/llama-{BUILD}-bin-"
@@ -93,8 +94,10 @@ def _check(target):
     """Start it once. A system library can be missing on a new computer."""
     command = target / ("llama-completion.exe" if sys.platform == "win32" else "llama-completion")
     try:
+        # A setting meant for another install must not make this one look broken. A run ignores them too.
         result = subprocess.run([str(command), "--version"], capture_output=True, stdin=subprocess.DEVNULL, timeout=60,
-                                text=True, encoding="utf-8", errors="replace")
+                                text=True, encoding="utf-8", errors="replace",
+                                env={key: value for key, value in os.environ.items() if not key.startswith("LLAMA_ARG_")})
         log = result.stdout + result.stderr
         if result.returncode == 0 and BUILD[1:] in log:
             return
@@ -109,6 +112,29 @@ def _check(target):
     raise RuntimeError(f"the downloaded llama.cpp does not start on this computer. {hint}")
 
 
+def _install(unpacked, target, name):
+    """Replace and start the folder while no other command touches it. A second first run waits, then uses the same copy."""
+    deadline = time.monotonic() + 90
+    while True:
+        try:
+            with release_lock(target.parent, BUILD):
+                if installed(name) is not None:
+                    return
+                # Left over when someone deleted only part of the folder.
+                shutil.rmtree(target, ignore_errors=True)
+                os.rename(unpacked, target)
+                try:
+                    _check(target)
+                except RuntimeError:
+                    shutil.rmtree(target, ignore_errors=True)
+                    raise
+                return
+        except ReleaseBusyError:
+            if time.monotonic() > deadline:
+                raise RuntimeError("another command is still installing llama.cpp. Wait for it, then run this command again") from None
+            time.sleep(0.2)
+
+
 def fetch(name, *, yes=False):
     """Download, check and unpack the pinned build after a yes. Returns the program's path, or None after a no."""
     archive_name, size, digest = build()
@@ -119,20 +145,6 @@ def fetch(name, *, yes=False):
     with tempfile.TemporaryDirectory(dir=parent, prefix=".download-") as private:
         archive = Path(private) / "archive"
         _download(_RELEASE + archive_name, size, digest, archive)
-        unpacked = _unpack(archive, archive_name, Path(private) / "files")
-        if installed(name) is None:
-            # Left over when someone deleted only part of the folder.
-            shutil.rmtree(target, ignore_errors=True)
-        try:
-            os.rename(unpacked, target)
-        except OSError:
-            # Another command may have finished first. Its copy has the same digest.
-            if installed(name) is None:
-                raise
-    try:
-        _check(target)
-    except RuntimeError:
-        shutil.rmtree(target, ignore_errors=True)
-        raise
+        _install(_unpack(archive, archive_name, Path(private) / "files"), target, name)
     print(f"Installed llama.cpp {BUILD} in {target}. Delete that folder to remove it.", file=sys.stderr)
     return installed(name)

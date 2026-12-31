@@ -222,7 +222,7 @@ export function signCommand(repo: string, revision: string, file: HubFile, licen
 
 export type RuntimeName = 'llama.cpp' | 'ollama' | 'lmstudio';
 // The address names one file at one commit, and the CLI checks it against the SHA-256 published there.
-// Options appear only when they differ from the CLI's own defaults.
+// Options appear only when they differ from the CLI's own defaults. The inventory sample has a longer one.
 export function runCommand(
   repo: string,
   revision: string,
@@ -244,7 +244,7 @@ export function runCommand(
     return;
   const args = ['modelswarm run', `https://huggingface.co/${repo}/blob/${revision}/${file.path}`];
   if (runtime !== 'llama.cpp') args.push('--runtime', runtime);
-  if (settings.context !== 4096) args.push('--context', String(settings.context));
+  if (settings.context !== (sample === 'inventory-v1' ? 8192 : 4096)) args.push('--context', String(settings.context));
   if (runtime === 'llama.cpp') {
     if (settings.cacheType !== 'f16') args.push('--cache-type', settings.cacheType);
     if (settings.gpuLayers !== 'auto') args.push('--gpu-layers', String(settings.gpuLayers));
