@@ -65,6 +65,8 @@ async function exercise(cold) {
     );
     const page = await client.firstWindow({ timeout: 15_000 });
     page.setDefaultTimeout(25_000);
+    // A small screen gives a narrower window, where the search box is only on the Models page.
+    await page.setViewportSize({ width: 1190, height: 800 });
     const requests = () => client.evaluate(() => globalThis.remote);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
