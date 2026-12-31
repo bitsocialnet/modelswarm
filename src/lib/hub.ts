@@ -1,5 +1,5 @@
 import { portablePath, runnablePath, splitPaths, validRepo } from '../../desktop/target.mts';
-import { isSample } from './samples.ts';
+import { cliSample, isSample } from './samples.ts';
 export { runnablePath, validRepo };
 
 // A shared link is a description. It names a public repository and can never choose which site is contacted.
@@ -258,6 +258,6 @@ export function runCommand(
     args.push('--cache-type', settings.cacheType);
     if (settings.gpuLayers !== 'auto') args.push('--gpu-layers', String(settings.gpuLayers));
   }
-  if (isSample(sample)) args.push('--sample', sample);
+  if (isSample(sample)) args.push('--sample', sample === 'planet-v2' ? cliSample : sample);
   return args.join(' ');
 }

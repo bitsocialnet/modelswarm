@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { splitPaths } from '../../desktop/target.mts';
 import { hubFile, hubPage, hubQuery, hubSnapshot, readHubSelection, runCommand, runnablePath, inspectHub, signCommand } from '../../src/lib/hub.ts';
+import { cliSample } from '../../src/lib/samples.ts';
 import { readPins, pinPage } from '../../src/lib/saved-models.ts';
 
 const repo = 'example/Model-GGUF';
@@ -145,6 +146,13 @@ test('a listing must agree on model, revision, file size and digest before expos
   const command = runCommand('example/demo.json', revision, file, { context: 8192, cacheType: 'f16', gpuLayers: 0 }, 'llama.cpp', 'inventory-v1')!;
   assert.ok(command.startsWith('modelswarm run https://huggingface.co/example/demo.json '));
   assert.ok(command.endsWith('--sample inventory-v1'));
+  // The app asks planet-v2. The command names the wording the released CLI knows.
+  for (const sample of ['planet-v1', 'planet-v2'] as const)
+    assert.ok(
+      runCommand(repo, revision, file, { context: 8192, cacheType: 'f16', gpuLayers: 0 }, 'llama.cpp', sample)!.endsWith(
+        ` --sample ${sample === 'planet-v2' ? cliSample : sample}`,
+      ),
+    );
   assert.doesNotMatch(runCommand(repo, revision, file, { context: 8192, cacheType: 'f16', gpuLayers: 0 }, 'ollama', 'private' as 'planet-v1')!, /private|--sample/);
   assert.throws(() => hubSnapshot({ ...metadata, id: 'other/name' }, selected, observed));
   assert.throws(() => hubSnapshot({ ...metadata, sha: '2'.repeat(40) }, selected, observed));

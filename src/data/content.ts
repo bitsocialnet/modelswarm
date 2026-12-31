@@ -2,10 +2,8 @@ export const REPO = 'https://github.com/bitsocialnet/modelswarm';
 export const NEW_ISSUE = `${REPO}/issues/new`;
 export const doc = (path: string) => `${REPO}/blob/master/${path}`;
 // The released CLI. PyPI's `modelswarm` is somebody else's project, so this installs our tag from GitHub.
-// Change the tag here and in both READMEs once a new release is out.
+// Change the tag here and in both READMEs once a new release is out, and cliSample in ../lib/samples.ts.
 export const cliInstall = `uv tool install --python 3.11 "${REPO}/archive/refs/tags/v0.3.0.zip#subdirectory=cli"`;
-// The short test question in our commands. 0.3.0 only knows this one; use planet-v2 once the release above includes it.
-export const cliSample = 'planet-v1';
 export const BSIP = (number: number) => `https://bsips.bitsocial.net/bsip-${number}`;
 
 export type Question = {

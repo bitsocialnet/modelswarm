@@ -7,7 +7,7 @@ import { formatBytes } from './data/catalogue';
 import { bundledModels } from './lib/bundled-hub';
 import { savedRuns } from './lib/private-runs';
 import { parseRunReport } from './lib/run-report';
-import { cliSample } from './data/content';
+import { cliSample } from './lib/samples';
 import { defaultHub } from './lib/social-state';
 import { Footer } from './sections/footer';
 import styles from './hubs.module.css';

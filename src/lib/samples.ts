@@ -9,3 +9,7 @@ export const samples: Record<Sample, { name: string; answer: string }> = {
 };
 
 export const isSample = (value: unknown): value is Sample => typeof value === 'string' && Object.hasOwn(samples, value);
+
+// The planet question in our commands. The app can be ahead of the released CLI, which refuses a question it does not know.
+// CLI 0.3.0 only knows planet-v1. Use planet-v2 once the release that cliInstall names includes it.
+export const cliSample: Sample = 'planet-v1';
