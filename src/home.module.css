@@ -185,3 +185,10 @@
     padding: 1.125rem;
   }
 }
+
+/* On the narrowest phones the prompt was four words tall beside its button. */
+@container page (max-width: 21rem) {
+  .composer > :last-child {
+    grid-column: 1 / -1;
+  }
+}
