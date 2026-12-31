@@ -15,6 +15,10 @@ async function download(input: Input) {
   console.log('Downloaded ' + input.name);
 }
 
-const { target: _, ...inputs } = inputsFor(process.env.MODELSWARM_TARGET ?? `${process.platform}-${process.arch}`);
+const { target: _, llama, electron, ...inputs } = inputsFor(process.env.MODELSWARM_TARGET ?? `${process.platform}-${process.arch}`);
+const wanted = [...Object.values(inputs), ...componentSources];
+// The packager reads and checks an archive that these point to.
+if (!process.env.LLAMA_CPP_ARCHIVE) wanted.push(llama);
+if (!process.env.ELECTRON_ZIP_DIR) wanted.push(electron);
 mkdirSync('build', { recursive: true });
-await Promise.all([...Object.values(inputs), ...componentSources].map(download));
+await Promise.all(wanted.map(download));
